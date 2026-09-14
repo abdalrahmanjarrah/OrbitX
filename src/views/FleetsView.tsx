@@ -199,6 +199,7 @@ export default function FleetsView({ user }: { user: UserData }) {
   const [invitedFleets, setInvitedFleets] = useState<Fleet[]>([]);
   const [kickingMemberId, setKickingMemberId] = useState<string | null>(null);
   const [fleetToJoin, setFleetToJoin] = useState<Fleet | null>(null);
+  const [joiningFleetId, setJoiningFleetId] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -417,17 +418,19 @@ export default function FleetsView({ user }: { user: UserData }) {
   };
 
   const confirmJoinFleet = async (fleetId: string) => {
+    if (!allFleets.some((f) => f.id === fleetId)) return;
     setFleetToJoin(null);
+    setJoiningFleetId(fleetId);
     const currentFleetId = user.fleetId;
     try {
       const batch = writeBatch(db);
-      // If joining from an existing fleet, remove the user from the old fleet
-      // (both members and co-admins) so they don't stay in two fleets at once.
+      // عند مغادرة أسطول قديم نعدّل حقل members فقط — قاعدة Firestore تسمح
+      // للعضو العادي بتغيير members لوحدها (hasOnly(["members"]))، وإضافة
+      // أي حقل آخر يرفض الطلب بالكامل، فتُصلح عمليّة الانضمام كلها.
       if (currentFleetId && currentFleetId !== fleetId) {
         const oldRef = doc(db, "fleets", currentFleetId);
         batch.update(oldRef, {
           members: arrayRemove(user.uid),
-          coAdmins: arrayRemove(user.uid),
         });
       }
       batch.update(doc(db, "fleets", fleetId), {
@@ -441,7 +444,16 @@ export default function FleetsView({ user }: { user: UserData }) {
           : "You joined the fleet successfully! 🚀",
         "success",
       );
-    } catch (e) {}
+    } catch (e) {
+      showToast(
+        isAr
+          ? "تعذّر الانضمام؛ راجع Security Rules أو حاول مجدداً."
+          : "Couldn't join the fleet. Please try again.",
+        "error",
+      );
+    } finally {
+      setJoiningFleetId(null);
+    }
   };
 
   const handleLeaveFleet = async () => {
@@ -493,6 +505,76 @@ export default function FleetsView({ user }: { user: UserData }) {
       setNewMsg("");
     } catch (e) {}
   };
+
+  // نافذة تأكيد الانضمام — يجب أن تُعرض في كلا الفرعين (كتالوج الأساطيل
+  // وصفحة الأسطول الحالي) وإلا فالضغط على "انضم للأسطول" لا يُظهر شيئاً.
+  const joinConfirmationModal = (
+    <AnimatePresence>
+      {fleetToJoin && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-[90] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setFleetToJoin(null)}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#0f1123]/95 border border-fuchsia-500/30 rounded-3xl p-6 max-w-md w-full shadow-[0_0_60px_rgba(168,85,247,0.25)]"
+          >
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-3 rounded-2xl bg-fuchsia-500/10 border border-fuchsia-500/30">
+                <Rocket size={22} className="text-fuchsia-400" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-white">
+                  {isAr ? "تأكيد الانضمام؟" : "Confirm joining?"}
+                </h3>
+                <p className="text-xs text-gray-400">
+                  {fleetToJoin.name}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-sm text-gray-300 leading-relaxed mb-6">
+              {isAr
+                ? user.fleetId && user.fleetId !== fleetToJoin.id
+                  ? `ستخرج من أسطولك الحالي وتنتقل إلى "${fleetToJoin.name}". هل أنت متأكد؟`
+                  : "سيتم إضافتك إلى الأسطول. هل أنت متأكد؟"
+                : user.fleetId && user.fleetId !== fleetToJoin.id
+                  ? `You will leave your current fleet and move to "${fleetToJoin.name}". Are you sure?`
+                  : "You will be added to the fleet. Are you sure?"}
+            </p>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => confirmJoinFleet(fleetToJoin.id)}
+                disabled={joiningFleetId !== null}
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-l from-fuchsia-500 to-indigo-600 text-white font-bold hover:brightness-110 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              >
+                {joiningFleetId !== null
+                  ? isAr
+                    ? "جارٍ الدخول..."
+                    : "Joining..."
+                  : isAr
+                    ? "نعم، انضم"
+                    : "Yes, join"}
+              </button>
+              <button
+                onClick={() => setFleetToJoin(null)}
+                className="flex-1 py-2.5 rounded-xl bg-white/10 text-gray-300 font-bold hover:bg-white/20 transition-all cursor-pointer"
+              >
+                {isAr ? "تراجع" : "Cancel"}
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
 
   if (!user.fleetId || !activeFleet) {
     return (
@@ -806,6 +888,8 @@ export default function FleetsView({ user }: { user: UserData }) {
             </div>
           )}
         </div>
+
+        {joinConfirmationModal}
       </div>
     );
   }
@@ -1102,64 +1186,7 @@ export default function FleetsView({ user }: { user: UserData }) {
       </div>
 
       {/* Join confirmation — switching fleets is destructive */}
-      <AnimatePresence>
-        {fleetToJoin && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[90] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
-            onClick={() => setFleetToJoin(null)}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-[#0f1123]/95 border border-fuchsia-500/30 rounded-3xl p-6 max-w-md w-full shadow-[0_0_60px_rgba(168,85,247,0.25)]"
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <div className="p-3 rounded-2xl bg-fuchsia-500/10 border border-fuchsia-500/30">
-                  <Rocket size={22} className="text-fuchsia-400" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-white">
-                    {isAr ? "تأكيد الانضمام؟" : "Confirm joining?"}
-                  </h3>
-                  <p className="text-xs text-gray-400">
-                    {fleetToJoin.name}
-                  </p>
-                </div>
-              </div>
-
-              <p className="text-sm text-gray-300 leading-relaxed mb-6">
-                {isAr
-                  ? user.fleetId && user.fleetId !== fleetToJoin.id
-                    ? `ستخرج من أسطولك الحالي وتنتقل إلى "${fleetToJoin.name}". هل أنت متأكد؟`
-                    : "سيتم إضافتك إلى الأسطول. هل أنت متأكد؟"
-                  : user.fleetId && user.fleetId !== fleetToJoin.id
-                    ? `You will leave your current fleet and move to "${fleetToJoin.name}". Are you sure?`
-                    : "You will be added to the fleet. Are you sure?"}
-              </p>
-
-              <div className="flex gap-3">
-                <button
-                  onClick={() => confirmJoinFleet(fleetToJoin.id)}
-                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-l from-fuchsia-500 to-indigo-600 text-white font-bold hover:brightness-110 transition-all cursor-pointer"
-                >
-                  {isAr ? "نعم، انضم" : "Yes, join"}
-                </button>
-                <button
-                  onClick={() => setFleetToJoin(null)}
-                  className="flex-1 py-2.5 rounded-xl bg-white/10 text-gray-300 font-bold hover:bg-white/20 transition-all cursor-pointer"
-                >
-                  {isAr ? "تراجع" : "Cancel"}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {joinConfirmationModal}
     </div>
   );
 }

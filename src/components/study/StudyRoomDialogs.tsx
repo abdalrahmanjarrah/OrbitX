@@ -18,12 +18,9 @@ import { requestXpGrant } from "../../lib/xpSystem";
 import { useLanguage } from "../../context/LanguageContext";
 import {
   serverTimestamp,
-  deleteField,
-  doc,
-  deleteDoc,
 } from "firebase/firestore";
-import { db } from "../../firebase";
 import { UserData, Room } from "../../shared";
+import { deleteRoom } from "../../lib/stationRepo";
 
 export interface StudyRoomDialogsProps {
   room: Room;
@@ -452,7 +449,7 @@ function StudyRoomDialogsComponent({
                     const match = isAr ? "تدمير" : "destruct";
                     if (deleteConfirmText.trim().toLowerCase() !== match) return;
                     setShowDeleteDialog(false);
-                    await deleteDoc(doc(db, "rooms", stationId));
+                    await deleteRoom(stationId);
                     performSafeExit({ skipFirebaseUpdate: true });
                   }}
                   disabled={isAr ? deleteConfirmText !== "تدمير" : deleteConfirmText.trim().toLowerCase() !== "destruct"}

@@ -1,9 +1,8 @@
 # دليل الاستمرار (HANDOFF) — OrbitX
 
-> هذا الملف كتبه الذكاء الاصطناعي في جلسة العمل الأخيرة حتى يستطيع أي دردشة جديدة
+> هذا الملف كتبه الذكاء الاصطناعي في جلسات العمل حتى يستطيع أي دردشة جديدة
 > (session جديدة) أن تكمّل من حيث توقّفنا **بدون** أن يشرح المستخدم كل شيء من الأول.
-> اقرأه كاملاً أول ما تفتح الدردشة، وبعد آخر جلسة **قِسّمه إلى /tmp** أو اكتب فيه بآخر ما
-> عملت حتى يبقى محدَّث دائماً.
+> اقرأه كاملاً أول ما تفتح الدردشة، وبعد آخر جلسة **حدّثه** حتى يبقى محدَّث دائماً.
 
 ---
 
@@ -28,110 +27,81 @@
 
 ---
 
-## 3. أهم شيء حصل في آخر جلسة: مشكلة "المجرة" وGit/GitHub (حاسمة!)
+## 3. Git/GitHub — الحالة الحالية (مهم — تحقق قبل أي رفع!)
 
-### المشكلة
-أضفنا "مجرة درب التبانة" التفاعلية (WebGL / three.js) كواجهة رئيسية (Hero) للصفحة التسويقية.
-بعد الرفع، **المجرة ما كانت تظهر على الموقع الحي**. المستخدم ظل يسأل "ليش الهيرو مش مبين؟".
+### الوضع الحالي الصحيح (القاعدة الذهبية الآن)
+- **`OrbitX-source/` هو repo مستقل مربوط مباشرة بالـ repo الرسمي**:
+  `origin` → `https://github.com/abdalrahmanjarrah/OrbitX.git` — فرع `main`. **هذا هو الهدف الوحيد الصحيح.**
+- أمر الرفع: `git add -A && git commit -m "..." && git push origin main`.
+- **ممنوع نهائياً** استعمال أو الرفع إلى الـ repo القديم المشوّه `OrbitX..` (نقطتان).
+- المجلد الأب (`New OpenCode Project`) يعامله git كمساحة عمل بمشاريع متعددة — **لا ترفع** تغييرات المشروع من هناك.
+- الأخوان `OrbitX` (bundle قديم) و`OrbitX-new` (نسخة قديمة) — خارج العمل النشط؛ تجاهلهما ما لم يطلب المستخدم.
 
-### السبب الجذري (معقّد — مهم جداً لفهمه)
-المستخدم عنده **عدة Repos بنفس الاسم تقريباً** بسبب نقاط (`.`) في نهاية الأسماء. المشروع الحقيقي ذو الحجم الكبير كان يُظن أنه `OrbitX..` (نقطتان). اتضح الآتي:
+### لماذا تغيّر الوضع (خلفية تاريخية)
+- سابقاً كان الـ repo الذي يبني منه الموقع الحي هو `OrbitX..` المشوّه، ورفعنا إليه عبر remote `dotdot` (مع `%2E%2E`) لأن git "يقصّ" النقاط المتتابعة في نهاية الاسم فيتحول `OrbitX..` إلى `OrbitX.`.
+- **ملاحظة (منقّحة):** وكيل سابق ظن أن `dotdot` هو ما يجب استخدامه بعدما رفعت `gh workflow` يدوياً عبر الاسم المرمّز — وهذا تسبب بلبلة. حُسم الأمر بعد ذلك بالربط المباشر: الـ repo الحقيقي والصحيح هو **`OrbitX.git`** (بدون نقاط إضافية)، والموقع الحي يُبنى منه.
+- أُخرجت أيضاً `.github/workflows/orbitx-deploy.yml` (كان يشغّل على `master` بمسار `OrbitX-source/` ويخالف `pages.yml` الحي)، وحُذف مجلد مكرر متداخل `OrbitX-source/OrbitX-source/`.
 
-1. **Git "يقصّ" النقاط المتتالية في نهاية اسم الـ repo** في رابط الرفع.
-   - الرابط `https://github.com/.../OrbitX..git` يُجريد فيه git النقطتين `..` فيتحوّل فعلياً إلى **`OrbitX.`** (نقطة واحدة) عند الرفع والقراءة عبر بروتوكول git.
-2. لذلك **رفعنا في أول مرة ذهب بالخطأ إلى الـ repo `OrbitX.`** وليس `OrbitX..` (الذي يبني منه الموقع الحي).
-3. **GitHub Web/API/Pages** من جهة أخرى يتعامل مع `OrbitX..` كاسم repo حقيقي منفصل، ويبقى عند الكود القديم *بدون* المجرة.
-4. لهذا **الموقع الحي `https://abdalrahmanjarrah.github.io/OrbitX../` لم يكن يعرض المجرة** — لأنه مبني من الـ repo `OrbitX..` الذي لم يصلها الرفع.
-
-### الحل (تم تنفيذه بنجاح)
-- اكتشفنا أن ترميز النقاط بـ `%2E%2E` يمنع git من قصّها، فيصل git بالفعل إلى الـ repo الحقيقي `OrbitX..`.
-- أضفنا remote جديد في مشروع `OrbitX-source`:
-  `git remote add dotdot https://github.com/abdalrahmanjarrah/OrbitX%2E%2E.git`
-- رفعنا main إلى remote `dotdot`:
-  `git push dotdot main` → النتيجة `e212fba..ed46c3b main -> main`
-- شغّلنا الـ workflow يدوياً باسم الـ repo المرمّز:
-  `gh workflow run "Deploy to GitHub Pages" --repo "abdalrahmanjarrah/OrbitX%2E%2E" --ref main`
-- **البناء نجح**: "Deploy to GitHub Pages → completed success" على commit `ed46c3b`.
-- **التحقق النهائي**: `https://abdalrahmanjarrah.github.io/OrbitX../galaxy/index.html` يعطي **HTTP 200** (كان 404 قبل الحل).
-
-### الحالة النهائية للموقع الحي
-- **الموقع الحي**: `https://abdalrahmanjarrah.github.io/OrbitX../` (واجهة) — الآن يعرض المجرة.
-- **السيرفر الكامل**: `https://orbitx-server-fz2g.onrender.com/` (React build + server). تم أيضاً "Auto-deploy to Render" بنجاح على `ed46c3b`.
-- **المجرة موجودة الآن على الـ repo الصحيح** في مجلد `public/galaxy/` (الذي ترفعه Pages).
+### الحساب (GH account)
+- الحساب النشط في `gh` يجب أن يكون `abdalrahmanjarrah` (مالك الـ repos).
+  - تحقق دائماً: `gh api user --jq .login`.
+  - للتبديل إن ظهر آخر: `gh auth switch --user abdalrahmanjarrah`.
 
 ---
 
-## 4. حالة Git/GitHub الحالية (مهم جداً — تحقق قبل أي رفع!)
+## 4. الوضع الحي والتشغيل
 
-### الحسابات (GH accounts)
-- المستخدم عنده **حسبان** على GitHub:
-  1. `abdalrahmanjarrah` (الأول) — **مالك الـ repos ومالك المشروع الفعلي**.
-  2. `madrekjo` (الثاني).
-- **الحساب النشط حالياً في `gh`**: `abdalrahmanjarrah` (تم تبديله في آخر جلسة).
-  - تحقق دائماً قبل الرفع: `gh api user --jq .login` يجب أن يُرجع `abdalrahmanjarrah`.
-  - إن ظهر `madrekjo` فالمشروع `OrbitX..` لا يملكه، والرفع سيفشل بـ 403.
-  - للتبديل: `gh auth switch --user abdalrahmanjarrah`.
-- **صلاحية الـ workflow مضافة** للحساب `abdalrahmanjarrah` (تمت عبر `gh auth refresh -s workflow`).
-  - ضرورية لأن الـ repo فيه GitHub Actions (workflows). بدونها يرفض GitHub أي رفع يمس ملفات `.github/workflows/`.
-
-### الـ remotes في مشروع `OrbitX-source` (الحالية)
-- `origin` → `https://github.com/abdalrahmanjarrah/OrbitX..git` (يُجرّد إلى `OrbitX.` — استخدمه بحذر، هو الذي وقعنا به).
-- `dotdot` → `https://github.com/abdalrahmanjarrah/OrbitX%2E%2E.git` (هذا الصحيح — يصل فعلياً للـ repo الحقيقي `OrbitX..` اللي يبني منه الموقع).
-
-### القاعدة الذهبية للرفع إلى الموقع الحي
-- **الـ repo الصحيح الذي يبني منه الموقع هو `OrbitX..` (بـ %2E%2E مرمّزة)** عبر remote `dotdot`.
-- **لا تعتمد على `origin`** إلا بعد فهم أن git يجريد النقاط وقد يذهب لـ `OrbitX.` الخاطئ.
+- **الموقع الحي**: يُبنى عبر `pages.yml` من الفرع `main` في `OrbitX-source`.
+- **السيرفر الكامل**: `https://orbitx-server-fz2g.onrender.com/` (React build + server).
 
 ---
 
-## 5. آخر commit وكل ما تم في آخر جلسة
+## 5. آخر حالة عمل (الجلسات الأخيرة)
 
-**آخر commit**: `ed46c3b` — "feat: interactive Milky Way galaxy hero + comprehensive fixes"
-(الموجود على كلا الـ main: origin و dotdot).
-
-الملفات المهمة اللي غُيّرت في آخر جلسة (كلها مرقوعة):
-- `src/components/GalaxyHero.tsx` — غلاف (wrapper) للمجرة مع تحميل كسول (lazy) عبر IntersectionObserver، ارتفاع 100vh.
-- `public/galaxy/` — ملفات المجرة الفعلية (index.html + images/ + vendor/)، ~79MB.
-- `src/components/LandingPage.tsx` — المجرة أول قسم، ثم النص التسويقي، وحذف النظام الشمسي القديم ورتبه.
-- `src/views/QuranPlayer.tsx` — تنظيف الاستيرادات الزائدة (كان يستورد كل المكونات).
-- `src/views/ProfileView.tsx` — زر تبديل الثيم.
-- `src/views/LeaderboardView.tsx` + `src/components/UserSearchView.tsx` — حالات تحميل/خطأ/فارغة.
-- `.gitignore` — أضفنا `secrets.env`.
+**أحدث أعمال مكتملة:**
+- **نُفّذ سابقاً**: مجرة درب التبانة التفاعلية كواجهة Hero + إصلاح Git/GitHub والرفع الحي.
+- **إعادة هيكلة المحطة (stations)**: `sessionEngine.ts` (1,970 سطراً) + `sessionCore.ts` + `stationRepo.ts` فصلت القراءة عن الحلقة وأُضيفت ظروف انعقاد أذكى.
+- **حذف ميزة إكمال الجلسة (session completion)**: حُذفت `src/components/sessionCompletion/` (7 ملفات) + `src/hooks/useSessionCompletion.ts` + `src/lib/completionMessages.ts` — الجولة الآن تنتهي بلا نافذة منبثقة (المستخدم طلب إزالتها).
+- **مرحلة المعايير 1 (Phase 1 — اكتملت وتم التحقق منها)** بانتظام `tsc` + `vitest` (51 اختباراً) + `build`:
+  - إصلاح مسار `/OrbitX../` → `/OrbitX/` في `server.ts:576` و`src/data/systemMapData.ts`.
+  - إصلاح التنبيهات (alerts): دالة نقية جديدة `classifyStationMessage` في `sessionCore.ts` (تصنيف presence/distraction حسب `userId === "system"` و`isExitPenalty`)، إهمال تلقائي (8s/5s) وسقف 3 تنبيهات في `sessionEngine.ts`.
+  - توحيد الوقت: `toMs()` + `formatSecondsToClock()` + `secondsToWholeMinutes()` في `src/lib/utils.ts` بدل 3 نسخ مكررة.
+  - إنشاء `README.md` في جذر المشروع بالعربية.
+- **مرحلة المعايير 2 (Phase 2 — جارية)**: تنظيف التوثيق وإعادة كتابة الوثائق القديمة (docs/06 أُعيدت كتابتها بمراجع الهجرات الصحيحة، docs/03 وdocs/07 وDatabase_Schema.md صُحّحت مراجعها، HANDOFF هذا).
 
 ---
 
-## 6. قائمة المهام المتبقية / الخطوات التالية
+## 6. قائمة المهام المتبقية / الخطوات التالية (خطة المعايير المرحلية)
 
-1. **التحدّث لملف `ماذا-حدث.md`**: أضف وصف هذه الجلسة باللغة البسيطة (المجرة + مشكلة النقاط وحلها). (قد يكون فعلاً مضافاً جزئياً — تحقق.)
-2. **إصلاح الـ workflow اليومي "Daily reminder push"** (الـ X الحمراء في تبويب Actions):
-   - يعمل يومياً ويغشت لأن secret باسم **`REMINDER_URL` غير مضبوط** في إعدادات الـ repo.
-   - السبب: ملف `.github/workflows/daily-reminder.yml` يراجعه بالكامل: "REMINDER_URL secret is not set" ثم `exit 1`.
-   - الحل: أضف secret باسم `REMINDER_URL` في GitHub → repo `OrbitX..` → Settings → Secrets and variables → Actions.
-   - القيمة: رابط يُشغّل إشعار اليومي على السيرفر، مثل `https://orbitx-server-fz2g.onrender.com/api/push/daily-reminder?secret=<قيمة_سرية>`.
-   - **ملاحظة**: هذا الـ endpoint موجود فعلاً في `server.ts:600` (`app.post("/api/push/daily-reminder", ...)`).
-3. **تنبيه أمني معلّق (مهم)**: المستخدم شارك مفتاح `service_role` الخاص بـ Supabase في الدردشة القديمة، و`secrets.env` فيه أسرار. يجب أن **يعكسه (revoke/rotate)** من لوحة Supabase. `secrets.env` مضاف لـ `.gitignore` فلا يسرب عبر git.
-4. **ترخيص المجرة** (معلّق، المستخدم قرر التأجيل): المجلة مصدرها "Galaxy Explorer" تحت **PolyForm Noncommercial License 1.0.0** — مجانية للدراسة والبحث، لكن **الاستخدام التجاري يتطلب ترخيصاً منفصلاً** من المؤلف (Justin Zhang عبر GitHub). إذا نوى المستخدم كسب المال من OrbitX فلابد أن يطلب ترخيصاً لاحقاً.
+خطة تطبيق معايير الكود الـ 27 على كامل الموقع (اختارها المستخدم: "الكل بالمراحل"):
+1. **Phase 3**: تقسيم `sessionEngine.ts` (1,970 سطراً) إلى 6 هووكس متماسكة (presence, fuel-leak, XP, challenge, exit, chat) — بنفس السلوك، مع تحقق بعد كل خطوة.
+2. **Phase 4**: إنشاء Domain Repos + إعادة ربط الـ 17 ملف (views/components) التي تكتب في Firestore/DB مباشرة (ذوو الكتابة HIGH) عبر `requestXpGrant`/repos — منها `DiscussionsView`, `ProfileView`, `MissionRoleWizard`, `FleetsView`, `SupportView`, `AdminView`.
+3. **Phase 5**: معالجة ~94 `catch` صامت (تمريرها لمراقب الأخطاء المركزي) وتقليل أنواع `any` (~400+) في كبار الملفات (`relationalRegistry.ts`, `supabaseAdapter.ts`).
+4. **مهام معلّقة من جلسات قديمة** (تحقق من صحتها قبل التنفيذ):
+   - secret `REMINDER_URL` في إعدادات الـ repo (تشغيل الـ workflow اليومي) — `server.ts` فيه endpoint جاهز `/api/push/daily-reminder`.
+   - تدوير/إبطال مفتاح `service_role` المسرَّب سابقاً من لوحة Supabase (`secrets.env` مضاف لـ `.gitignore`).
+   - ترخيص المجرة (PolyForm Noncommercial) — قرار المستخدم.
+   - فحص الأخطاء: اقرأ `errors/latest.json` عند بدء كل جلسة وأبلغ المستخدم بأي أخطاء جديدة.
 
 ---
 
 ## 7. أوامر مفيدة (مرجع سريع)
 
 ```bash
-# رفع الكود إلى الـ repo الصحيح (الذي يبني الموقع)
-git add -A
-git commit -m "رسالتك"
-git push dotdot main          # الـ remote الصحيح (OrbitX.. عبر %2E%2E)
-git push origin main          # ⚠️ origin يجريد النقاط وقد يذهب لـ OrbitX. — تحقق قبل استخدامه
-
-# تشغيل الـ deploy يدوياً (بعد أي رفع للكود الجديد) حتى يبنى الموقع
-gh workflow run "Deploy to GitHub Pages" --repo "abdalrahmanjarrah/OrbitX%2E%2E" --ref main
-
-# مراقبة حالة الـ workflows
-gh api "repos/abdalrahmanjarrah/OrbitX%2E%2E/actions/runs?per_page=5" \
-  --jq '.workflow_runs[] | "\(.name) | \(.status) | \(.conclusion) | \(.head_sha[0:7]) | \(.created_at)"'
+# رفع الكود إلى الـ repo الصحيح (OrbitX.git / main — الهدف الوحيد)
+git -C "OrbitX-source" status          # تحقق: origin → OrbitX.git, فرع main
+git -C "OrbitX-source" remote -v       # يجب ألا يظهر dotdot أو OrbitX..
+git -C "OrbitX-source" add -A && git -C "OrbitX-source" commit -m "..." && git -C "OrbitX-source" push origin main
 
 # التحقق من الحساب النشط (يجب أن يكون abdalrahmanjarrah)
 gh api user --jq .login
+
+# تشغيل الـ deploy يدوياً (بعد أي رفع للكود الجديد) — الاسم الحقيقي للـ repo هو OrbitX
+gh workflow run "Deploy to GitHub Pages" --repo "abdalrahmanjarrah/OrbitX" --ref main
+
+# مراقبة حالة الـ workflows
+gh api "repos/abdalrahmanjarrah/OrbitX/actions/runs?per_page=5" \
+  --jq '.workflow_runs[] | "\(.name) | \(.status) | \(.conclusion) | \(.head_sha[0:7]) | \(.created_at)"'
 
 # بناء المشروع محلياً للتحقق
 cd "OrbitX-source" && npm run build
@@ -141,8 +111,9 @@ cd "OrbitX-source" && npm run build
 
 ## 8. ملاحظات فنية عامة للمشروع
 
+- **التحقق الإلزامي قبل اعتبار أي تعديل منجزاً**: `npx tsc --noEmit` → `npx vitest run` → `npx vite build`.
+- الاختبارات الحالية: **51 اختباراً ناجحاً** (في `tests/` — منها `sessionCore.test.ts` بـ 18).
 - البناء: `npm run build` (يشمل `vite build` + حزم السيرفر esbuild إلى `dist/server.cjs`).
-- الاختبارات: `npm test` (vitest) — كانت 37/37 ناجحة قبل آخر تعديلات.
-- `npm run lint` = `tsc --noEmit` (تحقق من الأنواع).
-- بنية البيانات: **Supabase JSONB + RLS** (المستخدم قرر **عدم** الانتقال إلى schema علائقية).
+- بنية البيانات: **Supabase JSONB + RLS**. المخطط الفعلي في `supabase/migrations/` (هجرات متسلسلة؛ `supabaseSchema.sql` القديم حُذف). ملاحظة من README الهجرات: بيئة العمل قد لا تملك صلاحيات DDL، فآخر تطبيق حي مؤكد يكون في الهجرات نفسها.
+- **معايير الكود الـ 27** في `معايير-الكود-الاحترافي.md` — تُقرأ وتُطبق على كل كود جديد وقديم.
 - الرموز الزخرفية: المشروع يحافظ على جمالية كونية سينمائية، استجابات عالية على كل الشاشات، وبلا حلقة عروض infinite أو تسريب ذاكرة.

@@ -4,10 +4,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { MessageCircle, Send, Trash2, X } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useLanguage } from "../../context/LanguageContext";
-import { doc, deleteDoc } from "firebase/firestore";
-import { db, handleFirestoreError, OperationType } from "../../firebase";
+import { handleFirestoreError, OperationType } from "../../firebase";
 import { Room, Message, UserData } from "../../shared";
-import { setDoc } from "firebase/firestore";
+import { deleteRoomMessage, deleteTypingIndicator, setTypingIndicator } from "../../lib/stationRepo";
 
 export interface StudyRoomChatProps {
   room: Room;
@@ -90,7 +89,7 @@ function StudyRoomChatComponent({
         if (isMountedRef.current) {
           setLocalNewMessage("");
         }
-        deleteDoc(doc(db, "rooms", stationId, "typing", user.uid)).catch(
+        deleteTypingIndicator(stationId, user.uid).catch(
           () => {},
         );
       }
@@ -130,9 +129,7 @@ function StudyRoomChatComponent({
         typingTimeoutRef.current = null;
       }
       if (capturedUid && capturedStationId) {
-        deleteDoc(
-          doc(db, "rooms", capturedStationId, "typing", capturedUid),
-        ).catch(() => {});
+        deleteTypingIndicator(capturedStationId, capturedUid).catch(() => {});
       }
     };
   }, [user?.uid, stationId]);
@@ -224,15 +221,7 @@ function StudyRoomChatComponent({
                           <button
                             onClick={async () => {
                               try {
-                                await deleteDoc(
-                                  doc(
-                                    db,
-                                    "rooms",
-                                    stationId,
-                                    "messages",
-                                    msg.id,
-                                  ),
-                                );
+                                await deleteRoomMessage(stationId, msg.id);
                                 setDeletingMsgId(null);
                               } catch (e) {
                                 handleFirestoreError(
@@ -325,10 +314,10 @@ function StudyRoomChatComponent({
                           }
                           if (now - lastTypingUpdate.current > 10000) {
                             lastTypingUpdate.current = now;
-                            setDoc(
-                              doc(db, "rooms", stationId, "typing", user.uid),
-                              { name: user.displayName, time: now },
-                            ).catch(() => {});
+                            setTypingIndicator(stationId, user.uid, {
+                              name: user.displayName,
+                              time: now,
+                            }).catch(() => {});
                           }
                           if (typingTimeoutRef.current) {
                             clearTimeout(typingTimeoutRef.current);
@@ -336,9 +325,7 @@ function StudyRoomChatComponent({
                           }
                           typingTimeoutRef.current = setTimeout(() => {
                             if (isMountedRef.current && user?.uid) {
-                              deleteDoc(
-                                doc(db, "rooms", stationId, "typing", user.uid),
-                              ).catch(() => {});
+                              deleteTypingIndicator(stationId, user.uid).catch(() => {});
                             }
                             if (isMountedRef.current) {
                               typingTimeoutRef.current = null;

@@ -1,7 +1,6 @@
 import React from "react";
 import { Award, Trophy, Timer, Swords, Percent, TrendingUp, Crosshair } from "lucide-react";
 import { Challenge, UserData } from "../../shared";
-import { db } from "../../firebase";
 
 interface ChallengeHistoryProps {
   challenges: Challenge[];

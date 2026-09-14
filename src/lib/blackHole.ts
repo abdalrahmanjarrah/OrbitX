@@ -3,7 +3,6 @@ import {
   collection,
   doc,
   getDocs,
-  limit,
   orderBy,
   query,
   serverTimestamp,
@@ -27,16 +26,18 @@ export interface BlackHoleData {
 
 /**
  * Real weekly progress: sums weekFocusMinutes of every astronaut whose weekStart
- * matches the current week. Auto-resets every Monday because each user's
- * weekStart/weekFocusMinutes already roll on the first session of a new week.
+ * matches the current week. Reads the PUBLIC `profiles` collection (not `users`)
+ * so any authenticated astronaut can see the collective tally — the same
+ * world-readable dataset the global leaderboard already uses. Auto-resets every
+ * Monday because each profile's weekStart/weekFocusMinutes roll over when the
+ * user runs their first focus session of a new week.
  */
 export async function fetchBlackHoleData(user: UserData): Promise<BlackHoleData> {
   const weekKey = getWeekStartISO();
   const q = query(
-    collection(db, "users"),
+    collection(db, "profiles"),
     where("weekStart", "==", weekKey),
-    orderBy("weekFocusMinutes", "desc"),
-    limit(100)
+    orderBy("weekFocusMinutes", "desc")
   );
   const snap = await getDocs(q);
 

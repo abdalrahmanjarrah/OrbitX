@@ -127,7 +127,7 @@ export const ActiveChallengesList: React.FC<ActiveChallengesListProps> = ({
           loserId,
           "انتهى النزال! ⚔️",
           `فاز ${winnerId === challenge.challengerId ? challenge.challengerName : challenge.challengedName} بـ ${Math.max(score1, score2)} دقيقة مقابل ${Math.min(score1, score2)}. عدّل النتيجة قريباً!`,
-          "/OrbitX../#/duels"
+          "/OrbitX/#/duels"
         );
       } else {
         // Tie
@@ -169,10 +169,10 @@ export const ActiveChallengesList: React.FC<ActiveChallengesListProps> = ({
         <div className="flex flex-wrap lg:flex-nowrap justify-center gap-3">
           <button
             onClick={onStartChallengeClick}
-            className="px-5 py-2.5 bg-gradient-to-l from-rose-500 to-amber-600 hover:from-rose-600 hover:to-amber-700 text-white rounded-xl font-bold text-xs shadow-md transition-all flex items-center gap-2 transform active:scale-95"
+            className="px-8 py-3.5 bg-gradient-to-l from-rose-500 to-amber-600 hover:from-rose-600 hover:to-amber-700 text-white rounded-xl font-bold text-sm shadow-lg transition-all flex items-center gap-2 transform active:scale-95"
           >
-            <Swords size={13} />
-            <span>إطلاق نزال تركيز</span>
+            <Swords size={16} />
+            <span>إطلاق نزال جديد</span>
           </button>
           <button
             onClick={onInviteFriendClick}

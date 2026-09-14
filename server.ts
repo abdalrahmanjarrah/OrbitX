@@ -11,6 +11,7 @@ import { getFirestore, doc, updateDoc, getDoc, setDoc, getDocs, arrayRemove, del
 import { initializeApp as initializeAdminApp, getApps as getAdminApps } from "firebase-admin/app";
 import { getAuth as getAdminAuth } from "firebase-admin/auth";
 import webpush from "web-push";
+import { trackBackendError, initBackendErrorTracker } from "./src/lib/backendErrorTracker";
 
 dotenv.config();
 
@@ -108,7 +109,7 @@ async function compatGetDoc(docRef: any): Promise<any> {
         id
       };
     } catch (err) {
-      console.error("[Supabase Server compatGetDoc] failed:", err);
+      trackBackendError("Supabase.compatGetDoc", err);
       return { exists: () => false, data: () => null, id };
     }
   }
@@ -151,7 +152,7 @@ async function compatUpdateDoc(docRef: any, updates: any): Promise<void> {
       if (error) throw error;
       return;
     } catch (err) {
-      console.error("[Supabase Server compatUpdateDoc] failed:", err);
+      trackBackendError("Supabase.compatUpdateDoc", err);
       throw err;
     }
   }
@@ -176,7 +177,7 @@ async function compatAddDoc(colRef: any, docData: any): Promise<any> {
       if (error) throw error;
       return { id: randomId, path: docPath };
     } catch (err) {
-      console.error("[Supabase Server compatAddDoc] failed:", err);
+      trackBackendError("Supabase.compatAddDoc", err);
       throw err;
     }
   }
@@ -191,7 +192,7 @@ async function compatDeleteDoc(docRef: any): Promise<void> {
       if (error) throw error;
       return;
     } catch (err) {
-      console.error("[Supabase Server compatDeleteDoc] failed:", err);
+      trackBackendError("Supabase.compatDeleteDoc", err);
       throw err;
     }
   }
@@ -343,7 +344,7 @@ async function startServer() {
       const decodedToken = await getAdminAuth().verifyIdToken(token);
       return decodedToken;
     } catch (e) {
-      console.error("[Auth] Error verifying user token:", e);
+      trackBackendError("Auth.verifyUserToken", e);
     }
 
     // Last resort: verify a Supabase JWT using the public anon key as the HS256 secret.
@@ -466,7 +467,7 @@ async function startServer() {
 
       res.json({ success: true });
     } catch (error: any) {
-      console.error("[Server API] Error or Timeout leaving room:", error.message || error);
+      trackBackendError("/api/leave-room", error, { ctx: { message: error?.message || error } });
       res.status(500).json({ error: "Failed to process leave room" });
     }
   });
@@ -503,7 +504,7 @@ async function startServer() {
       );
       res.json({ url: response.data.url });
     } catch (error: any) {
-      console.error("Error creating Daily.co room:", error.response?.data || error.message);
+      trackBackendError("/api/voice/create-room", error, { ctx: { resp: error?.response?.data } });
       res.status(500).json({ error: "Failed to create voice room" });
     }
   });
@@ -526,7 +527,7 @@ async function startServer() {
       await compatUpdateDoc(docPath as any, { subscriptions: filtered });
       res.json({ success: true });
     } catch (error: any) {
-      console.error("[Push] subscribe failed:", error.message || error);
+      trackBackendError("/api/push/subscribe", error);
       res.status(500).json({ error: "Failed to subscribe" });
     }
   });
@@ -546,7 +547,7 @@ async function startServer() {
       });
       res.json({ success: true });
     } catch (error: any) {
-      console.error("[Push] unsubscribe failed:", error.message || error);
+      trackBackendError("/api/push/unsubscribe", error);
       res.status(500).json({ error: "Failed to unsubscribe" });
     }
   });
@@ -573,7 +574,7 @@ async function startServer() {
       const subscriptions: any[] = snap?.data?.()?.subscriptions || [];
       if (subscriptions.length === 0) return res.json({ success: true, sent: 0 });
 
-      const payload = JSON.stringify({ title, body: body || "", url: url || "/OrbitX../" });
+      const payload = JSON.stringify({ title, body: body || "", url: url || "/OrbitX/" });
       const results = await Promise.allSettled(
         subscriptions.map((sub) =>
           webpush.sendNotification(sub, payload).catch(async (err: any) => {
@@ -589,7 +590,7 @@ async function startServer() {
       const sent = results.filter((r) => r.status === "fulfilled").length;
       res.json({ success: true, sent });
     } catch (error: any) {
-      console.error("[Push] send failed:", error.message || error);
+      trackBackendError("/api/push/send", error);
       res.status(500).json({ error: "Failed to send push" });
     }
   });
@@ -669,7 +670,7 @@ async function startServer() {
 
       res.json({ success: true, added });
     } catch (err: any) {
-      console.error("[Errors] ingest failed:", err?.message || err);
+      trackBackendError("/api/errors/ingest", err);
       res.status(500).json({ error: "Failed to ingest" });
     }
   });
@@ -693,7 +694,7 @@ async function startServer() {
       const result = await sendDailyReminder();
       res.json({ success: true, ...result });
     } catch (error: any) {
-      console.error("[Push] daily reminder failed:", error?.message || error);
+      trackBackendError("/api/push/daily-reminder", error);
       res.status(500).json({ error: "Failed to run daily reminder" });
     }
   });
@@ -762,6 +763,17 @@ async function startServer() {
     });
   }
 
+  // Global error handler — يلتقط أي خطأ يُرمى في أي route ويُسجَّل في backend.jsonl
+  app.use((err: any, req: any, res: any, next: any) => {
+    trackBackendError(req.path || "unknown-route", err, {
+      method: req.method,
+      body: req.body ? JSON.stringify(req.body).slice(0, 200) : undefined,
+    });
+    if (res.headersSent) return next(err);
+    res.status(err.statusCode || 500).json({ error: err.message || "Internal server error" });
+  });
+
+  initBackendErrorTracker();
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });

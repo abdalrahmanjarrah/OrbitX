@@ -180,9 +180,9 @@ export const ChallengesHero: React.FC<ChallengesHeroProps> = ({
           >
             <button
               onClick={onStartChallengeClick}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-l from-rose-500 to-amber-600 border border-rose-400/40 text-white text-base font-bold shadow-[0_0_25px_rgba(244,63,94,0.3)] hover:from-rose-500/90 hover:to-amber-500/90 hover:shadow-[0_0_35px_rgba(244,63,94,0.45)] transition-all active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-gradient-to-l from-rose-500 to-amber-600 border border-rose-400/40 text-white text-lg font-black shadow-[0_0_25px_rgba(244,63,94,0.3)] hover:from-rose-500/90 hover:to-amber-500/90 hover:shadow-[0_0_35px_rgba(244,63,94,0.45)] transition-all active:scale-95 cursor-pointer"
             >
-              <Rocket size={16} />
+              <Rocket size={20} />
               إطلاق نزال جديد
             </button>
             <button

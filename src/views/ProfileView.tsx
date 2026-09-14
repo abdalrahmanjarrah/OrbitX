@@ -587,7 +587,7 @@ export default function ProfileView({
                 border: "border-blue-500/20",
               },
               {
-                title: "السباقات الفائزة",
+                title: "النزالات الفائزة",
                 value: user.challengeWins || 0,
                 icon: <Swords size={20} />,
                 color: "text-indigo-400",

@@ -22,7 +22,7 @@ const dictionary: Record<string, Record<string, string>> = {
     // Navigation Pills
     "nav.home": "Stations",
     "nav.schedule": "Schedule",
-    "nav.challenges": "Races",
+    "nav.challenges": "Duels",
     "nav.blackholes": "Black Holes",
     "nav.search": "Search",
     "nav.discussions": "Discussions",

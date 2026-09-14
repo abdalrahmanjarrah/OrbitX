@@ -80,7 +80,7 @@ import { motion, AnimatePresence } from "motion/react";
 import StarBackground from "../components/StarBackground";
 import { confirmDialog } from "../lib/cosmicUI";
 
-import { cn } from "../lib/utils";
+import { cn, toMs } from "../lib/utils";
 import {
   auth,
   db,
@@ -89,6 +89,7 @@ import {
   handleFirestoreError,
   OperationType,
 } from "../firebase";
+import { deleteRoom as deleteStation } from "../lib/stationRepo";
 import { useAuthState } from "react-firebase-hooks/auth";
 import {
   collection,
@@ -191,14 +192,7 @@ export default function StationCard({
     const updateTime = () => {
       let accumulatedFocusSeconds = room.accumulatedFocusSeconds || 0;
       if (room.timerStatus === "focus" && room.startTime) {
-        const rawStart: any = room.startTime;
-        const start = typeof rawStart === "string"
-          ? new Date(rawStart).getTime()
-          : typeof rawStart === "number"
-            ? rawStart
-            : rawStart.toMillis
-              ? rawStart.toMillis()
-              : rawStart.seconds ? rawStart.seconds * 1000 : Date.now();
+        const start = toMs(room.startTime) || Date.now();
         accumulatedFocusSeconds += Math.max(0, Math.floor((Date.now() - start) / 1000));
       }
       if (accumulatedFocusSeconds < 60) {
@@ -333,7 +327,7 @@ export default function StationCard({
          </div>
          {isAdmin && (
             <button
-               onClick={async (e) => { e.stopPropagation(); if(await confirmDialog(isAr ? 'حذف المحطة؟' : 'Delete station?', { title: isAr ? 'حذف المحطة' : 'Delete station', danger: true })) await deleteDoc(doc(db, "rooms", room.id)).catch(()=>{}); }}
+               onClick={async (e) => { e.stopPropagation(); if(await confirmDialog(isAr ? 'حذف المحطة؟' : 'Delete station?', { title: isAr ? 'حذف المحطة' : 'Delete station', danger: true })) await deleteStation(room.id).catch(()=>{}); }}
                className="p-1.5 bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white rounded-full transition-colors backdrop-blur-md"
             >
                <Trash2 size={13} />

@@ -23,22 +23,16 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import StarBackground from "../components/StarBackground";
 
-import { cn } from "../lib/utils";
+import { cn, formatSecondsToClock } from "../lib/utils";
 import { showToast } from "../lib/cosmicUI";
-import { db } from "../firebase";
-import {
-  doc,
-  getDoc,
-  serverTimestamp,
-  deleteField,
-} from "firebase/firestore";
+import { getRoom } from "../lib/stationRepo";
+import { serverTimestamp, deleteField } from "firebase/firestore";
 
 import StudyRoomHeader from "../components/study/StudyRoomHeader";
 import StudyRoomParticipants from "../components/study/StudyRoomParticipants";
 import StudyRoomChat from "../components/study/StudyRoomChat";
 import StudyRoomDialogs from "../components/study/StudyRoomDialogs";
-import { useSessionCompletion } from "../hooks/useSessionCompletion";
-import { SessionCompletionModal } from "../components/sessionCompletion/SessionCompletionModal";
+
 
 import { UserData, Room } from "../shared";
 import PersonalTasks from "./PersonalTasks";
@@ -60,14 +54,14 @@ export default function StudyRoomView(props: {
     let active = true;
     const checkAuth = async () => {
       try {
-        const snap = await getDoc(doc(db, "rooms", props.stationId));
-        if (!snap.exists()) {
+        const snap = await getRoom(props.stationId);
+        if (!snap) {
           setAuthStatus("rejected");
           props.onExit();
           return;
         }
 
-        const data = snap.data() as Room;
+        const data = snap as Room;
         let allowed = true;
         let spectator = false;
 
@@ -236,7 +230,6 @@ function StudyRoomContent({
     setShowAlert,
     currentBetRef,
     remainingShieldRef,
-    sessionXpAccumRef,
     studyLinkRef,
     safeUpdateRoom,
     performSafeExit,
@@ -250,23 +243,12 @@ function StudyRoomContent({
     hasJoinedStation,
   } = useSessionEngine(stationId, user, isSpectator, onExit);
 
-  const {
-    isOpen: isCompletionOpen,
-    completionData,
-    closeCompletion,
-  } = useSessionCompletion(stationId, room, user, isJoined, sessionXpAccumRef);
-
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isChatDrawerOpen, setIsChatDrawerOpen] = useState(false);
   const [studyLink, setStudyLink] = useState("");
   const typingNames = Object.values(typingMap).map((p: any) => p.name);
 
-  const formatTime = (seconds: number) => {
-    if (!isFinite(seconds) || seconds < 0) seconds = 0;
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s < 10 ? "0" : ""}${s}`;
-  };
+  const formatTime = formatSecondsToClock;
 
   const handleNotesChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setSharedNotes(e.target.value);
@@ -332,20 +314,6 @@ function StudyRoomContent({
         studyLink={studyLink}
         setStudyLink={setStudyLink}
         studyLinkRef={studyLinkRef}
-      />
-
-      <SessionCompletionModal
-        isOpen={isCompletionOpen}
-        completionData={completionData}
-        user={user}
-        onClose={closeCompletion}
-        onContinue={() => {
-          closeCompletion();
-        }}
-        onExitToStations={() => {
-          closeCompletion();
-          performSafeExit();
-        }}
       />
 
       {/* Floating Pill Room Header */}

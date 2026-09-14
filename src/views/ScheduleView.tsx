@@ -20,7 +20,7 @@ import {
   Search,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { cn, getWeekStartISO } from "../lib/utils";
+import { cn, getWeekStartISO, toMs } from "../lib/utils";
 import { db, handleFirestoreError, OperationType, auth } from "../firebase";
 import {
   collection,
@@ -335,27 +335,19 @@ export default function ScheduleView({ user }: { user: UserData }) {
     // (وفق حقل timestamp — والمهام القديمة بلا timestamp تُعامل كخطة قائمة).
     const weekStartMs = new Date(getWeekStartISO()).getTime();
     const nowMs = Date.now();
-    const toMs = (v: unknown): number | null => {
-      if (!v) return null;
-      if (typeof v === "number") return v;
-      if (typeof v === "string") return new Date(v).getTime();
-      if (typeof v === "object" && v !== null) {
-        const obj = v as { seconds?: number; nanos?: number; toMillis?: () => number };
-        if (typeof obj.toMillis === "function") return obj.toMillis();
-        if (typeof obj.seconds === "number")
-          return obj.seconds * 1000 + (obj.nanos ?? 0) / 1e6;
-      }
-      return null;
-    };
     const inWeek = items.filter((i) => {
-      const tMs = toMs((i as unknown as { timestamp?: unknown }).timestamp);
-      if (tMs === null) return true;
+      // المهام بلا طابع زماني تُحسب ضمن خطة الأسبوع؛ وعند فشل التحويل
+      // نُعدّها ضمن الأسبوع احتياطاً (سلوك سابق).
+      const raw = (i as { timestamp?: unknown }).timestamp;
+      if (!raw) return true;
+      const tMs = toMs(raw);
+      if (tMs === 0) return true;
       return tMs >= weekStartMs && tMs <= nowMs;
     });
     const doneThisWeek = inWeek.filter((i) => {
       if (!i.completed) return false;
-      const cMs = toMs((i as unknown as { completedAt?: unknown }).completedAt);
-      return cMs !== null && cMs >= weekStartMs;
+      const cMs = toMs((i as { completedAt?: unknown }).completedAt);
+      return cMs !== 0 && cMs >= weekStartMs;
     }).length;
     if (inWeek.length === 0) return 0;
     return Math.round((doneThisWeek / inWeek.length) * 100);
@@ -857,18 +849,18 @@ export default function ScheduleView({ user }: { user: UserData }) {
                                   onClick={() => setEditingTimeId(item.id)}
                                   title={isAr ? "اضغط لتغيير الوقت" : "Click to change time"}
                                   className={cn(
-                                    "relative transition-colors",
+                                    "relative inline-flex items-center gap-1 rounded-lg px-2 py-0.5 border transition-all cursor-pointer",
                                     isCompleted
-                                      ? "text-gray-500 hover:text-blue-400"
-                                      : "text-white hover:text-blue-400",
+                                      ? "text-gray-500 border-white/5 hover:text-blue-400 hover:border-blue-500/40"
+                                      : "text-white border-white/10 hover:text-blue-400 hover:border-blue-500/40",
                                   )}
                                   dir="ltr"
                                 >
-                                  {item.time}
                                   <Clock
-                                    size={10}
-                                    className="absolute -top-1 -right-2 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                                    size={11}
+                                    className="text-blue-400/70 group-hover:text-blue-400 transition-colors"
                                   />
+                                  {item.time}
                                 </button>
                               )}
                               {(item.duration ? item.duration > 0 : false) && (

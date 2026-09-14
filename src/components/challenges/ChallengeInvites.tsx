@@ -97,7 +97,7 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
         challenge.challengerId,
         "قبل التحدي! ⚡",
         `${currentUser.displayName} قبل تحديك — النزال بدأ الآن!`,
-        "/OrbitX../#/duels"
+        "/OrbitX/#/duels"
       );
       onRefresh();
     } catch (err) {
@@ -164,7 +164,7 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
         selectedFriend.uid,
         "تحدي جديد 🥊",
         `${currentUser.displayName} تحدّاك: مين يجمع أكتر دقائق تركيز خلال ${formatDuration(duration)}؟`,
-        "/OrbitX../#/duels"
+        "/OrbitX/#/duels"
       );
 
       setSelectedFriend(null);

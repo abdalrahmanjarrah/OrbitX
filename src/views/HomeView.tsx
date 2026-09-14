@@ -77,6 +77,8 @@ import {
   Search,
   LayoutGrid,
   List,
+  Loader2,
+  Upload,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import StarBackground from "../components/StarBackground";
@@ -115,6 +117,13 @@ import {
 } from "firebase/firestore";
 import { UserSearchView } from "../components/UserSearchView";
 import { restoreLegacyRoomsIfNeeded } from "../lib/roomsLegacyRestore";
+import {
+  createRoom,
+  listVisibleStations,
+  findStationByJoinCode,
+  joinRoomParticipants,
+  generateJoinCode,
+} from "../lib/stationRepo";
 
 import { FirestoreError } from 'firebase/firestore';
 
@@ -208,11 +217,13 @@ export default function HomeView({
   const [newRoomTask, setNewRoomTask] = useState("");
   const [newRoomImageUrl, setNewRoomImageUrl] = useState("");
   const [isPrivateRoom, setIsPrivateRoom] = useState(false);
+  const [uploadingRoomImage, setUploadingRoomImage] = useState(false);
+  const roomImageInputRef = useRef<HTMLInputElement | null>(null);
   const [joinCodeInput, setJoinCodeInput] = useState("");
   const [joiningByCode, setJoiningByCode] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [stationFilter, setStationFilter] = useState<"all" | "mine" | "private" | "public">("all");
+  const [stationFilter, setStationFilter] = useState<"all" | "private" | "public">("all");
   const [stationView, setStationView] = useState<"grid" | "list">("grid");
   const [greeting, setGreeting] = useState<{ text: string; subtext: string }>({
     text: "أهلاً بك في فضاء الإنجاز",
@@ -234,51 +245,7 @@ export default function HomeView({
         } catch (e) {
           // non-fatal: restore is best-effort, never block the home view
         }
-        const roomsQuery = query(
-          collection(db, "rooms"),
-          orderBy("createdAt", "desc"),
-          limit(50),
-        );
-        const roomsSnap = await getDocs(roomsQuery);
-        const fetchedRooms: Room[] = [];
-        const now = Date.now();
-        
-        roomsSnap.docs.forEach((docSnap) => {
-          if (!docSnap.exists()) return;
-          const data = docSnap.data() as Room;
-          // Filter out challenges completely from the stations view
-          if (data && data.isChallenge) {
-             return;
-          }
-          // Hide private stations the user isn't a member of (the owner always
-          // sees their own station even while it's still empty).
-          if (
-            data &&
-            data.isPrivate &&
-            data.creatorId !== user.uid &&
-            !data.participants?.includes(user.uid)
-          ) {
-            return;
-          }
-          if (data && data.participants?.length === 0 && data.emptyAt) {
-            // emptyAt can be a Firestore Timestamp ({seconds}), a legacy ISO
-            // string, or — now that rooms live in the relational table — a raw
-            // epoch-milliseconds number coming through the table bridge.
-            const emptyMs =
-              typeof data.emptyAt === "number"
-                ? data.emptyAt
-                : (data.emptyAt as any).toMillis
-                ? (data.emptyAt as any).toMillis()
-                : (data.emptyAt as any).seconds
-                ? (data.emptyAt as any).seconds * 1000
-                : Date.parse(String(data.emptyAt));
-            if (now - emptyMs > 300000) {
-              deleteDoc(docSnap.ref).catch(() => {});
-              return;
-            }
-          }
-          if (data) fetchedRooms.push({ id: docSnap.id, ...data });
-        });
+        const fetchedRooms = await listVisibleStations(user.uid);
         if (isMounted) setRooms(fetchedRooms);
 
         const adviceQuery = query(
@@ -333,13 +300,57 @@ export default function HomeView({
     "https://images.unsplash.com/photo-1550684848-fac1c5b4e853?q=80&w=600&auto=format&fit=crop",
   ];
 
-  const generateJoinCode = () => {
-    const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-    let code = "";
-    for (let i = 0; i < 6; i++) {
-      code += chars[Math.floor(Math.random() * chars.length)];
+  // رفع صورة المحطة من جهاز المستخدم: تُضغط بالـ Canvas وتُحفظ كـ data-URL
+  // (نفس أسلوب صورة البروفايل — لا يحتاج Firebase Storage).
+  const handleRoomImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast(isAr ? "الرجاء اختيار ملف صورة صالح." : "Please choose a valid image file.", "warning");
+      return;
     }
-    return code;
+    setUploadingRoomImage(true);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const img = new Image();
+      img.onload = async () => {
+        try {
+          const canvas = document.createElement("canvas");
+          const MAX_SIZE = 800;
+          let width = img.width;
+          let height = img.height;
+          if (width > height) {
+            if (width > MAX_SIZE) {
+              height *= MAX_SIZE / width;
+              width = MAX_SIZE;
+            }
+          } else {
+            if (height > MAX_SIZE) {
+              width *= MAX_SIZE / height;
+              height = MAX_SIZE;
+            }
+          }
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext("2d")?.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+          setNewRoomImageUrl(dataUrl);
+          showToast(isAr ? "تم رفع صورة المحطة ✓" : "Station image uploaded ✓", "success");
+        } catch (err) {
+          showToast(isAr ? "تعذّرت قراءة الصورة." : "Couldn't read the image.", "error");
+        } finally {
+          setUploadingRoomImage(false);
+          if (roomImageInputRef.current) roomImageInputRef.current.value = "";
+        }
+      };
+      img.onerror = () => {
+        setUploadingRoomImage(false);
+        if (roomImageInputRef.current) roomImageInputRef.current.value = "";
+        showToast(isAr ? "تعذّرت قراءة الصورة." : "Couldn't read the image.", "error");
+      };
+      img.src = event.target?.result as string;
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleJoinByCode = async () => {
@@ -351,22 +362,13 @@ export default function HomeView({
     if (!code) return;
     setJoiningByCode(true);
     try {
-      const q = query(
-        collection(db, "rooms"),
-        where("joinCode", "==", code),
-        limit(1),
-      );
-      const snap = await getDocs(q);
-      if (snap.empty) {
+      const room = await findStationByJoinCode(code);
+      if (!room) {
         showToast(isAr ? "رمز غير صحيح! تأكد من الرمز وجرب مجدداً." : "Invalid code!", "error");
         return;
       }
-      const room = snap.docs[0];
       const roomId = room.id;
-      await updateDoc(doc(db, "rooms", roomId), {
-        participants: arrayUnion(user.uid),
-        emptyAt: null,
-      });
+      await joinRoomParticipants(roomId, user.uid);
       onEnterStation(roomId);
     } catch (e) {
       showToast(isAr ? "تعذر الانضمام. حاول مجدداً." : "Failed to join.", "error");
@@ -401,7 +403,7 @@ export default function HomeView({
         createdAt: serverTimestamp(),
       };
 
-      const roomRef = await addDoc(collection(db, "rooms"), roomData);
+      const roomId = await createRoom(roomData);
       setShowCreateModal(false);
       setNewRoomName("");
       setNewRoomTask("");
@@ -416,7 +418,7 @@ export default function HomeView({
           6000,
         );
       }
-      onEnterStation(roomRef.id);
+      onEnterStation(roomId);
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, "rooms");
     } finally {
@@ -427,7 +429,6 @@ export default function HomeView({
   const filteredRooms = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     const filtered = rooms.filter((room) => {
-      if (stationFilter === "mine" && !room.participants?.includes(user.uid)) return false;
       if (stationFilter === "private" && !room.isPrivate) return false;
       if (stationFilter === "public" && room.isPrivate) return false;
       if (term && !room.name.toLowerCase().includes(term)) return false;
@@ -439,7 +440,7 @@ export default function HomeView({
       if (aActive !== bActive) return bActive - aActive;
       return (b.participants?.length || 0) - (a.participants?.length || 0);
     });
-  }, [rooms, searchTerm, stationFilter, user.uid]);
+  }, [rooms, searchTerm, stationFilter]);
 
   return (
     <div className="w-full relative min-h-screen pb-32">
@@ -750,6 +751,44 @@ export default function HomeView({
                       </button>
                     ))}
                   </div>
+
+                  <div className="flex items-center gap-3 pt-1">
+                    <div className="h-px flex-1 bg-white/5" />
+                    <span className="text-[10px] font-bold text-gray-600">{isAr ? "أو ارفع صورتك الخاصة" : "or upload your own"}</span>
+                    <div className="h-px flex-1 bg-white/5" />
+                  </div>
+
+                  <input
+                    ref={roomImageInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleRoomImageUpload}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => roomImageInputRef.current?.click()}
+                    disabled={uploadingRoomImage}
+                    className="w-full py-2.5 rounded-xl border border-dashed border-indigo-500/40 bg-indigo-500/5 hover:bg-indigo-500/15 text-indigo-300 text-sm font-bold transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {uploadingRoomImage ? (
+                      <>
+                        <Loader2 size={15} className="animate-spin" />
+                        {isAr ? "جارٍ رفع الصورة..." : "Uploading..."}
+                      </>
+                    ) : (
+                      <>
+                        <Upload size={15} />
+                        {isAr ? "ارفع صورة من جهازك" : "Upload image from device"}
+                      </>
+                    )}
+                  </button>
+                  {newRoomImageUrl.startsWith("data:") && (
+                    <div className="relative aspect-[16/6] rounded-xl overflow-hidden border border-white/10">
+                      <img src={newRoomImageUrl} alt="" className="w-full h-full object-cover" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+                    </div>
+                  )}
                   {newRoomImageUrl && (
                     <button
                       onClick={() => setNewRoomImageUrl("")}

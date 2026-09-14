@@ -114,6 +114,8 @@ service cloud.firestore {
              (!('lastActiveDate' in data) || data.lastActiveDate is string) &&
              (!('completedWizard' in data) || data.completedWizard is bool) &&
              (!('dailyFocusTarget' in data) || data.dailyFocusTarget is number) &&
+             (!('weekStart' in data) || data.weekStart is string) &&
+             (!('weekFocusMinutes' in data) || (data.weekFocusMinutes is number && data.weekFocusMinutes >= 0)) &&
              (!('lastActiveTime' in data) || (data.lastActiveTime is number || data.lastActiveTime is string || data.lastActiveTime is timestamp)) &&
              (!('lastXpUpdate' in data) || (data.lastXpUpdate is number || data.lastXpUpdate is string));
     }

@@ -92,6 +92,7 @@ import {
   handleFirestoreError,
   OperationType,
 } from "../firebase";
+import { findFirstActiveStationId } from "../lib/stationRepo";
 import { useAuthState } from "react-firebase-hooks/auth";
 import {
   collection,
@@ -202,16 +203,10 @@ export default function Dashboard({
     if (!user?.uid) return;
 
     try {
-      const q = query(
-        collection(db, "rooms"),
-        where("participants", "array-contains", user.uid)
-      );
-
-      getDocs(q).then((snap) => {
-        if (!snap.empty) {
-          const activeRoom = snap.docs[0];
-          console.log("[Dashboard] Auto-loaded active station:", activeRoom.id);
-          setActiveStation(activeRoom.id);
+      findFirstActiveStationId(user.uid).then((activeRoomId) => {
+        if (activeRoomId) {
+          console.log("[Dashboard] Auto-loaded active station:", activeRoomId);
+          setActiveStation(activeRoomId);
         }
       }).catch((err) => {
         console.warn("[Dashboard] Error looking up active user stations on mount:", err);
@@ -335,10 +330,10 @@ export default function Dashboard({
     if (tab === "profile") activity = "يعاين الهوية الفضائية";
     if (tab === "discussions") activity = "في مجلس الحكماء الفضائي";
     if (tab === "schedule") activity = "يبرمج مسار الرحلة";
-    if (tab === "leaderboard") activity = "يراقب التصنيف المجري 🏆";
+    if (tab === "leaderboard") activity = "يراقب لوحة الصدارة المجرية 🏆";
     if (tab === "admin") activity = "في غرفة القيادة العليا 🛡️";
     if (tab === "awareness") activity = "يستقبل إشارات الوعي 📡";
-    if (tab === "challenges") activity = "يستعد لسباقات التركيز";
+    if (tab === "challenges") activity = "يستعد لإطلاق نزال التركيز";
     if (tab === "blackholes") activity = "يتفادى الثقوب السوداء 🌌";
     if (tab === "fleets") activity = "يدير الأسطول المجري 🌌";
     if (tab === "support") activity = "يرفع اقتراحات للدعم الفني 📡";
