@@ -17,9 +17,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: OrbitX-source
     env:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
@@ -30,13 +27,14 @@ jobs:
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: OrbitX-source/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm run build
+      - run: cp CNAME dist/CNAME
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: OrbitX-source/dist
+          path: dist
 
   deploy:
     needs: build
