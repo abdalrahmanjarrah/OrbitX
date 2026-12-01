@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useLanguage } from "../context/LanguageContext";
 
 /**
  * GalaxyHero — wraps the procedural WebGL Milky Way as an interactive hero.
@@ -19,6 +20,7 @@ export default function GalaxyHero({
   const [shouldLoad, setShouldLoad] = useState(false);
   const [active, setActive] = useState(true);
   const { BASE_URL } = import.meta.env;
+  const { isAr } = useLanguage();
 
   // Load the galaxy only when this section enters the viewport.
   useEffect(() => {
@@ -74,7 +76,7 @@ export default function GalaxyHero({
         <iframe
           ref={iframeRef}
           src={`${BASE_URL}galaxy/index.html`}
-          title="OrbitX Interactive Galaxy"
+          title={isAr ? "مجرة OrbitX التفاعلية" : "OrbitX Interactive Galaxy"}
           className="absolute inset-0 w-full h-full border-0"
           loading="eager"
           allow="autoplay; fullscreen"
@@ -82,10 +84,10 @@ export default function GalaxyHero({
         />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center bg-[#03040a]">
-          <div className="text-center">
-            <div className="w-10 h-10 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-            <span className="text-xs text-gray-500 font-mono tracking-widest uppercase">
-              Initializing star charts…
+          <div className="text-center" role="status" aria-live="polite">
+            <div aria-hidden="true" className="w-10 h-10 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+            <span className="text-xs text-gray-400 font-mono tracking-widest uppercase">
+              {isAr ? "جارٍ تجهيز الخرائط النجمية…" : "Initializing star charts…"}
             </span>
           </div>
         </div>

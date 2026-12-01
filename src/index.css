@@ -2,6 +2,48 @@
 @import "tailwindcss";
 
 @layer utilities {
+  /* ── Landing page surface system ─────────────────────────── */
+  .lx-card {
+    background: linear-gradient(
+      180deg,
+      rgba(15, 19, 40, 0.92) 0%,
+      rgba(8, 10, 23, 0.96) 100%
+    );
+    border: 1px solid var(--color-lx-border);
+    box-shadow:
+      0 24px 70px -38px rgba(0, 0, 0, 0.9),
+      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+  .lx-card-hover {
+    transition:
+      border-color 0.25s ease,
+      transform 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+  .lx-card-hover:hover {
+    border-color: var(--color-lx-border-strong);
+    box-shadow:
+      0 30px 80px -40px rgba(0, 0, 0, 0.95),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  .lx-grid-glow {
+    background-image:
+      linear-gradient(rgba(129, 140, 248, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(129, 140, 248, 0.05) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+  .lx-gradient-text {
+    background-image: linear-gradient(
+      90deg,
+      var(--color-lx-brand) 0%,
+      var(--color-lx-brand-2) 48%,
+      var(--color-lx-cyan) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
   .custom-scrollbar::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -29,13 +71,43 @@
   --color-space-purple: #818cf8;
   --color-space-blue: #38bdf8;
   --color-space-accent: #e879f9;
-  
+
+  /* ── Landing page design system ──────────────────────────────
+     One base, two surfaces, one border, one text scale.
+     Accent colors are semantic only: brand (focus), cyan (data),
+     rose (protection), gold (reward), violet (mindset), green (XP). */
+  --color-lx-bg: #05060f;
+  --color-lx-bg-soft: #080a17;
+  --color-lx-surface: #0b0e1e;
+  --color-lx-surface-2: #0f1328;
+  --color-lx-border: rgba(148, 163, 255, 0.12);
+  --color-lx-border-strong: rgba(148, 163, 255, 0.26);
+  --color-lx-text: #eef1ff;
+  --color-lx-muted: #9aa3c7;
+  --color-lx-brand: #818cf8;
+  --color-lx-brand-2: #c084fc;
+  --color-lx-cyan: #38bdf8;
+  --color-lx-gold: #fbbf24;
+  --color-lx-rose: #fb7185;
+  --color-lx-green: #34d399;
+
   --radius-3xl: 1.5rem;
   --radius-4xl: 2rem;
 }
 
 :root {
   color-scheme: dark;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 92px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
@@ -156,6 +228,33 @@ body {
   .animate-bio-pulse {
     animation: none !important;
   }
+}
+
+/* ── Accessibility: keyboard focus and skip link ─────────── */
+:focus-visible {
+  outline: 2px solid var(--color-lx-cyan);
+  outline-offset: 3px;
+}
+
+.lx-skip-link {
+  position: fixed;
+  top: 8px;
+  inset-inline-start: 8px;
+  z-index: 200;
+  transform: translateY(-160%);
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-lx-border-strong);
+  background: var(--color-lx-surface-2);
+  color: var(--color-lx-text);
+  padding: 0.6rem 1rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  transition: transform 0.2s ease;
+}
+
+.lx-skip-link:focus,
+.lx-skip-link:focus-visible {
+  transform: translateY(0);
 }
 
 /* ═══════════════════════════════════════════════════════════

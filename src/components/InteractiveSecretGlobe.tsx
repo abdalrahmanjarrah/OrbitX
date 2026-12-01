@@ -12,7 +12,7 @@ interface SecretTip {
   securityLevel: string;
 }
 
-const CLASSIFIED_SECRETS: SecretTip[] = [
+const SECRETS_AR: SecretTip[] = [
   {
     id: 0,
     title: "بروتوكول الدقائق العشر الأولى للتركيز",
@@ -55,6 +55,51 @@ const CLASSIFIED_SECRETS: SecretTip[] = [
   },
 ];
 
+const SECRETS_EN: SecretTip[] = [
+  {
+    id: 0,
+    title: "The first ten minutes focus protocol",
+    category: "Isolating distraction gravity",
+    desc: "At the timer's first pulse, put your phone completely out of sight and keep every entertainment tab closed for the first 10 minutes. Clearing this first barrier primes your brain to finish the session with uninterrupted smoothness.",
+    impactScore: "9.9 / 10",
+    securityLevel: "TOP SECRET",
+  },
+  {
+    id: 1,
+    title: "The pre-flight navigation sweep",
+    category: "Orbital cockpit environment design",
+    desc: "One minute spent clearing your desk and closing side conversations before launch stops your focus stream from collapsing later — and saves you a distraction that would otherwise devour 15 minutes of mental energy and output.",
+    impactScore: "9.5 / 10",
+    securityLevel: "HIGHLY CLASSIFIED",
+  },
+  {
+    id: 2,
+    title: "The discipline of the automatic start",
+    category: "Defeating the gravity of laziness",
+    desc: "Prolonged thinking about the size of the task feeds mental laziness. Decide instantly: press start and move, then surprise yourself with the compounding output you reach without procrastination.",
+    impactScore: "9.0 / 10",
+    securityLevel: "PRIVATE SECURITY DOCUMENT",
+  },
+  {
+    id: 3,
+    title: "The smart segmented study concept",
+    category: "Mental fitness hardening",
+    desc: "Smart short study blocks with a clear, fluid focus scientifically beat long, distracted hours at a desk. Quality of presence — and deliberate breaks — is the secret to weekly outperformance.",
+    impactScore: "9.4 / 10",
+    securityLevel: "TOP SECRET",
+  },
+  {
+    id: 4,
+    title: "The hidden energy of collective resolve",
+    category: "Fleet harmony and pulse",
+    desc: "Seeing your crew and allied ships fly and push through orbit during tired hours is a silent magnet that pulls your ship upward, lending you their resolve to keep going with passion.",
+    impactScore: "9.7 / 10",
+    securityLevel: "RESTRICTED FLEET SECRETS",
+  },
+];
+
+const SECRET_COUNT = SECRETS_AR.length;
+
 export default function InteractiveSecretGlobe() {
   const [rotationX, setRotationX] = useState<number>(120);
   const [rotationY, setRotationY] = useState<number>(0);
@@ -69,8 +114,10 @@ export default function InteractiveSecretGlobe() {
   // Map horizontal rotationX to the 5 exact classified secrets
   useEffect(() => {
     const normalized = ((rotationX % 360) + 360) % 360;
-    const size = CLASSIFIED_SECRETS.length;
-    const index = Math.min(size - 1, Math.floor((normalized / 360) * size));
+    const index = Math.min(
+      SECRET_COUNT - 1,
+      Math.floor((normalized / 360) * SECRET_COUNT),
+    );
     setActiveSecret(index);
   }, [rotationX]);
 
@@ -143,8 +190,30 @@ export default function InteractiveSecretGlobe() {
     };
   }, [isDragging]);
 
-  const currentSecret = CLASSIFIED_SECRETS[activeSecret];
-  const { isAr, t } = useLanguage();
+  const { isAr } = useLanguage();
+  const secrets = isAr ? SECRETS_AR : SECRETS_EN;
+  const currentSecret = secrets[activeSecret] ?? secrets[0];
+
+  const goToSecret = (index: number) => {
+    const safeIndex = Math.max(0, Math.min(SECRET_COUNT - 1, index));
+    setRotationX(safeIndex * 72 + 25);
+    setRotationY(0);
+    setHasInteracted(true);
+  };
+
+  const handleGlobeKeyDown = (event: React.KeyboardEvent) => {
+    const nextKeys = ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"];
+    if (!nextKeys.includes(event.key) && event.key !== "Home" && event.key !== "End") {
+      return;
+    }
+    event.preventDefault();
+    if (event.key === "Home") return goToSecret(0);
+    if (event.key === "End") return goToSecret(SECRET_COUNT - 1);
+
+    const forward = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+    // RTL readers expect the left arrow to move forward.
+    goToSecret(activeSecret + (isAr ? -forward : forward));
+  };
 
   return (
     <div
@@ -166,25 +235,29 @@ export default function InteractiveSecretGlobe() {
             </span>
             <div>
               <div className="text-xs font-mono font-bold text-red-400 tracking-wider flex items-center gap-2">
-                تصنيف أمني شديد الخطورة // CLASSIFIED INTEL
+                {isAr
+                  ? "تصنيف أمني شديد الخطورة // CLASSIFIED INTEL"
+                  : "TOP-SECRET CLASSIFICATION // CLASSIFIED INTEL"}
               </div>
               <h4 className="text-sm font-black text-white mt-1">
-                وثيقة الأسرار المدارية وعقليات الانضباط للرواد الملتزمين
+                {isAr
+                  ? "وثيقة الأسرار المدارية وعقليات الانضباط للرواد الملتزمين"
+                  : "Orbital secrets dossier and discipline mindsets for committed astronauts"}
               </h4>
             </div>
           </div>
           <div className="px-3.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-[10px] font-mono font-black text-red-400 flex items-center gap-1.5 self-end md:self-auto select-none uppercase">
-            <Lock className="w-3.5 h-3.5" /> SECURE UNLOCKED
+            <Lock className="w-3.5 h-3.5" />
+            {isAr ? "فك تشفير آمن" : "SECURE UNLOCKED"}
           </div>
         </div>
         <p className="text-gray-300 text-xs mt-3 leading-relaxed border-t border-white/5 pt-3 font-normal">
-          <span className="text-red-400 font-bold ml-1">
-            [تحذير سري للغاية]:
+          <span className="text-red-400 font-bold mx-1">
+            {isAr ? "[تحذير سري للغاية]:" : "[TOP-SECRET WARNING]:"}
           </span>
-          هذه الملاحظات والمعلومات محمية ومصنّفة للرواد الملتزمين أصحاب الهمم
-          العالية والركائز الفائقة فقط. يمنع تداولها أو مشاركتها خارج حدود
-          الملاحة لتبقى سراً مصوناً لوقود إنتاجيتكم في الأسطول. تصفحك وتديرك
-          للكرة هو فك التشفير الشخصي الآمن لك.
+          {isAr
+            ? "هذه الملاحظات والمعلومات محمية ومصنّفة للرواد الملتزمين أصحاب الهمم العالية والركائز الفائقة فقط. يمنع تداولها أو مشاركتها خارج حدود الملاحة لتبقى سراً مصوناً لوقود إنتاجيتكم في الأسطول. تصفحك وتديرك للكرة هو فك التشفير الشخصي الآمن لك."
+            : "These notes and insights are protected and classified for committed astronauts with high resolve only. Sharing them outside navigation limits is forbidden, so they remain a guarded secret and fuel for your fleet's productivity. Browsing and rotating the globe is your own personal secure decryption."}
         </p>
       </div>
 
@@ -217,15 +290,20 @@ export default function InteractiveSecretGlobe() {
               <div className="absolute inset-0 bg-gradient-to-tr from-cyan-500/10 via-indigo-500/10 to-purple-500/10 rounded-[2.5rem] blur-[30px] opacity-80 pointer-events-none" />
 
               {/* The Cloud Bubble Container - Highly Refined, glassy, deep shadow */}
-              <div className="bg-[#040513]/85 backdrop-blur-xl border border-indigo-500/20 rounded-[2.5rem] p-6 md:p-8 text-center relative shadow-[0_25px_60px_rgba(0,0,0,0.8),0_0_35px_rgba(99,102,241,0.12)] overflow-hidden">
+              <div
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                className="bg-[#040513]/85 backdrop-blur-xl border border-indigo-500/20 rounded-[2.5rem] p-6 md:p-8 text-center relative shadow-[0_25px_60px_rgba(0,0,0,0.8),0_0_35px_rgba(99,102,241,0.12)] overflow-hidden"
+              >
                 {/* Micro textures inside the cloud */}
-                <div className="absolute -top-12 -left-12 w-32 h-32 bg-cyan-500/5 rounded-full blur-2xl pointer-events-none" />
-                <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-purple-500/5 rounded-full blur-2xl pointer-events-none" />
+                <div aria-hidden="true" className="absolute -top-12 -left-12 w-32 h-32 bg-cyan-500/5 rounded-full blur-2xl pointer-events-none" />
+                <div aria-hidden="true" className="absolute -bottom-12 -right-12 w-32 h-32 bg-purple-500/5 rounded-full blur-2xl pointer-events-none" />
 
                 {/* Cloud top badge */}
                 <div className="flex items-center justify-between mb-4.5 border-b border-white/5 pb-3">
                   <span className="text-[10px] font-mono font-black text-cyan-400 tracking-wider uppercase">
-                    أرشيف الوعي الكوني
+                    {isAr ? "أرشيف الوعي الكوني" : "COSMIC AWARENESS ARCHIVE"}
                   </span>
                   <div className="flex items-center gap-1.5 text-[11px] font-black bg-red-500/10 text-red-400 px-2.5 py-0.5 rounded-full border border-red-500/20">
                     <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
@@ -252,18 +330,18 @@ export default function InteractiveSecretGlobe() {
                 </p>
 
                 {/* Inner stats */}
-                <div className="flex items-center justify-center gap-4 mt-5.5 pt-3 border-t border-white/5 font-mono text-[11px] text-gray-500">
+                <div className="flex items-center justify-center gap-4 mt-5.5 pt-3 border-t border-white/5 font-mono text-[11px] text-gray-400">
                   <div>
-                    <span>معدل الأثر: </span>
+                    <span>{isAr ? "معدل الأثر:" : "Impact rate:"} </span>
                     <span className="text-emerald-400 font-bold">
                       {currentSecret.impactScore}
                     </span>
                   </div>
-                  <div className="w-1.5 h-1.5 rounded-full bg-white/10" />
+                  <div aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-white/10" />
                   <div>
-                    <span>الحالة: </span>
+                    <span>{isAr ? "الحالة:" : "Status:"} </span>
                     <span className="text-cyan-400 font-bold">
-                      مشفّر وآمن للأسطول
+                      {isAr ? "مشفّر وآمن للأسطول" : "Encrypted & fleet-safe"}
                     </span>
                   </div>
                 </div>
@@ -284,14 +362,30 @@ export default function InteractiveSecretGlobe() {
         <div className="mt-60 md:mt-56 z-10">
           <div
             ref={globeRef}
+            role="slider"
+            tabIndex={0}
+            aria-label={
+              isAr
+                ? "كرة أرضية تفاعلية لتصفح الأسرار: اسحب أو استخدم الأسهم"
+                : "Interactive Earth globe for browsing secrets: drag or use the arrow keys"
+            }
+            aria-valuemin={1}
+            aria-valuemax={SECRET_COUNT}
+            aria-valuenow={activeSecret + 1}
+            aria-valuetext={currentSecret.title}
+            onKeyDown={handleGlobeKeyDown}
             onMouseDown={(e) => handleStart(e.clientX, e.clientY)}
             onTouchStart={(e) => {
               if (e.touches && e.touches[0]) {
                 handleStart(e.touches[0].clientX, e.touches[0].clientY);
               }
             }}
-            className="w-52 h-52 md:w-56 md:h-56 rounded-full relative cursor-grab active:cursor-grabbing select-none group focus:outline-none"
-            title="امسك واسحب لتدوير الأرض بكل الاتجاهات وفك الأسرار"
+            className="w-52 h-52 md:w-56 md:h-56 rounded-full relative cursor-grab active:cursor-grabbing select-none group"
+            title={
+              isAr
+                ? "امسك واسحب لتدوير الأرض بكل الاتجاهات وفك الأسرار"
+                : "Grab and drag to rotate the Earth and decrypt the secrets"
+            }
           >
             {/* Ambient atmospheric back glow */}
             <div className="absolute inset-[-12px] rounded-full bg-indigo-500/5 blur-xl group-hover:bg-indigo-500/10 transition-colors duration-700 pointer-events-none" />
@@ -305,6 +399,8 @@ export default function InteractiveSecretGlobe() {
 
               {/* Multidirectional vector rendering shifting with both rotationX (horizontal) and rotationY (vertical) */}
               <svg
+                aria-hidden="true"
+                focusable="false"
                 className="absolute inset-x-[-100%] w-[300%] h-full pointer-events-none transition-transform duration-150 ease-out"
                 viewBox="0 0 900 300"
                 style={{
@@ -363,38 +459,44 @@ export default function InteractiveSecretGlobe() {
             {/* Small Drag Hint badge, bounces and fades out once the user starts interacting */}
             {!hasInteracted && (
               <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-[#04081c] border border-indigo-500/30 text-[8px] font-mono text-indigo-300 rounded-full px-3 py-1 animate-bounce select-none pointer-events-none tracking-widest whitespace-nowrap shadow-md">
-                <RefreshCw className="w-2.5 h-2.5 animate-spin" /> اسحب الأرض
-                بكل الاتجاهات للملاحة
+                <RefreshCw className="w-2.5 h-2.5 animate-spin" aria-hidden="true" />
+                {isAr
+                  ? "اسحب الأرض بكل الاتجاهات للملاحة"
+                  : "Drag the Earth in any direction to navigate"}
               </div>
             )}
           </div>
         </div>
 
         {/* Clean, classy dot indicators below Earth to navigate or track the secrets */}
-        <div className="flex gap-2.5 mt-10 z-10">
-          {CLASSIFIED_SECRETS.map((sec) => (
+        <div className="flex gap-2.5 mt-10 z-10" role="group" aria-label={isAr ? "اختيار السر" : "Choose a secret"}>
+          {secrets.map((sec) => (
             <button
               key={sec.id}
-              onClick={() => {
-                setRotationX(sec.id * 72 + 25);
-                setRotationY(0); // Reset vertical angle back to horizontal stability
-                setHasInteracted(true);
-              }}
+              type="button"
+              onClick={() => goToSecret(sec.id)}
+              aria-label={
+                isAr
+                  ? `فك تشفير المحطة ${sec.id + 1}: ${sec.title}`
+                  : `Decrypt station ${sec.id + 1}: ${sec.title}`
+              }
+              aria-current={activeSecret === sec.id ? "true" : undefined}
               className={`w-2.5 h-2.5 rounded-full transition-all duration-500 ${
                 activeSecret === sec.id
                   ? "bg-cyan-400 w-7 shadow-[0_0_10px_rgba(6,182,212,0.8)]"
                   : "bg-white/10 hover:bg-white/20"
               }`}
-              title={`فك تشفير المحطة ${sec.id + 1}`}
+              title={isAr ? `فك تشفير المحطة ${sec.id + 1}` : `Decrypt station ${sec.id + 1}`}
             />
           ))}
         </div>
 
         {/* Minimalist tracker status text */}
         <div className="mt-3.5 text-center z-10 select-none">
-          <p className="text-[10px] text-gray-500 font-mono tracking-widest uppercase">
-            مستند سري مفكوك: {activeSecret + 1} من {CLASSIFIED_SECRETS.length} •
-            الاتصال المداري آمن آلياً 🔐
+          <p className="text-[10px] text-gray-400 font-mono tracking-widest uppercase">
+            {isAr
+              ? `مستند سري مفكوك: ${activeSecret + 1} من ${SECRET_COUNT} • الاتصال المداري آمن آلياً 🔐`
+              : `Decrypted secret: ${activeSecret + 1} of ${SECRET_COUNT} • Orbital link securely encrypted 🔐`}
           </p>
         </div>
       </div>
