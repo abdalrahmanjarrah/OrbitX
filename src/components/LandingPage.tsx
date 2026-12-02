@@ -7,15 +7,12 @@ import {
   Award,
   Target,
   Zap,
-  Activity,
   Rocket,
   Clock,
   Volume2,
   VolumeX,
   X,
   Users,
-  AlertTriangle,
-  Atom,
   Flame,
   BookOpen,
   CheckCircle2,
@@ -33,7 +30,6 @@ import {
 } from "lucide-react";
 import StarBackground from "./StarBackground";
 import GalaxyHero from "./GalaxyHero";
-import InteractiveSecretGlobe from "./InteractiveSecretGlobe";
 import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../context/ThemeContext";
 
@@ -256,100 +252,6 @@ export default function LandingPage({
   }, [showLoginModal]);
 
   // -------------------------------------------------------------
-  // SIMULATOR STATE ENGINE (Live interactive cockpit)
-  // -------------------------------------------------------------
-  const [simActive, setSimActive] = useState(false);
-  const [simTime, setSimTime] = useState(1500); // 25:00
-  const [simXp, setSimXp] = useState(350);
-  const [floatingXps, setFloatingXps] = useState<{ id: number; y: number }[]>(
-    [],
-  );
-  const [simAlertActive, setSimAlertActive] = useState(false);
-  const [simAlertCountdown, setSimAlertCountdown] = useState(15);
-  const [selectedSimStation, setSelectedSimStation] = useState("neptune");
-  const [simSuccess, setSimSuccess] = useState(false);
-
-  // The cockpit demo compresses time: one real second = one focus minute,
-  // matching the "DEMO · 1s = 1min" label. Each tick therefore removes 60
-  // timer-seconds. Real engine rule: +1 XP per focus minute, −1 XP per away minute.
-  useEffect(() => {
-    let timerId: any = null;
-    if (simActive && simTime > 0 && !simAlertActive) {
-      timerId = setInterval(() => {
-        setSimTime((prev) => {
-          if (prev <= 60) {
-            setSimActive(false);
-            setSimSuccess(true);
-            return 0;
-          }
-          return prev - 60;
-        });
-
-        // +1 XP per simulated focus minute.
-        const newId = Date.now();
-        setSimXp((prev) => prev + 1);
-        setFloatingXps((prev) => [...prev, { id: newId, y: 0 }]);
-        setTimeout(() => {
-          setFloatingXps((prev) => prev.filter((x) => x.id !== newId));
-        }, 1200);
-      }, 1000);
-    }
-    return () => {
-      if (timerId) clearInterval(timerId);
-    };
-  }, [simActive, simTime, simAlertActive]);
-
-  // Presence alert: while away, 1 XP leaks per simulated minute.
-  useEffect(() => {
-    let alertTimer: any = null;
-    if (simAlertActive) {
-      alertTimer = setInterval(() => {
-        setSimXp((curr) => Math.max(0, curr - 1));
-        setSimAlertCountdown((prev) => {
-          if (prev <= 1) {
-            setSimAlertActive(false);
-            setSimActive(false);
-            return 15;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => {
-      if (alertTimer) clearInterval(alertTimer);
-    };
-  }, [simAlertActive]);
-
-  const toggleSim = () => {
-    if (simSuccess) {
-      setSimSuccess(false);
-      setSimTime(1500);
-      setSimXp(350);
-    }
-    setSimActive(!simActive);
-    setSimAlertActive(false);
-  };
-
-  const triggerMockDistraction = () => {
-    if (!simActive) {
-      setSimActive(true);
-    }
-    setSimAlertCountdown(15);
-    setSimAlertActive(true);
-  };
-
-  const cancelMockDistraction = () => {
-    setSimAlertActive(false);
-    setSimAlertCountdown(15);
-  };
-
-  const formatSimTime = (secs: number) => {
-    const mins = Math.floor(secs / 60);
-    const remaining = secs % 60;
-    return `${mins.toString().padStart(2, "0")}:${remaining.toString().padStart(2, "0")}`;
-  };
-
-  // -------------------------------------------------------------
   // Content data (bilingual)
   // -------------------------------------------------------------
   const navLinks = [
@@ -444,10 +346,10 @@ export default function LandingPage({
     {
       icon: BookOpen,
       color: "text-lx-brand-2",
-      title: isAr ? "الوعي والقرآن" : "Awareness & Quran",
+      title: isAr ? "القرآن الكريم" : "The Holy Quran",
       desc: isAr
-        ? "أرشيف رؤوس أقلام سلوكية على كرة أرضية تفاعلية، ومشغّل قرآن كامل: 114 سورة و8 قرّاء."
-        : "Behavioral insights on an interactive globe, plus a full Quran audio player: 114 surahs and 8 reciters.",
+        ? "مشغّل قرآن كامل داخل المنصة: 114 سورة و8 قرّاء."
+        : "A full Quran audio player inside the platform: 114 surahs and 8 reciters.",
     },
     {
       icon: Award,
@@ -584,24 +486,6 @@ export default function LandingPage({
       label: isAr ? "إعلانات داخل المنصة" : "Ads inside the platform",
     },
   ];
-
-  const simStations = [
-    {
-      id: "neptune",
-      duration: 1500, // 25:00
-      label: isAr ? "🌌 سديم نبتون الهادئ (Cosmic Lofi)" : "🌌 Quiet Neptune Nebula (Cosmic Lofi)",
-      desc: isAr ? "ترددات كونية هادئة لعمق التركيز" : "Calm cosmic frequencies for deep focus",
-    },
-    {
-      id: "makkah",
-      duration: 1800, // 30:00
-      label: isAr ? "🕌 رحاب مكة المكرمة (قراءة خاشعة)" : "🕌 Makkah Sanctuary (Gentle Recitation)",
-      desc: isAr ? "تلاوات قرآنية عذبة ترتقي بروحك" : "Gentle Quran recitations that elevate you",
-    },
-  ];
-
-  const selectedStationLabel =
-    simStations.find((station) => station.id === selectedSimStation)?.label ?? "";
 
   return (
     <div
@@ -1086,208 +970,6 @@ export default function LandingPage({
       </section>
 
       {/* =============================================================
-          INTERACTIVE SIMULATOR
-         ============================================================= */}
-      <section id="simulator" className="py-20 md:py-28 px-6 relative z-10 bg-lx-bg-soft border-t border-lx-border scroll-mt-20">
-        <div className="max-w-7xl mx-auto">
-          <SectionHead
-            kicker={isAr ? "جربها الآن" : "Try it live"}
-            title={isAr ? "جرّب كبينة القيادة 🛸" : "Test the cockpit 🛸"}
-            sub={isAr
-              ? "محاكاة حية ومضغوطة لوحدة التحكم: كل ثانية هنا تمثل دقيقة تركيز. شغّل المحرك لتربح 1 XP، أو فعّل الإنذار وشوف كيف يتسرب الوقود."
-              : "A live, compressed control unit: each second here is one focus minute. Start the engine to earn 1 XP, or trigger the alert to watch the fuel leak."}
-          />
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-            {/* Control Pad */}
-            <div className="lg:col-span-4 flex flex-col gap-5 justify-between lx-card p-6 md:p-7 rounded-[2rem] text-start">
-              <div>
-                <h3 className="text-lg font-black text-lx-text mb-2">{isAr ? "لوحة تفعيل المدارات" : "Orbit activation panel"}</h3>
-                <p className="text-xs text-lx-muted leading-relaxed mb-6">
-                  {isAr ? "اختر المحطة التي تريد الطفو بداخلها. كل محطة لها مدة وترددات عزل خاصة." : "Pick the station you want to float inside. Each station has its own duration and isolation frequencies."}
-                </p>
-                <div className="space-y-2.5 dropdown-list">
-                  {simStations.map((station) => (
-                    <button
-                      key={station.id}
-                      onClick={() => {
-                        setSelectedSimStation(station.id);
-                        setSimTime(station.duration);
-                        setSimSuccess(false);
-                      }}
-                      className={cn(
-                        "w-full text-start p-4 rounded-xl border text-xs font-bold transition-all flex flex-col gap-1",
-                        selectedSimStation === station.id
-                          ? "bg-lx-brand/10 border-lx-brand/40 text-lx-text shadow-[0_0_18px_rgba(129,140,248,0.12)]"
-                          : "bg-black/30 border-lx-border text-lx-muted hover:text-lx-text hover:border-lx-border-strong",
-                      )}
-                    >
-                      <span>{station.label}</span>
-                      <span className="text-[10px] text-lx-muted font-normal">{station.desc}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="border border-lx-brand/15 bg-lx-brand/10 p-4 rounded-2xl relative overflow-hidden">
-                <div className="absolute top-0 bottom-0 start-0 w-1 bg-lx-brand" />
-                <h4 className="text-xs font-bold text-lx-brand flex items-center gap-1.5 mb-1.5">
-                  <Activity size={13} />
-                  <span>{isAr ? "بروتوكول تحصيل الـ XP" : "XP accumulation protocol"}</span>
-                </h4>
-                <p className="text-[11px] text-lx-muted leading-relaxed">
-                  {isAr ? "كل دقيقة تركيز حقيقية = 1 XP. تغيب عن الشاشة؟ يتسرب 1 XP لكل دقيقة غياب والجلسة شغّالة." : "Every real focus minute = 1 XP. Away from the screen during a running session? 1 XP leaks per minute away."}
-                </p>
-              </div>
-            </div>
-
-            {/* Interactive Cabin Dashboard */}
-            <div className="lg:col-span-8 lx-card rounded-[2rem] p-6 md:p-8 relative overflow-hidden flex flex-col justify-between">
-              <div className="absolute inset-0 pointer-events-none opacity-[0.07] bg-[linear-gradient(rgba(129,140,248,0.6)_1px,transparent_1px)] bg-[size:100%_4px]" />
-              {simAlertActive && (
-                <div className="absolute inset-0 bg-lx-rose/10 z-0 animate-warning-breathe pointer-events-none" />
-              )}
-
-              <div className="flex items-center justify-between gap-3 border-b border-lx-border pb-4 mb-6 relative z-10">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-lx-cyan/10 border border-lx-cyan/20 flex items-center justify-center text-lx-cyan shrink-0">
-                    <Atom className="w-5 h-5 animate-[spin_6s_linear_infinite]" />
-                  </div>
-                  <div className="text-start min-w-0">
-                    <span className="text-[11px] font-mono text-lx-cyan font-bold tracking-widest block uppercase">
-                      ACTIVE SIMULATED SECTOR
-                    </span>
-                    <span className="text-sm font-black text-lx-text truncate block">
-                      {isAr ? "محطة:" : "Station:"} {selectedStationLabel}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="w-2 h-2 rounded-full bg-lx-green animate-pulse" />
-                  <span className="text-[10px] text-lx-muted font-mono">DEMO · 1s = 1min</span>
-                </div>
-              </div>
-
-              <div className="relative z-10 my-auto text-center py-6">
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 h-20 w-40 pointer-events-none">
-                  {floatingXps.map((fx) => (
-                    <motion.div
-                      key={fx.id}
-                      initial={{ opacity: 1, y: 15 }}
-                      animate={{ opacity: 0, y: -45 }}
-                      transition={{ duration: 1.2, ease: "easeOut" }}
-                      className="absolute left-1/2 -translate-x-1/2 text-lx-green text-xs font-mono font-black whitespace-nowrap"
-                    >
-                      +1 XP ⚡
-                    </motion.div>
-                  ))}
-                </div>
-
-                <div className="text-[clamp(45px,6vw,70px)] font-mono font-black tracking-tight leading-none text-transparent bg-clip-text bg-gradient-to-b from-white via-lx-brand to-lx-brand-2 mb-2">
-                  {formatSimTime(simTime)}
-                </div>
-                <div className="text-[10px] text-lx-muted font-mono tracking-widest uppercase mb-8">
-                  {isAr ? "عدّاد التركيز · مضغوط للعرض" : "FOCUS CHRONOMETER · COMPRESSED DEMO"}
-                </div>
-
-                <div className="inline-flex items-center gap-5 bg-black/30 border border-lx-border p-4 rounded-2xl mb-8">
-                  <div className="text-start">
-                    <div className="text-[10px] text-lx-muted font-mono leading-none mb-1">
-                      {isAr ? "رصيد تجريبي · DEMO XP" : "DEMO XP BALANCE"}
-                    </div>
-                    <div className="text-lg font-black font-mono text-lx-green">{simXp} XP</div>
-                  </div>
-                  <div className="w-px h-8 bg-lx-border" />
-                  <div className="text-start">
-                    <div className="text-[10px] text-lx-muted font-mono leading-none mb-1">FUEL LEAK</div>
-                    <div className={cn("text-sm font-bold font-mono", simAlertActive ? "text-lx-rose" : "text-lx-text")}>
-                      −1 XP / MIN
-                    </div>
-                  </div>
-                </div>
-
-                <AnimatePresence>
-                  {simAlertActive && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.95, y: 10 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                      role="alert"
-                      aria-live="assertive"
-                      className="max-w-md mx-auto p-4 border border-lx-rose/30 bg-lx-rose/10 rounded-xl text-start mb-8"
-                    >
-                      <div className="flex items-start gap-3">
-                        <AlertTriangle className="w-5 h-5 text-lx-rose shrink-0 mt-0.5 animate-bounce" />
-                        <div>
-                          <h4 className="text-xs font-black text-lx-rose">
-                            {isAr ? "خرق الحضور! غادرت الكبينة 🚨" : "Presence breach! You left the cockpit 🚨"}
-                          </h4>
-                          <p className="text-[11px] text-lx-muted leading-relaxed mt-1">
-                            {isAr ? "الوقود يتسرب 1 XP لكل دقيقة غياب. عد خلال" : "Fuel leaks 1 XP per minute away. Return within"}{" "}
-                            <b className="text-lx-text font-mono text-xs">
-                              {simAlertCountdown}{isAr ? "ث" : "s"}
-                            </b>{" "}
-                            {isAr ? "قبل أن تتوقف الجلسة." : "before the session stops."}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="mt-3 flex gap-2 justify-end">
-                        <button
-                          onClick={cancelMockDistraction}
-                          className="bg-lx-rose hover:bg-lx-rose/85 text-white font-bold text-[10px] px-3.5 py-1.5 rounded-lg transition-colors"
-                        >
-                          {isAr ? "تأكيد الحضور (إلغاء الإنذار)" : "Confirm presence (cancel alert)"}
-                        </button>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {simSuccess && (
-                  <div role="status" aria-live="polite" className="max-w-md mx-auto p-4 border border-lx-green/30 bg-lx-green/10 rounded-xl text-center mb-8">
-                    <h4 className="text-xs font-black text-lx-green">
-                      {isAr ? "انتهت الرحلة المدارية بنجاح! 🎉" : "Orbital journey completed! 🎉"}
-                    </h4>
-                    <p className="text-[11px] text-lx-muted mt-1">
-                      {isAr ? "اكتملت الجلسة وحصدت XP. مستعد للمزيد؟" : "Session completed and XP earned. Ready for more?"}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-lx-border pt-5 relative z-10 select-none">
-                <button
-                  onClick={toggleSim}
-                  className={cn(
-                    "flex-1 min-w-[150px] font-black rounded-xl py-3.5 text-xs transition-all flex items-center justify-center gap-2",
-                    simActive
-                      ? "bg-lx-rose hover:bg-lx-rose/85 text-white"
-                      : "bg-gradient-to-r from-lx-brand to-lx-brand-2 text-white hover:brightness-110",
-                  )}
-                >
-                  <Rocket className="w-4 h-4" />
-                  <span>
-                    {simActive
-                      ? isAr ? "إيقاف الجلسة" : "Stop simulation"
-                      : isAr ? "إطلاق جلسة المحاكاة" : "Launch simulation"}
-                  </span>
-                </button>
-
-                <button
-                  onClick={triggerMockDistraction}
-                  disabled={simAlertActive}
-                  className="bg-black/30 hover:bg-white/5 border border-lx-border hover:border-lx-rose/40 text-xs font-bold font-sans text-lx-muted hover:text-lx-rose rounded-xl px-5 py-3.5 transition-all flex items-center justify-center gap-2 disabled:opacity-30 disabled:pointer-events-none"
-                >
-                  <ShieldAlert className="w-4 h-4 text-lx-rose animate-pulse" />
-                  <span>{isAr ? "محاكاة إنذار التشتت" : "Simulate distraction alert"}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* =============================================================
           BLACK HOLE
          ============================================================= */}
       <section className="py-20 md:py-28 px-6 relative z-10 overflow-hidden bg-lx-bg border-t border-lx-border">
@@ -1324,33 +1006,6 @@ export default function LandingPage({
           >
             <span className="relative z-10">{isAr ? "انضم للتحدي الآن" : "Join the challenge now"}</span>
           </button>
-        </div>
-      </section>
-
-      {/* =============================================================
-          AWARENESS / MINDSET
-         ============================================================= */}
-      <section id="awareness" className="py-20 md:py-28 px-6 relative z-10 bg-lx-bg-soft border-t border-lx-border scroll-mt-20">
-        <div className="max-w-7xl mx-auto">
-          <div className="mb-12" dir={isAr ? "rtl" : "ltr"}>
-            <div className="inline-flex items-center gap-2 font-mono text-xs text-lx-brand-2 tracking-[0.2em] mb-4 uppercase">
-              <span className="w-6 h-px bg-lx-brand-2/50" />
-              {isAr ? "الوعي وبناء العقلية" : "Awareness & Mindset"}
-            </div>
-            <h3 className="text-[clamp(28px,4vw,42px)] font-black leading-tight text-lx-text">
-              {isAr ? "التركيز ليس ميكانيكياً فقط" : "Focus is not purely mechanical"}
-              <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-l from-lx-brand-2 via-lx-brand to-lx-cyan">
-                {isAr ? "بل وعي سلوكي يُبنى." : "It is a built behavioral craft."}
-              </span>
-            </h3>
-            <p className="text-lx-muted text-sm max-w-2xl mt-4 leading-relaxed">
-              {isAr
-                ? "أرشيف الوعي يعرض خمس رؤوس أقلام سلوكية على كرة أرضية تفاعلية، بالإضافة إلى مشغّل قرآن كامل بـ 114 سورة و8 قرّاء — لتغذية العقل والروح معاً."
-                : "The awareness archive presents five behavioral insights on an interactive globe, plus a full Quran player with 114 surahs and 8 reciters — feeding both mind and soul."}
-            </p>
-          </div>
-          <InteractiveSecretGlobe />
         </div>
       </section>
 
