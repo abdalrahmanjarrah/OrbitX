@@ -446,8 +446,8 @@ export default function LandingPage({
       color: "text-lx-brand-2",
       title: isAr ? "الوعي والقرآن" : "Awareness & Quran",
       desc: isAr
-        ? "مستودع مقالات العقلية على كرة أرضية تفاعلية، ولاعب قرآن كامل: 114 سورة و8 قرّاء."
-        : "Mindset articles on an interactive globe, plus a full Quran player: 114 surahs and 8 reciters.",
+        ? "أرشيف رؤوس أقلام سلوكية على كرة أرضية تفاعلية، ومشغّل قرآن كامل: 114 سورة و8 قرّاء."
+        : "Behavioral insights on an interactive globe, plus a full Quran audio player: 114 surahs and 8 reciters.",
     },
     {
       icon: Award,
@@ -1346,7 +1346,7 @@ export default function LandingPage({
             </h3>
             <p className="text-lx-muted text-sm max-w-2xl mt-4 leading-relaxed">
               {isAr
-                ? "أرشيف الوعي يعرض خمس رؤوس أقلام سلوكية على كرة أرضية تفاعلية، بالإضافة إلى لاعب قرآن كامل بـ 114 سورة و8 قرّاء — لتغذية العقل والروح معاً."
+                ? "أرشيف الوعي يعرض خمس رؤوس أقلام سلوكية على كرة أرضية تفاعلية، بالإضافة إلى مشغّل قرآن كامل بـ 114 سورة و8 قرّاء — لتغذية العقل والروح معاً."
                 : "The awareness archive presents five behavioral insights on an interactive globe, plus a full Quran player with 114 surahs and 8 reciters — feeding both mind and soul."}
             </p>
           </div>
