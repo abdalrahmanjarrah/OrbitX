@@ -8,7 +8,8 @@ interface SecretTip {
   title: string;
   category: string;
   desc: string;
-  impactScore: string;
+  /** Qualitative label — no invented numeric precision. */
+  impactLevel: string;
   securityLevel: string;
 }
 
@@ -18,7 +19,7 @@ const SECRETS_AR: SecretTip[] = [
     title: "بروتوكول الدقائق العشر الأولى للتركيز",
     category: "عزل جاذبية المشتتات",
     desc: "عند أول نبضة للتايمر، ضع الهاتف خارج مدى رؤيتك بالكامل ولا تفتح أي علامة تبويب ترفيهية لأول 10 دقائق. تجاوز هذا الحاجز الأولي يحفز دماغك على إكمال الجلسة بسلاسة منقطعة النظير.",
-    impactScore: "9.9 / 10",
+    impactLevel: "أثر عالٍ جداً",
     securityLevel: "سرّي للغاية",
   },
   {
@@ -26,7 +27,7 @@ const SECRETS_AR: SecretTip[] = [
     title: "تكتيك التصفية القبلية للملاحة",
     category: "هندسة بيئة الطيران المداري",
     desc: "دقيقة واحدة ترتب فيها سطح مكتبك وتغلق فيها المحادثات الجانبية قبل الانطلاق، تمنع انهيار دفق التركيز لاحقاً وتوفر عليك تشتتاً يلتهم 15 دقيقة من طاقتك وعطائك الذهني.",
-    impactScore: "9.5 / 10",
+    impactLevel: "أثر عالٍ",
     securityLevel: "شديد السرّية",
   },
   {
@@ -34,7 +35,7 @@ const SECRETS_AR: SecretTip[] = [
     title: "قانون الانضباط والبدء التلقائي",
     category: "الانتصار على جاذبية الكسل",
     desc: "التفكير المطول في حجم العمل يغذي كسل العقل. خذ القرار الفوري بالكبس على زر البدء والتحرك لتبهر نفسك بمعدل الإنجاز المتراكم الذي ستحققه دون تسويف.",
-    impactScore: "9.0 / 10",
+    impactLevel: "أثر عالٍ",
     securityLevel: "وثيقة أمنية خاصة",
   },
   {
@@ -42,7 +43,7 @@ const SECRETS_AR: SecretTip[] = [
     title: "مفهوم المذاكرة المقطعية الذكية",
     category: "تحصين اللياقة العقلية",
     desc: "المذاكرة الذكية لفترات قصيرة بتركيز سائل وصافٍ، تفوق علمياً الجلوس الطويل والمشتت على مكاتب الدراسة. جودة التواجد والانقطاع هما سر التفوق وصناعة الفارق الأسبوعي للرواد.",
-    impactScore: "9.4 / 10",
+    impactLevel: "أثر عالٍ",
     securityLevel: "سرّي للغاية",
   },
   {
@@ -50,7 +51,7 @@ const SECRETS_AR: SecretTip[] = [
     title: "طاقة العزم الجماعي الخفي",
     category: "التناغم ونبض الأساطيل",
     desc: "رؤية رفاقك وسفن التحالف تحلق وتكافح في المدار عند ساعات التعب هي مغناطيس صامت يسحب مركبتك للأعلى تلقائياً، لتستمد من همتهم طاقة لمواصلة المسير بكل شغف.",
-    impactScore: "9.7 / 10",
+    impactLevel: "أثر عالٍ جداً",
     securityLevel: "أسرار الأسطول المقيد",
   },
 ];
@@ -61,7 +62,7 @@ const SECRETS_EN: SecretTip[] = [
     title: "The first ten minutes focus protocol",
     category: "Isolating distraction gravity",
     desc: "At the timer's first pulse, put your phone completely out of sight and keep every entertainment tab closed for the first 10 minutes. Clearing this first barrier primes your brain to finish the session with uninterrupted smoothness.",
-    impactScore: "9.9 / 10",
+    impactLevel: "Very high impact",
     securityLevel: "TOP SECRET",
   },
   {
@@ -69,7 +70,7 @@ const SECRETS_EN: SecretTip[] = [
     title: "The pre-flight navigation sweep",
     category: "Orbital cockpit environment design",
     desc: "One minute spent clearing your desk and closing side conversations before launch stops your focus stream from collapsing later — and saves you a distraction that would otherwise devour 15 minutes of mental energy and output.",
-    impactScore: "9.5 / 10",
+    impactLevel: "High impact",
     securityLevel: "HIGHLY CLASSIFIED",
   },
   {
@@ -77,7 +78,7 @@ const SECRETS_EN: SecretTip[] = [
     title: "The discipline of the automatic start",
     category: "Defeating the gravity of laziness",
     desc: "Prolonged thinking about the size of the task feeds mental laziness. Decide instantly: press start and move, then surprise yourself with the compounding output you reach without procrastination.",
-    impactScore: "9.0 / 10",
+    impactLevel: "High impact",
     securityLevel: "PRIVATE SECURITY DOCUMENT",
   },
   {
@@ -85,7 +86,7 @@ const SECRETS_EN: SecretTip[] = [
     title: "The smart segmented study concept",
     category: "Mental fitness hardening",
     desc: "Smart short study blocks with a clear, fluid focus scientifically beat long, distracted hours at a desk. Quality of presence — and deliberate breaks — is the secret to weekly outperformance.",
-    impactScore: "9.4 / 10",
+    impactLevel: "High impact",
     securityLevel: "TOP SECRET",
   },
   {
@@ -93,7 +94,7 @@ const SECRETS_EN: SecretTip[] = [
     title: "The hidden energy of collective resolve",
     category: "Fleet harmony and pulse",
     desc: "Seeing your crew and allied ships fly and push through orbit during tired hours is a silent magnet that pulls your ship upward, lending you their resolve to keep going with passion.",
-    impactScore: "9.7 / 10",
+    impactLevel: "Very high impact",
     securityLevel: "RESTRICTED FLEET SECRETS",
   },
 ];
@@ -332,9 +333,9 @@ export default function InteractiveSecretGlobe() {
                 {/* Inner stats */}
                 <div className="flex items-center justify-center gap-4 mt-5.5 pt-3 border-t border-white/5 font-mono text-[11px] text-gray-400">
                   <div>
-                    <span>{isAr ? "معدل الأثر:" : "Impact rate:"} </span>
+                    <span>{isAr ? "مستوى الأثر:" : "Impact level:"} </span>
                     <span className="text-emerald-400 font-bold">
-                      {currentSecret.impactScore}
+                      {currentSecret.impactLevel}
                     </span>
                   </div>
                   <div aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-white/10" />

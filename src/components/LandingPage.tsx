@@ -269,19 +269,20 @@ export default function LandingPage({
   const [selectedSimStation, setSelectedSimStation] = useState("neptune");
   const [simSuccess, setSimSuccess] = useState(false);
 
-  // The cockpit demo compresses time: each tick = one real focus minute.
-  // Real engine rule: +1 XP per focus minute, −1 XP per away minute.
+  // The cockpit demo compresses time: one real second = one focus minute,
+  // matching the "DEMO · 1s = 1min" label. Each tick therefore removes 60
+  // timer-seconds. Real engine rule: +1 XP per focus minute, −1 XP per away minute.
   useEffect(() => {
     let timerId: any = null;
     if (simActive && simTime > 0 && !simAlertActive) {
       timerId = setInterval(() => {
         setSimTime((prev) => {
-          if (prev <= 1) {
+          if (prev <= 60) {
             setSimActive(false);
             setSimSuccess(true);
             return 0;
           }
-          return prev - 1;
+          return prev - 60;
         });
 
         // +1 XP per simulated focus minute.
@@ -532,8 +533,8 @@ export default function LandingPage({
     {
       q: isAr ? "هل التطبيق متوفر بالعربية والإنجليزية؟" : "Is the app available in Arabic and English?",
       a: isAr
-        ? "نعم، واجهة كاملة ثنائية اللغة مع تبديل فوري من زر اللغة أعلى الصفحة، مع دعم كامل لاتجاه RTL وLTR."
-        : "Yes, a fully bilingual interface with instant switching from the language button, with full RTL and LTR support.",
+        ? "نعم، واجهة التطبيق ثنائية اللغة بالكامل مع تبديل فوري من زر اللغة أعلى الصفحة ودعم RTL وLTR. ملاحظة صريحة: مشهد المجرة التفاعلي في أعلى الصفحة مأخوذ من مكتبة خارجية ويدعم عدة لغات لكن ليس العربية حالياً؛ بقية الصفحة والتطبيق تتبعان لغتك المختارة."
+        : "Yes, the app interface is fully bilingual with instant switching from the language button and full RTL/LTR support. One honest note: the interactive galaxy scene at the top comes from a third-party library that supports several languages, but not Arabic yet; the rest of the page and the app follow your selected language.",
     },
     {
       q: isAr ? "هل توجد إعلانات داخل المنصة؟" : "Are there ads inside the platform?",
@@ -790,8 +791,8 @@ export default function LandingPage({
           <div className="w-full max-w-3xl bg-gradient-to-r from-lx-brand/85 via-lx-brand-2/85 to-lx-brand/85 backdrop-blur-md border border-lx-border-strong text-lx-text text-xs md:text-sm py-3 px-4 text-center font-semibold shadow-lg rounded-2xl">
             🚀 <strong>{inviterName}</strong>{" "}
             {isAr
-              ? "دعاك إلى مجرة OrbitX — أنشئ حسابك، تبارزا في نزالات التركيز، واربح كلٌّ منكما 100 XP!"
-              : "invited you to OrbitX — create your account, duel in focus battles, and you both earn 100 XP!"}
+              ? "دعاك إلى مجرة OrbitX — أنشئ حسابك، تبارزا في نزالات التركيز، ويحصل صاحب الدعوة على 100 XP."
+              : "invited you to OrbitX — create your account, duel in focus battles, and your inviter earns 100 XP."}
           </div>
         </div>
       )}
@@ -1191,7 +1192,9 @@ export default function LandingPage({
 
                 <div className="inline-flex items-center gap-5 bg-black/30 border border-lx-border p-4 rounded-2xl mb-8">
                   <div className="text-start">
-                    <div className="text-[10px] text-lx-muted font-mono leading-none mb-1">XP ENERGY BANK</div>
+                    <div className="text-[10px] text-lx-muted font-mono leading-none mb-1">
+                      {isAr ? "رصيد تجريبي · DEMO XP" : "DEMO XP BALANCE"}
+                    </div>
                     <div className="text-lg font-black font-mono text-lx-green">{simXp} XP</div>
                   </div>
                   <div className="w-px h-8 bg-lx-border" />
@@ -1343,8 +1346,8 @@ export default function LandingPage({
             </h3>
             <p className="text-lx-muted text-sm max-w-2xl mt-4 leading-relaxed">
               {isAr
-                ? "مستودع الوعي يقدم لك مقالات وتدريبات على كرة أرضية تفاعلية، بالإضافة إلى لاعب قرآن كامل بـ 114 سورة و8 قرّاء — لتغذية العقل والروح معاً."
-                : "The awareness repository offers articles and exercises on an interactive globe, plus a full Quran player with 114 surahs and 8 reciters — feeding both mind and soul."}
+                ? "أرشيف الوعي يعرض خمس رؤوس أقلام سلوكية على كرة أرضية تفاعلية، بالإضافة إلى لاعب قرآن كامل بـ 114 سورة و8 قرّاء — لتغذية العقل والروح معاً."
+                : "The awareness archive presents five behavioral insights on an interactive globe, plus a full Quran player with 114 surahs and 8 reciters — feeding both mind and soul."}
             </p>
           </div>
           <InteractiveSecretGlobe />
@@ -1436,12 +1439,14 @@ export default function LandingPage({
               </div>
             </div>
             <p className="text-xs text-lx-muted leading-relaxed max-w-sm mb-6">
-              "OrbitX isn't a timer. It's an operating system for focus."
+              {isAr
+                ? "«OrbitX ليس مجرد مؤقت. إنه نظام تشغيل للتركيز.»"
+                : "\"OrbitX isn't a timer. It's an operating system for focus.\""}
             </p>
             <p className="text-xs text-lx-muted/80">
               {isAr
-                ? "نظام تشغيل حشد التركيز وإدارة الأداء البشري دون تشتيت. صُمم للمصممين والمهندسين وصنّاع العلم."
-                : "A focus mobilization and human performance management system without distractions. Built for designers, developers, and makers."}
+                ? "نظام تشغيل حشد التركيز وإدارة الأداء البشري دون تشتيت. صُمم للطلاب والباحثين وصنّاع المعرفة."
+                : "A focus mobilization and human performance management system without distractions. Built for students, researchers, and knowledge builders."}
             </p>
           </div>
 
