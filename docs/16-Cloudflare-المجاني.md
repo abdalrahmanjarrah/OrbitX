@@ -69,7 +69,9 @@ npm run build
 npx wrangler deploy
 ```
 
-الرابط بيطلع بصيغة `https://orbitx.<اسم-حسابك>.workers.dev`.
+الرابط الحي الحالي: **https://orbitx.abdalrahmanjarrah94.workers.dev**
+
+الـ Cron تأكّد بعد النشر: `schedule: 0 16 * * *`، والـ Worker secrets تزامنت من GitHub Secrets. إذا بدك غرف Daily الصوتية تشتغل، لازم تضيف `DAILY_API_KEY` كـ GitHub secret كمان.
 
 ## الدومين `orbitx.study`
 بدأنا بـ `workers.dev` كما اتفقنا. لاحقاً لو بدك تربط الدومين، بنحوّل Nameservers من Namecheap إلى Cloudflare ونضيف الـ route — الصفحة ما بتنكسر لأن نسخة Pages لسه شغّالة.
