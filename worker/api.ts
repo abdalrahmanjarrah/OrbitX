@@ -1,0 +1,303 @@
+import { verifySupabaseJwt } from "./lib/jwt";
+import {
+  deleteDocument,
+  getDocumentData,
+  getUserFromToken,
+  insertDocument,
+  listDocuments,
+  sendDailyReminder,
+  upsertDocumentData,
+  type AuthenticatedUser,
+  type WorkerEnv,
+} from "./lib/supabase";
+import { isPushConfigured, sendPushNotification } from "./lib/push";
+
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function isAllowed(key: string, max: number, windowMs: number): boolean {
+  const now = Date.now();
+  const bucket = rateBuckets.get(key);
+  if (!bucket || now >= bucket.resetAt) {
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (bucket.count >= max) return false;
+  bucket.count += 1;
+  return true;
+}
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+    },
+  });
+}
+
+async function readBody(request: Request): Promise<Record<string, any>> {
+  try {
+    const body = await request.json();
+    return body && typeof body === "object" ? body : {};
+  } catch {
+    return {};
+  }
+}
+
+async function authenticate(
+  env: WorkerEnv,
+  request: Request,
+  body: Record<string, any>
+): Promise<AuthenticatedUser | null> {
+  const authorization = request.headers.get("Authorization") || "";
+  const token = authorization.startsWith("Bearer ")
+    ? authorization.slice("Bearer ".length)
+    : body.token;
+  if (!token) return null;
+
+  const user = await getUserFromToken(env, token);
+  if (user) return user;
+
+  const payload = await verifySupabaseJwt(token, env.VITE_SUPABASE_ANON_KEY);
+  if (!payload) return null;
+  return {
+    uid: payload.sub,
+    email: payload.email,
+    name: payload.user_metadata?.full_name || payload.user_metadata?.name || "رائد فضاء",
+    picture: payload.user_metadata?.avatar_url || "",
+  };
+}
+
+async function leaveRoom(
+  env: WorkerEnv,
+  request: Request,
+  body: Record<string, any>
+): Promise<Response> {
+  const { userId, roomId, userName } = body;
+  if (!userId || !roomId) return jsonResponse({ error: "Missing userId or roomId" }, 400);
+
+  const user = await authenticate(env, request, body);
+  if (!user || user.uid !== userId) {
+    return jsonResponse({ error: "Unauthorized: can only leave on your own behalf" }, 403);
+  }
+
+  const roomPath = `rooms/${roomId}`;
+  const room = await getDocumentData(env, roomPath);
+  if (room) {
+    const participants = Array.isArray(room.participants) ? (room.participants as string[]) : [];
+    const remaining = participants.filter((participant) => participant !== userId);
+    const currentHostId = room.hostId || room.creatorId;
+    const updates: Record<string, unknown> = { ...room, participants: remaining };
+
+    if (remaining.length === 0) {
+      updates.emptyAt = new Date().toISOString();
+      updates.timerStatus = "idle";
+    } else {
+      delete updates.emptyAt;
+      if (currentHostId === userId) updates.hostId = remaining[0];
+      await insertDocument(env, `rooms/${roomId}/messages`, {
+        text: `🚀 غادر المحرك (${userName || userId}) المحطة (إغلاق التبويب/المتصفح).`,
+        userId: "system",
+        userName: "نظام التنبيه",
+        userPhoto: "",
+        timestamp: new Date().toISOString(),
+        type: "text",
+      });
+    }
+    await upsertDocumentData(env, roomPath, updates);
+  }
+
+  const userPath = `users/${userId}`;
+  const userData = (await getDocumentData(env, userPath)) || {};
+  await upsertDocumentData(env, userPath, { ...userData, currentActivity: "في لوحة التحكم" });
+  await deleteDocument(env, `rooms/${roomId}/typing/${userId}`);
+  return jsonResponse({ success: true });
+}
+
+async function createDailyRoom(
+  env: WorkerEnv,
+  request: Request,
+  body: Record<string, any>
+): Promise<Response> {
+  const apiKey = env.DAILY_API_KEY;
+  if (!apiKey) return jsonResponse({ error: "Daily.co API key is missing" }, 500);
+
+  const user = await authenticate(env, request, body);
+  if (!user) return jsonResponse({ error: "Unauthorized" }, 401);
+  if (!isAllowed(`daily:${user.uid}`, 10, 60 * 60 * 1000)) {
+    return jsonResponse({ error: "Rate limit exceeded. Try again later." }, 429);
+  }
+
+  const response = await fetch("https://api.daily.co/v1/rooms", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      properties: { enable_chat: true, start_video_off: true, start_audio_off: false },
+    }),
+  });
+  if (!response.ok) return jsonResponse({ error: "Failed to create voice room" }, 500);
+  const data = (await response.json()) as { url: string };
+  return jsonResponse({ url: data.url });
+}
+
+async function subscribeToPush(
+  env: WorkerEnv,
+  request: Request,
+  body: Record<string, any>
+): Promise<Response> {
+  const user = await authenticate(env, request, body);
+  if (!user) return jsonResponse({ error: "Unauthorized" }, 401);
+  const { uid, subscription } = body;
+  if (user.uid !== uid) {
+    return jsonResponse({ error: "Can only subscribe your own uid" }, 403);
+  }
+  if (!subscription?.endpoint || !subscription?.keys) {
+    return jsonResponse({ error: "subscription is required" }, 400);
+  }
+
+  const path = `push_subscriptions/${uid}`;
+  const current = (await getDocumentData(env, path)) || {};
+  const existing = Array.isArray(current.subscriptions) ? current.subscriptions : [];
+  const filtered = existing.filter((item: any) => item?.endpoint !== subscription.endpoint);
+  await upsertDocumentData(env, path, { ...current, subscriptions: [...filtered, subscription] });
+  return jsonResponse({ success: true });
+}
+
+async function unsubscribeFromPush(
+  env: WorkerEnv,
+  request: Request,
+  body: Record<string, any>
+): Promise<Response> {
+  const user = await authenticate(env, request, body);
+  if (!user) return jsonResponse({ error: "Unauthorized" }, 401);
+  const { uid, endpoint } = body;
+  if (user.uid !== uid) {
+    return jsonResponse({ error: "Can only unsubscribe your own uid" }, 403);
+  }
+  if (!endpoint) return jsonResponse({ error: "endpoint is required" }, 400);
+
+  const path = `push_subscriptions/${uid}`;
+  const current = (await getDocumentData(env, path)) || {};
+  const existing = Array.isArray(current.subscriptions) ? current.subscriptions : [];
+  await upsertDocumentData(env, path, {
+    ...current,
+    subscriptions: existing.filter((item: any) => item?.endpoint !== endpoint),
+  });
+  return jsonResponse({ success: true });
+}
+
+async function hasChallengeRelation(
+  env: WorkerEnv,
+  firstUid: string,
+  secondUid: string
+): Promise<boolean> {
+  const challenges = await listDocuments(env, "challenges/%");
+  return challenges.some(({ data }) => {
+    if (data.status !== "active" && data.status !== "pending") return false;
+    const involved = [data.challengerId, data.challengedId];
+    return involved.includes(firstUid) && involved.includes(secondUid);
+  });
+}
+
+async function sendPush(
+  env: WorkerEnv,
+  request: Request,
+  body: Record<string, any>
+): Promise<Response> {
+  if (!isPushConfigured(env)) {
+    return jsonResponse({ error: "Web Push not configured" }, 503);
+  }
+  const user = await authenticate(env, request, body);
+  if (!user) return jsonResponse({ error: "Unauthorized" }, 401);
+  const { uid, title, url } = body;
+  const messageBody = body.body || body.message || "";
+  if (!uid || !title) return jsonResponse({ error: "uid and title are required" }, 400);
+  if (uid !== user.uid && !(await hasChallengeRelation(env, user.uid, uid))) {
+    return jsonResponse({ error: "Can only notify yourself or a challenge opponent" }, 403);
+  }
+  if (!isAllowed(`push:${user.uid}`, 20, 60 * 1000)) {
+    return jsonResponse({ error: "Rate limit exceeded. Try again later." }, 429);
+  }
+
+  const path = `push_subscriptions/${uid}`;
+  const current = (await getDocumentData(env, path)) || {};
+  const subscriptions = Array.isArray(current.subscriptions) ? current.subscriptions : [];
+  if (subscriptions.length === 0) return jsonResponse({ success: true, sent: 0 });
+
+  const payload = JSON.stringify({ title, body: messageBody, url: url || "/" });
+  const results = await Promise.allSettled(
+    subscriptions.map(async (subscription: any) => {
+      try {
+        await sendPushNotification(subscription, payload, env);
+      } catch (error: any) {
+        if (error?.statusCode === 404 || error?.statusCode === 410) {
+          await upsertDocumentData(env, path, {
+            ...current,
+            subscriptions: subscriptions.filter(
+              (item: any) => item?.endpoint !== subscription?.endpoint
+            ),
+          });
+        }
+        throw error;
+      }
+    })
+  );
+  const sent = results.filter((result) => result.status === "fulfilled").length;
+  return jsonResponse({ success: true, sent });
+}
+
+async function handleApiRoute(request: Request, env: WorkerEnv): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method.toUpperCase();
+
+  if (method === "POST" && path === "/api/leave-room") {
+    return leaveRoom(env, request, await readBody(request));
+  }
+  if (method === "POST" && path === "/api/create-daily-room") {
+    return createDailyRoom(env, request, await readBody(request));
+  }
+  if (method === "POST" && path === "/api/push/subscribe") {
+    return subscribeToPush(env, request, await readBody(request));
+  }
+  if (method === "POST" && path === "/api/push/unsubscribe") {
+    return unsubscribeFromPush(env, request, await readBody(request));
+  }
+  if (method === "POST" && path === "/api/push/send") {
+    return sendPush(env, request, await readBody(request));
+  }
+  if (method === "POST" && path === "/api/errors/ingest") {
+    const body = await readBody(request);
+    const errors = Array.isArray(body.errors) ? body.errors : [];
+    console.log(`[OrbitX errors] ${errors.length} browser error(s):`, JSON.stringify(errors).slice(0, 2000));
+    return jsonResponse({ success: true, added: errors.length });
+  }
+  if (method === "POST" && path === "/api/push/daily-reminder") {
+    const provided = url.searchParams.get("secret") || request.headers.get("X-Cron-Secret");
+    const expected = env.DAILY_REMINDER_SECRET;
+    if (expected && provided !== expected) return jsonResponse({ error: "Forbidden" }, 403);
+    return jsonResponse(await sendDailyReminder(env));
+  }
+  return jsonResponse({ error: "Not found" }, 404);
+}
+
+export default {
+  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/")) {
+      try {
+        return await handleApiRoute(request, env);
+      } catch (error: any) {
+        console.error("[OrbitX API]", error);
+        return jsonResponse({ error: error?.message || "Internal server error" }, 500);
+      }
+    }
+    return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(_controller: unknown, env: WorkerEnv, context: { waitUntil(promise: Promise<unknown>): void }) {
+    context.waitUntil(sendDailyReminder(env));
+  },
+};
