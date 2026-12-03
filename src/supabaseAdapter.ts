@@ -84,11 +84,19 @@ export const callRpc = async (fn: string, args: any) => {
 
 // Server-verified admin check (admins table), with graceful fallback to the
 // legacy hardcoded list while the security migration hasn't been applied yet.
-const ADMIN_EMAILS = ["lumafashionhq@gmail.com", "abdalrahmanjarrah94@gmail.com"];
+const ADMIN_EMAILS = [
+  "lumafashionhq@gmail.com",
+  "abdalrahmanjarrah94@gmail.com",
+  "abdalrahmanjarrah1@gmail.com",
+];
 const adminEmailCache: Record<string, boolean> = {};
 export const isAdminUser = async (email?: string | null): Promise<boolean> => {
   if (!email) return false;
   if (email in adminEmailCache) return adminEmailCache[email];
+
+  // Start from the hardcoded owner list so a missing seed row or an unmet
+  // migration can never demote the real owner to a regular user.
+  let isAdmin = ADMIN_EMAILS.includes(email);
 
   if (isRealSupabase) {
     try {
@@ -98,17 +106,16 @@ export const isAdminUser = async (email?: string | null): Promise<boolean> => {
         .select("email")
         .eq("email", email)
         .maybeSingle();
-      if (!error) {
-        adminEmailCache[email] = !!data;
-        return !!data;
+      if (!error && data) {
+        isAdmin = true;
       }
     } catch (e) {
-      // table missing -> fall back below
+      // table missing -> keep the fallback above
     }
   }
 
-  adminEmailCache[email] = ADMIN_EMAILS.includes(email);
-  return adminEmailCache[email];
+  adminEmailCache[email] = isAdmin;
+  return isAdmin;
 };
 
 // Local storage fallback for seamless testing and offline-first persistence

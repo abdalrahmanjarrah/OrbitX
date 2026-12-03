@@ -342,7 +342,31 @@ function App() {
         userRef,
         (docSnap) => {
           if (docSnap.exists()) {
-            const data = docSnap.data() as UserData;
+            let data = docSnap.data() as UserData;
+
+            // A real signed-in account must never inherit the guest marker or
+            // the guest defaults from an older buggy session.
+            if (!user.isAnonymous) {
+              const repair: Record<string, any> = {};
+              if (data.isGuest) repair.isGuest = false;
+              if ((!data.displayName || data.displayName === "زائر") && user.displayName) {
+                repair.displayName = user.displayName;
+              }
+              if ((!data.photoURL || data.photoURL.includes("bottts")) && user.photoURL) {
+                repair.photoURL = user.photoURL;
+              }
+              if (Object.keys(repair).length > 0) {
+                data = { ...data, ...repair } as UserData;
+                updateDoc(userRef, repair).catch((e) =>
+                  handleFirestoreError(
+                    e,
+                    OperationType.WRITE,
+                    `users/${user.uid}`,
+                  ),
+                );
+              }
+            }
+
             // Admin role is now decided by the server (admins table), never auto-upgraded client-side.
             isAdminUser(user.email).then((isAdmin) => {
               if (isAdmin && data.role !== "admin") {
@@ -359,10 +383,11 @@ function App() {
             setView("dashboard");
           } else {
             // Initialize new user
-            const isGuest = !!user.isAnonymous || !user.email;
+            const isGuest = !!user.isAnonymous;
             const isAdminEmail =
               user.email === "lumafashionhq@gmail.com" ||
-              user.email === "abdalrahmanjarrah94@gmail.com";
+              user.email === "abdalrahmanjarrah94@gmail.com" ||
+              user.email === "abdalrahmanjarrah1@gmail.com";
 
             const newUserData: UserData = {
               uid: user.uid,

@@ -19,6 +19,127 @@ export const authClient = new GoTrueClient({
 
 let cachedUser: any = null;
 
+// The OAuth popup can land on a different OrbitX origin (for example the
+// canonical `orbitx.study` Site URL) when the current origin is not in the
+// Supabase redirect allow-list. In that case the popup receives the session
+// but the parent window cannot see it through localStorage. These origins are
+// allowed to hand the freshly-created session back via postMessage.
+const TRUSTED_AUTH_ORIGINS = [
+  "https://orbitx.study",
+  "https://www.orbitx.study",
+  "https://orbitx.abdalrahmanjarrah94.workers.dev",
+];
+
+const isTrustedAuthOrigin = (origin: string): boolean => {
+  if (!origin) return false;
+  if (typeof window !== "undefined" && origin === window.location.origin) return true;
+  if (TRUSTED_AUTH_ORIGINS.includes(origin)) return true;
+  try {
+    const url = new URL(origin);
+    return (
+      (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
+      (url.protocol === "http:" || url.protocol === "https:")
+    );
+  } catch {
+    return false;
+  }
+};
+
+type StoredAuthSession = {
+  access_token: string;
+  refresh_token: string;
+  user?: User;
+};
+
+const readStoredAuthSession = (): StoredAuthSession | null => {
+  try {
+    if (typeof window === "undefined") return null;
+    const key = Object.keys(localStorage).find(
+      (k) => k.startsWith("sb-") && k.endsWith("-auth-token"),
+    );
+    if (!key) return null;
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.access_token || !parsed?.refresh_token) return null;
+    return parsed as StoredAuthSession;
+  } catch {
+    return null;
+  }
+};
+
+// Adopt a session that was written to the shared storage by another window
+// (the OAuth popup or a second tab). `getSession()` already reads storage, but
+// calling `setSession()` also refreshes the in-memory client and notifies the
+// data client, so every later query uses the new identity.
+let adoptingFromStorage: Promise<any | null> | null = null;
+export const syncSessionFromStorage = async (): Promise<any | null> => {
+  if (adoptingFromStorage) return adoptingFromStorage;
+  adoptingFromStorage = (async () => {
+    const stored = readStoredAuthSession();
+    if (!stored) {
+      if (cachedUser) cachedUser = null;
+      return null;
+    }
+    // If the same identity is already loaded there is nothing to adopt.
+    if (cachedUser && stored.user && cachedUser.uid === stored.user.id) {
+      return cachedUser;
+    }
+    const { data, error } = await authClient.setSession({
+      access_token: stored.access_token,
+      refresh_token: stored.refresh_token,
+    });
+    if (error) {
+      console.warn("[Auth] could not adopt the stored session:", error.message);
+      return stored.user ? mapSupabaseUser(stored.user) : null;
+    }
+    return data.user ? mapSupabaseUser(data.user) : null;
+  })().finally(() => {
+    adoptingFromStorage = null;
+  });
+  return adoptingFromStorage;
+};
+
+// Adopt the exact tokens sent by the OAuth popup. Needed when the popup and
+// the parent window end up on different origins and localStorage is not shared.
+const jwtSubject = (token?: string | null): string | null => {
+  if (!token) return null;
+  try {
+    const part = token.split(".")[1];
+    if (!part) return null;
+    const normalized = part.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(
+      normalized.length + ((4 - (normalized.length % 4)) % 4),
+      "=",
+    );
+    const payload = JSON.parse(atob(padded));
+    return typeof payload?.sub === "string" ? payload.sub : null;
+  } catch {
+    return null;
+  }
+};
+
+export const adoptSessionTokens = async (
+  accessToken?: string | null,
+  refreshToken?: string | null,
+): Promise<any | null> => {
+  if (!accessToken || !refreshToken) return null;
+  // Same identity already loaded (e.g. the same-origin storage event and the
+  // popup message arriving together) — no need to repeat the network call.
+  if (cachedUser && cachedUser.uid === jwtSubject(accessToken)) {
+    return cachedUser;
+  }
+  const { data, error } = await authClient.setSession({
+    access_token: accessToken,
+    refresh_token: refreshToken,
+  });
+  if (error) {
+    console.warn("[Auth] could not adopt popup session tokens:", error.message);
+    return null;
+  }
+  return data.user ? mapSupabaseUser(data.user) : null;
+};
+
 export const mapSupabaseUser = (sbUser: User | null) => {
   if (!sbUser) {
     cachedUser = null;
@@ -81,6 +202,15 @@ const getRedirectUrl = () => {
 
 // Google sign in via OAuth popup or redirection
 export const signInWithPopup = async (authInstance: any, providerInstance: any) => {
+  // Drop a throwaway guest session locally before starting OAuth. This avoids
+  // racing a stale bot identity during the callback and costs no network call.
+  const {
+    data: { session: existingSession },
+  } = await authClient.getSession();
+  if (existingSession?.user?.is_anonymous) {
+    await authClient.signOut({ scope: "local" }).catch(() => {});
+  }
+
   const { data, error } = await authClient.signInWithOAuth({
     provider: "google",
     options: {
@@ -105,16 +235,15 @@ export const signInWithPopup = async (authInstance: any, providerInstance: any) 
       popup.focus();
 
       // Poll to detect when the popup is closed (by user or automatic closing) and force a state check
-      const pollTimer = setInterval(() => {
+      const pollTimer = setInterval(async () => {
         if (!popup || popup.closed) {
           clearInterval(pollTimer);
-          // Refresh session immediately
-          authClient.getSession().then(({ data: { session } }) => {
-            if (session?.user) {
-              // Fire storage/auth events to trigger immediate state refresh in UI
-              window.dispatchEvent(new Event("storage"));
-            }
-          });
+          // Adopt the session the popup just wrote to shared storage.
+          const mapped = await syncSessionFromStorage().catch(() => null);
+          if (mapped) {
+            // Fire storage/auth events to trigger immediate state refresh in UI
+            window.dispatchEvent(new Event("storage"));
+          }
         }
       }, 500);
     }
@@ -169,31 +298,45 @@ export const onAuthStateChanged = (authInstance: any, callback: (user: any) => v
 
   // Trigger initial auth check
   authClient.getSession().then(({ data: { session } }) => {
-    callback(session?.user ? mapSupabaseUser(session.user) : null);
+    callback(mapSupabaseUser(session?.user ?? null));
   }).catch(() => {
-    if (!resolvedSync) callback(null);
+    if (!resolvedSync) callback(mapSupabaseUser(null));
   });
 
   // Wire up state listener
   const { data: { subscription } } = authClient.onAuthStateChange((_event, session) => {
-    callback(session?.user ? mapSupabaseUser(session.user) : null);
+    callback(mapSupabaseUser(session?.user ?? null));
   });
 
   // Additional check when the window gains focus to guarantee instantaneous session synchronization
-  const handleFocus = () => {
-    authClient.getSession().then(({ data: { session } }) => {
-      callback(session?.user ? mapSupabaseUser(session.user) : null);
-    });
+  const handleFocus = async () => {
+    const mapped = await syncSessionFromStorage().catch(() => null);
+    if (mapped) {
+      callback(mapped);
+      return;
+    }
+    if (!readStoredAuthSession()) {
+      try {
+        const {
+          data: { session },
+        } = await authClient.getSession();
+        callback(mapSupabaseUser(session?.user ?? null));
+      } catch {
+        callback(mapSupabaseUser(null));
+      }
+    }
   };
   window.addEventListener("focus", handleFocus);
 
   // Set up storage event listener for instant state sync across popups, tabs and iframes
-  const handleStorage = (e: StorageEvent) => {
-    if (e.key && e.key.startsWith("sb-") && e.key.endsWith("-auth-token")) {
-      authClient.getSession().then(({ data: { session } }) => {
-        callback(session?.user ? mapSupabaseUser(session.user) : null);
-      });
+  const handleStorage = async (e: StorageEvent) => {
+    if (!e.key || !e.key.startsWith("sb-") || !e.key.endsWith("-auth-token")) return;
+    if (!readStoredAuthSession()) {
+      callback(mapSupabaseUser(null));
+      return;
     }
+    const mapped = await syncSessionFromStorage().catch(() => null);
+    if (mapped) callback(mapped);
   };
   window.addEventListener("storage", handleStorage);
 
@@ -201,24 +344,35 @@ export const onAuthStateChanged = (authInstance: any, callback: (user: any) => v
   let channel: BroadcastChannel | null = null;
   try {
     channel = new BroadcastChannel("supabase-auth-channel");
-    channel.onmessage = (event) => {
-      if (event.data?.type === "OAUTH_SUCCESS") {
-        authClient.getSession().then(({ data: { session } }) => {
-          callback(session?.user ? mapSupabaseUser(session.user) : null);
-        });
-      }
+    channel.onmessage = async (event) => {
+      if (event.data?.type !== "OAUTH_SUCCESS") return;
+      const mapped =
+        (await adoptSessionTokens(
+          event.data?.access_token,
+          event.data?.refresh_token,
+        ).catch(() => null)) ??
+        (await syncSessionFromStorage().catch(() => null));
+      if (mapped) callback(mapped);
     };
   } catch (e) {
     console.error("Failed to initialize BroadcastChannel in listener:", e);
   }
 
   // Set up message listener for postMessage
-  const handleMessage = (event: MessageEvent) => {
-    if (event.data?.type === "supabase-oauth-success") {
-      authClient.getSession().then(({ data: { session } }) => {
-        callback(session?.user ? mapSupabaseUser(session.user) : null);
-      });
+  const handleMessage = async (event: MessageEvent) => {
+    if (event.data?.type !== "supabase-oauth-success") return;
+    if (!isTrustedAuthOrigin(event.origin)) {
+      console.warn("[Auth] ignored OAuth message from untrusted origin:", event.origin);
+      return;
     }
+    const accessToken =
+      typeof event.data?.access_token === "string" ? event.data.access_token : "";
+    const refreshToken =
+      typeof event.data?.refresh_token === "string" ? event.data.refresh_token : "";
+    const mapped =
+      (await adoptSessionTokens(accessToken, refreshToken).catch(() => null)) ??
+      (await syncSessionFromStorage().catch(() => null));
+    if (mapped) callback(mapped);
   };
   window.addEventListener("message", handleMessage);
 

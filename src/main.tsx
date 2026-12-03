@@ -234,12 +234,20 @@ const isPopup = typeof window !== "undefined" && (
 );
 
 if (isPopup) {
-  // Let Supabase process the hash fragment and session state asynchronously
-  authClient.getSession().then(({ data: { session } }) => {
-    // Notify the main parent window via postMessage if available
+  const notifyParent = (session: any) => {
+    // Send the actual tokens too: when Supabase's Site URL is a different
+    // OrbitX origin, the parent window does not share this localStorage and
+    // would otherwise stay logged in as the old guest.
     if (window.opener) {
       try {
-        window.opener.postMessage({ type: "supabase-oauth-success" }, "*");
+        window.opener.postMessage(
+          {
+            type: "supabase-oauth-success",
+            access_token: session?.access_token || null,
+            refresh_token: session?.refresh_token || null,
+          },
+          "*",
+        );
       } catch (e) {
         console.error("Failed to postMessage to opener:", e);
       }
@@ -248,7 +256,11 @@ if (isPopup) {
     // Broadcast the auth success across tabs/iframes using BroadcastChannel
     try {
       const channel = new BroadcastChannel("supabase-auth-channel");
-      channel.postMessage({ type: "OAUTH_SUCCESS" });
+      channel.postMessage({
+        type: "OAUTH_SUCCESS",
+        access_token: session?.access_token || null,
+        refresh_token: session?.refresh_token || null,
+      });
       channel.close();
     } catch (e) {
       console.error("Failed to broadcast oauth success:", e);
@@ -262,9 +274,32 @@ if (isPopup) {
         console.error("Failed to close popup window:", e);
       }
     }, 800);
-  }).catch((err) => {
-    console.error("Error retrieving session in popup:", err);
-  });
+  };
+
+  const readSession = () =>
+    authClient.getSession().then(({ data: { session } }) => session);
+
+  // Let Supabase process the hash fragment and session state asynchronously
+  readSession()
+    .then((session) => {
+      if (session?.access_token) {
+        notifyParent(session);
+        return;
+      }
+      // One quick retry in case the URL exchange finished just after the read.
+      setTimeout(() => {
+        readSession()
+          .then((retrySession) => notifyParent(retrySession))
+          .catch((err) => {
+            console.error("Error retrieving session in popup (retry):", err);
+            notifyParent(null);
+          });
+      }, 500);
+    })
+    .catch((err) => {
+      console.error("Error retrieving session in popup:", err);
+      notifyParent(null);
+    });
 
   // Render a minimal, clean Arabic loading message as the user requested
   createRoot(document.getElementById('root')!).render(
