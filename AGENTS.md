@@ -52,3 +52,11 @@
   5. **Very clear names** — `requestXpGrant()`, `calculateUserRank()`, `joinStudyRoom()`. Avoid `handle()`, `process()`, `doStuff()`.
   6. **Fewer comments** — the name should explain; keep only WHY comments.
   7. **Delete a file without fear** — verify with `npx tsc --noEmit` + `npx vitest run` + `npx vite build`.
+
+## 4. Skills — CHECK BEFORE EVERY EDIT (MANDATORY)
+- **Before any edit or implementation**, check whether a skill applies and load it with the `skill` tool. Do not rely on memory: skills evolve.
+- **UI / CSS / client-side JS / accessibility / performance** → `modern-web-guidance` (search + retrieve) and, when relevant, `ui-ux-pro-max` / `ui-styling` / `design-system`.
+- **Bugs, test failures, unexpected behavior** → `systematic-debugging` first, then the domain skill.
+- **New features / planning** → `brainstorming`, then `writing-plans`; **implementation** → `test-driven-development`.
+- **Before saying "done", "fixed", or "passing"** → `verification-before-completion` (run the commands and show the output).
+- If no skill clearly applies, say so in one line and proceed. Never skip the check silently.

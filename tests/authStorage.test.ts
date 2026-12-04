@@ -1,0 +1,172 @@
+import { describe, it, expect } from "vitest";
+import {
+  readAuthSession,
+  shouldIgnoreStoredSession,
+  isAnonymousStoredSession,
+  legacyAuthStorageKeyForUrl,
+} from "../src/lib/authStorage";
+
+const CURRENT_KEY = "supabase.auth.token";
+const LEGACY_KEY = "sb-abcdefghijklmnop-auth-token";
+const OTHER_PROJECT_KEY = "sb-zyxwvutsrqponmlk-auth-token";
+
+const storageFrom = (entries: Record<string, string>) => ({
+  getItem: (key: string) => entries[key] ?? null,
+});
+
+const storedSession = (id: string, anonymous: boolean) =>
+  JSON.stringify({
+    access_token: "header.payload.signature",
+    refresh_token: "refresh-token",
+    user: {
+      id,
+      is_anonymous: anonymous,
+      app_metadata: { provider: anonymous ? "anonymous" : "google" },
+    },
+  });
+
+describe("readAuthSession", () => {
+  it("reads the session from the key the auth client actually writes", () => {
+    const storage = storageFrom({ [CURRENT_KEY]: storedSession("real-user", false) });
+
+    const session = readAuthSession({ currentKey: CURRENT_KEY, storage });
+
+    expect(session?.user?.id).toBe("real-user");
+  });
+
+  it("returns null when no session is stored", () => {
+    const session = readAuthSession({ currentKey: CURRENT_KEY, storage: storageFrom({}) });
+
+    expect(session).toBeNull();
+  });
+
+  it("no longer resurrects an anonymous session left in the legacy key", () => {
+    const storage = storageFrom({ [LEGACY_KEY]: storedSession("old-guest", true) });
+
+    const session = readAuthSession({
+      currentKey: CURRENT_KEY,
+      legacyKey: LEGACY_KEY,
+      storage,
+    });
+
+    expect(session).toBeNull();
+  });
+
+  it("migrates a real session from the legacy key when the current key is empty", () => {
+    const storage = storageFrom({ [LEGACY_KEY]: storedSession("real-user", false) });
+
+    const session = readAuthSession({
+      currentKey: CURRENT_KEY,
+      legacyKey: LEGACY_KEY,
+      storage,
+    });
+
+    expect(session?.user?.id).toBe("real-user");
+  });
+
+  it("ignores a legacy key that belongs to another Supabase project", () => {
+    const storage = storageFrom({ [OTHER_PROJECT_KEY]: storedSession("other-user", false) });
+
+    const session = readAuthSession({
+      currentKey: CURRENT_KEY,
+      legacyKey: LEGACY_KEY,
+      storage,
+    });
+
+    expect(session).toBeNull();
+  });
+
+  it("prefers the current key over the legacy one", () => {
+    const storage = storageFrom({
+      [CURRENT_KEY]: storedSession("current-user", false),
+      [LEGACY_KEY]: storedSession("legacy-user", false),
+    });
+
+    const session = readAuthSession({
+      currentKey: CURRENT_KEY,
+      legacyKey: LEGACY_KEY,
+      storage,
+    });
+
+    expect(session?.user?.id).toBe("current-user");
+  });
+
+  it("rejects corrupt JSON and incomplete sessions", () => {
+    expect(
+      readAuthSession({ currentKey: CURRENT_KEY, storage: storageFrom({ [CURRENT_KEY]: "{oops" }) }),
+    ).toBeNull();
+    expect(
+      readAuthSession({
+        currentKey: CURRENT_KEY,
+        storage: storageFrom({
+          [CURRENT_KEY]: JSON.stringify({ access_token: "a", user: { id: "x" } }),
+        }),
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("isAnonymousStoredSession", () => {
+  it("detects the anonymous flag and the anonymous provider", () => {
+    expect(
+      isAnonymousStoredSession({
+        access_token: "a",
+        refresh_token: "r",
+        user: { id: "u", is_anonymous: true },
+      }),
+    ).toBe(true);
+    expect(
+      isAnonymousStoredSession({
+        access_token: "a",
+        refresh_token: "r",
+        user: { id: "u", app_metadata: { provider: "anonymous" } },
+      }),
+    ).toBe(true);
+    expect(
+      isAnonymousStoredSession({
+        access_token: "a",
+        refresh_token: "r",
+        user: { id: "u", is_anonymous: false, app_metadata: { provider: "google" } },
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("shouldIgnoreStoredSession", () => {
+  const guest = {
+    access_token: "a",
+    refresh_token: "r",
+    user: { id: "guest", is_anonymous: true },
+  };
+  const real = {
+    access_token: "a",
+    refresh_token: "r",
+    user: { id: "real", is_anonymous: false },
+  };
+
+  it("blocks a stored guest from replacing a signed-in user", () => {
+    expect(shouldIgnoreStoredSession(guest, { uid: "real", isAnonymous: false })).toBe(true);
+  });
+
+  it("allows a guest session when the current user is already a guest or signed out", () => {
+    expect(shouldIgnoreStoredSession(guest, { uid: "guest", isAnonymous: true })).toBe(false);
+    expect(shouldIgnoreStoredSession(guest, null)).toBe(false);
+  });
+
+  it("never blocks a real stored session", () => {
+    expect(shouldIgnoreStoredSession(real, { uid: "real", isAnonymous: false })).toBe(false);
+  });
+});
+
+describe("legacyAuthStorageKeyForUrl", () => {
+  it("builds the sb-<project-ref>-auth-token key", () => {
+    expect(legacyAuthStorageKeyForUrl("https://abcdefghijklmnop.supabase.co")).toBe(
+      "sb-abcdefghijklmnop-auth-token",
+    );
+  });
+
+  it("returns null for missing or invalid URLs", () => {
+    expect(legacyAuthStorageKeyForUrl("")).toBeNull();
+    expect(legacyAuthStorageKeyForUrl("not a url")).toBeNull();
+  });
+});

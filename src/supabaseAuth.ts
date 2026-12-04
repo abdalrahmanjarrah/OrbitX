@@ -5,6 +5,12 @@
 // first data call in supabaseAdapter.ts. Both clients share the same
 // localStorage session token, so a login here is immediately visible there.
 import { GoTrueClient, type Session, type User } from "@supabase/auth-js";
+import {
+  readAuthSession,
+  shouldIgnoreStoredSession,
+  legacyAuthStorageKeyForUrl,
+  type StoredAuthSession,
+} from "./lib/authStorage";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "https://your-project-id.supabase.co";
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "your-anon-key";
@@ -16,6 +22,10 @@ export const authClient = new GoTrueClient({
   persistSession: true,
   detectSessionInUrl: true,
 });
+
+if (typeof window !== "undefined") {
+  (window as any).__orbitxAuthClient = authClient;
+}
 
 let cachedUser: any = null;
 
@@ -45,24 +55,21 @@ const isTrustedAuthOrigin = (origin: string): boolean => {
   }
 };
 
-type StoredAuthSession = {
-  access_token: string;
-  refresh_token: string;
-  user?: User;
-};
+// The auth client writes under its own key (`supabase.auth.token`). The
+// `sb-<project-ref>-auth-token` key is the old supabase-js one; reading it is
+// only a one-time migration path for real sessions, never for guests.
+const AUTH_STORAGE_KEY =
+  (authClient as unknown as { storageKey?: string }).storageKey || "supabase.auth.token";
+const LEGACY_AUTH_STORAGE_KEY = legacyAuthStorageKeyForUrl(supabaseUrl);
 
 const readStoredAuthSession = (): StoredAuthSession | null => {
+  if (typeof window === "undefined") return null;
   try {
-    if (typeof window === "undefined") return null;
-    const key = Object.keys(localStorage).find(
-      (k) => k.startsWith("sb-") && k.endsWith("-auth-token"),
-    );
-    if (!key) return null;
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed?.access_token || !parsed?.refresh_token) return null;
-    return parsed as StoredAuthSession;
+    return readAuthSession({
+      currentKey: AUTH_STORAGE_KEY,
+      legacyKey: LEGACY_AUTH_STORAGE_KEY,
+      storage: window.localStorage,
+    });
   } catch {
     return null;
   }
@@ -81,6 +88,10 @@ export const syncSessionFromStorage = async (): Promise<any | null> => {
       if (cachedUser) cachedUser = null;
       return null;
     }
+    // A stale guest session must never replace a signed-in user.
+    if (shouldIgnoreStoredSession(stored, cachedUser)) {
+      return cachedUser;
+    }
     // If the same identity is already loaded there is nothing to adopt.
     if (cachedUser && stored.user && cachedUser.uid === stored.user.id) {
       return cachedUser;
@@ -90,8 +101,10 @@ export const syncSessionFromStorage = async (): Promise<any | null> => {
       refresh_token: stored.refresh_token,
     });
     if (error) {
+      // Do not surface the stored identity when it could not be adopted: the
+      // real session in memory may still be the signed-in user.
       console.warn("[Auth] could not adopt the stored session:", error.message);
-      return stored.user ? mapSupabaseUser(stored.user) : null;
+      return null;
     }
     return data.user ? mapSupabaseUser(data.user) : null;
   })().finally(() => {
@@ -141,6 +154,11 @@ export const adoptSessionTokens = async (
 };
 
 export const mapSupabaseUser = (sbUser: User | null) => {
+  if (typeof window !== "undefined") {
+    (window as any).__orbitxLastMappedUser = sbUser
+      ? { id: sbUser.id, email: sbUser.email, is_anonymous: sbUser.is_anonymous, provider: sbUser.app_metadata?.provider }
+      : "null";
+  }
   if (!sbUser) {
     cachedUser = null;
     return null;
@@ -269,27 +287,36 @@ export const signInAnonymously = async (authInstance: any) => {
 };
 
 export const onAuthStateChanged = (authInstance: any, callback: (user: any) => void) => {
+  // Supabase emits several events for the same identity (initial session,
+  // storage sync, token refresh). App re-renders and data subscriptions depend
+  // on this callback, so never notify twice with the same meaningful user.
+  let lastUserKey: string | null = null;
+  const emit = (mapped: any) => {
+    const key = mapped
+      ? [
+          mapped.uid,
+          mapped.email || "",
+          mapped.isAnonymous ? "guest" : "user",
+          mapped.displayName || "",
+          mapped.photoURL || "",
+        ].join("|")
+      : "signed-out";
+    if (key === lastUserKey) return;
+    lastUserKey = key;
+    callback(mapped);
+  };
+
   // Try to resolve user synchronously from cachedUser or localStorage first to avoid flash of loading
   let resolvedSync = false;
   if (cachedUser) {
-    callback(cachedUser);
+    emit(cachedUser);
     resolvedSync = true;
   } else {
     try {
-      if (typeof window !== "undefined") {
-        const keys = Object.keys(localStorage);
-        const supabaseKey = keys.find((k) => k.startsWith("sb-") && k.endsWith("-auth-token"));
-        if (supabaseKey) {
-          const raw = localStorage.getItem(supabaseKey);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.user) {
-              const mapped = mapSupabaseUser(parsed.user);
-              callback(mapped);
-              resolvedSync = true;
-            }
-          }
-        }
+      const stored = readStoredAuthSession();
+      if (stored?.user) {
+        emit(mapSupabaseUser(stored.user as unknown as User));
+        resolvedSync = true;
       }
     } catch (e) {
       console.warn("Failed sync check in onAuthStateChanged:", e);
@@ -298,21 +325,21 @@ export const onAuthStateChanged = (authInstance: any, callback: (user: any) => v
 
   // Trigger initial auth check
   authClient.getSession().then(({ data: { session } }) => {
-    callback(mapSupabaseUser(session?.user ?? null));
+    emit(mapSupabaseUser(session?.user ?? null));
   }).catch(() => {
-    if (!resolvedSync) callback(mapSupabaseUser(null));
+    if (!resolvedSync) emit(mapSupabaseUser(null));
   });
 
   // Wire up state listener
   const { data: { subscription } } = authClient.onAuthStateChange((_event, session) => {
-    callback(mapSupabaseUser(session?.user ?? null));
+    emit(mapSupabaseUser(session?.user ?? null));
   });
 
   // Additional check when the window gains focus to guarantee instantaneous session synchronization
   const handleFocus = async () => {
     const mapped = await syncSessionFromStorage().catch(() => null);
     if (mapped) {
-      callback(mapped);
+      emit(mapped);
       return;
     }
     if (!readStoredAuthSession()) {
@@ -320,9 +347,9 @@ export const onAuthStateChanged = (authInstance: any, callback: (user: any) => v
         const {
           data: { session },
         } = await authClient.getSession();
-        callback(mapSupabaseUser(session?.user ?? null));
+        emit(mapSupabaseUser(session?.user ?? null));
       } catch {
-        callback(mapSupabaseUser(null));
+        emit(mapSupabaseUser(null));
       }
     }
   };
@@ -330,13 +357,16 @@ export const onAuthStateChanged = (authInstance: any, callback: (user: any) => v
 
   // Set up storage event listener for instant state sync across popups, tabs and iframes
   const handleStorage = async (e: StorageEvent) => {
-    if (!e.key || !e.key.startsWith("sb-") || !e.key.endsWith("-auth-token")) return;
+    const isAuthKey = e.key === AUTH_STORAGE_KEY || e.key === LEGACY_AUTH_STORAGE_KEY;
+    if (!isAuthKey && e.key !== null) return;
     if (!readStoredAuthSession()) {
-      callback(mapSupabaseUser(null));
+      // Only the real session disappearing means "signed out"; a legacy guest
+      // key vanishing must not sign the user out.
+      if (e.key === AUTH_STORAGE_KEY || e.key === null) emit(mapSupabaseUser(null));
       return;
     }
     const mapped = await syncSessionFromStorage().catch(() => null);
-    if (mapped) callback(mapped);
+    if (mapped) emit(mapped);
   };
   window.addEventListener("storage", handleStorage);
 
@@ -352,7 +382,7 @@ export const onAuthStateChanged = (authInstance: any, callback: (user: any) => v
           event.data?.refresh_token,
         ).catch(() => null)) ??
         (await syncSessionFromStorage().catch(() => null));
-      if (mapped) callback(mapped);
+      if (mapped) emit(mapped);
     };
   } catch (e) {
     console.error("Failed to initialize BroadcastChannel in listener:", e);
@@ -372,7 +402,7 @@ export const onAuthStateChanged = (authInstance: any, callback: (user: any) => v
     const mapped =
       (await adoptSessionTokens(accessToken, refreshToken).catch(() => null)) ??
       (await syncSessionFromStorage().catch(() => null));
-    if (mapped) callback(mapped);
+    if (mapped) emit(mapped);
   };
   window.addEventListener("message", handleMessage);
 
@@ -490,23 +520,8 @@ export class RecaptchaVerifier {}
 class MockAuth {
   get currentUser() {
     if (cachedUser) return cachedUser;
-    try {
-      if (typeof window !== "undefined") {
-        const keys = Object.keys(localStorage);
-        const supabaseKey = keys.find((k) => k.startsWith("sb-") && k.endsWith("-auth-token"));
-        if (supabaseKey) {
-          const raw = localStorage.getItem(supabaseKey);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.user) {
-              return mapSupabaseUser(parsed.user);
-            }
-          }
-        }
-      }
-    } catch (e) {
-      console.warn("Failed to parse synchronous user from localStorage:", e);
-    }
+    const stored = readStoredAuthSession();
+    if (stored?.user) return mapSupabaseUser(stored.user as unknown as User);
     return null;
   }
 }

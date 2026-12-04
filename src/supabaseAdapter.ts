@@ -7,48 +7,36 @@
 import { authClient } from "./supabaseAuth";
 import { RELATIONAL_MAP, getTableBridge, rowToDoc, docPayloadForRel, toMs } from "./lib/relationalRegistry";
 let _sbPromise: Promise<any> | null = null;
-let _sbClient: any = null;
-
-const syncSessionToDataClient = async (): Promise<void> => {
-  try {
-    const client = _sbClient;
-    if (!client) return;
-    const {
-      data: { session },
-    } = await authClient.getSession();
-    if (session) {
-      await client.auth.setSession(session);
-    }
-  } catch (e) {
-    console.warn("[Supabase Compatibility] failed to sync auth session:", e);
-  }
-};
 
 export const getSupabase = (): Promise<any> => {
   if (!_sbPromise) {
     _sbPromise = (async () => {
       const { createClient } = await import("@supabase/supabase-js");
-      const client = createClient(supabaseUrl, supabaseAnonKey);
-      _sbClient = client;
-      await syncSessionToDataClient();
-      return client;
+      // IMPORTANT: only `authClient` owns the session and its refresh token.
+      // Creating a second persistent auth client here makes both clients rotate
+      // the same refresh token, which can invalidate the session and freeze the
+      // UI in a refresh/retry loop. The data client borrows the token instead.
+      return createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+        accessToken: async () => {
+          try {
+            const {
+              data: { session },
+            } = await authClient.getSession();
+            return session?.access_token || supabaseAnonKey;
+          } catch {
+            return supabaseAnonKey;
+          }
+        },
+      });
     })();
   }
   return _sbPromise;
 };
-
-// Keep the data client's session in lockstep with the auth client so a login,
-// logout or token refresh is immediately visible to all data reads.
-if (typeof window !== "undefined") {
-  authClient.onAuthStateChange((_event, session) => {
-    if (!_sbClient) return;
-    if (session) {
-      _sbClient.auth.setSession(session).catch((e: any) =>
-        console.warn("[Supabase Compatibility] session refresh failed:", e),
-      );
-    }
-  });
-}
 
 // 1. Environment variables
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "https://your-project-id.supabase.co";

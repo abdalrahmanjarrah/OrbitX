@@ -505,7 +505,13 @@ function App() {
       setUserData(null);
       setView("landing");
     }
-  }, [user]);
+  }, [
+    user?.uid,
+    user?.isAnonymous,
+    user?.email,
+    user?.displayName,
+    user?.photoURL,
+  ]);
 
   // Hearts recovery logic removed
 

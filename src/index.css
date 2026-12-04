@@ -364,3 +364,16 @@ body {
 .theme-amber ::-webkit-scrollbar-thumb:hover {
   background: #92400e;
 }
+
+/* ── Native <dialog> modal (OrbitX MissionRoleWizard) ─────────── */
+/* Scroll containment per modern-web-guidance: no overflow:hidden/position:fixed on html/body */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(2, 6, 23, 0.85);
+  backdrop-filter: blur(12px);
+}
