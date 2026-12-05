@@ -13,6 +13,23 @@ import type { UserData } from "../shared";
 
 export const REFERRAL_REWARD_XP = 100;
 
+const localPaidKey = (inviterUid: string, inviteeUid: string) =>
+  `orbitx_ref_paid_${inviterUid}_${inviteeUid}`;
+
+const wasPaidLocally = (inviterUid: string, inviteeUid: string): boolean => {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(localPaidKey(inviterUid, inviteeUid)) === "1";
+  } catch {
+    return false;
+  }
+};
+
+const markPaidLocally = (inviterUid: string, inviteeUid: string) => {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(localPaidKey(inviterUid, inviteeUid), "1");
+  } catch {}
+};
+
 /**
  * Pays the inviter 100 XP for each friend who signed up through their invite
  * link (?invite=UID). Runs once per app open on the inviter's own client.
@@ -28,6 +45,8 @@ export const REFERRAL_REWARD_XP = 100;
  *  - Guest accounts are never counted.
  *  - The grant goes through requestXpGrant(..., force=true) which routes to the
  *    server-side grant_xp RPC, so the server cooldown caps farming.
+ *  - A local "paid" marker per inviter+invitee prevents repeat grants on reload
+ *    when the remote marker fails to persist.
  */
 export async function checkAndRewardReferrals(
   user: UserData,
@@ -36,6 +55,9 @@ export async function checkAndRewardReferrals(
   if (!user?.uid || user.isGuest) return;
 
   const already = new Set(user.referralsRewarded || []);
+  // Mirror any already-recorded ids into local storage so future reloads stay safe.
+  for (const id of Array.from(already)) markPaidLocally(user.uid, id);
+
   const profilesRef = collection(db, "profiles");
   const q = query(
     profilesRef,
@@ -56,7 +78,11 @@ export async function checkAndRewardReferrals(
     const inviteeUid = profile.uid || ds.id;
     if (!inviteeUid || inviteeUid === user.uid) continue;
     if (profile.isGuest) continue;
-    if (already.has(inviteeUid)) continue;
+    if (already.has(inviteeUid) || wasPaidLocally(user.uid, inviteeUid)) {
+      already.add(inviteeUid);
+      markPaidLocally(user.uid, inviteeUid);
+      continue;
+    }
 
     const granted = await requestXpGrant(
       user.uid,
@@ -70,13 +96,19 @@ export async function checkAndRewardReferrals(
     if (granted > 0) {
       already.add(inviteeUid);
       rewarded++;
+      // Persist marker immediately so a reload cannot re-grant the same invitee.
+      markPaidLocally(user.uid, inviteeUid);
+      try {
+        await updateDoc(doc(db, "users", user.uid), {
+          referralsRewarded: Array.from(already),
+        });
+      } catch {
+        // XP was already granted; local marker prevents a reload loop.
+      }
     }
   }
 
   if (rewarded > 0) {
-    await updateDoc(doc(db, "users", user.uid), {
-      referralsRewarded: Array.from(already),
-    }).catch(() => {});
     onRewarded?.(rewarded);
   }
 }
