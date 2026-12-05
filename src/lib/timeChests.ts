@@ -62,25 +62,89 @@ export interface ChestState {
   allClaimed: boolean;
 }
 
+// getChestState is polled every second by the UI. Guard DB writes so the
+// same cycle/claimed set is written at most once per page load.
+const chestDbWrites = new Set<string>();
+
+function writeChestsToDb(
+  user: UserData | null | undefined,
+  cycleStart: number,
+  claimed: number[],
+  date: string,
+): void {
+  if (!user?.uid || user.isGuest) return;
+  const key = `${user.uid}:${date}:${cycleStart}:${claimed.join(",")}`;
+  if (chestDbWrites.has(key)) return;
+  chestDbWrites.add(key);
+  updateDoc(doc(db, "users", user.uid), {
+    timeChests: { cycleStart, claimedChests: claimed, lastCycleDate: date },
+  }).catch(() => {
+    chestDbWrites.delete(key);
+  });
+}
+
+function readDbChests(user?: UserData | null): { cycleStart: number; claimed: number[]; date: string } | null {
+  const tc = (user as any)?.timeChests;
+  if (!tc || typeof tc !== "object") return null;
+  const date = typeof tc.lastCycleDate === "string" ? tc.lastCycleDate : "";
+  const cycleStart = Number(tc.cycleStart) || 0;
+  const claimed = Array.isArray(tc.claimedChests)
+    ? tc.claimedChests.map((n: any) => Number(n)).filter((n: number) => Number.isFinite(n))
+    : [];
+  if (!date || !cycleStart) return null;
+  return { cycleStart, claimed, date };
+}
+
 export function getChestState(user?: UserData | null): ChestState {
   const today = todayDate();
+  const dbState = readDbChests(user);
   const storedDate = getStoredDate();
 
   let cycleStart = getStoredCycleStart();
   let claimed = getStoredClaimed();
 
-  if (storedDate !== today || !cycleStart) {
+  // DB is the source of truth when present (survives cleared storage / new device).
+  if (dbState && dbState.date === today) {
+    cycleStart = dbState.cycleStart;
+    claimed = dbState.claimed;
+    // Keep local mirror in sync so UI stays consistent within this session.
+    if (storedDate !== today || getStoredCycleStart() !== cycleStart) {
+      saveCycle(cycleStart, claimed, today);
+    } else {
+      // ensure local claimed mirrors DB (DB wins)
+      const local = getStoredClaimed();
+      const merged = Array.from(new Set([...local, ...claimed]));
+      if (merged.length !== local.length) saveCycle(cycleStart, merged, today);
+      claimed = merged;
+      // Local-only claims (DB write failed earlier) flow back to the DB once.
+      if (merged.length !== dbState.claimed.length) {
+        writeChestsToDb(user, cycleStart, merged, today);
+      }
+    }
+  } else if (dbState && dbState.date !== today) {
+    // New day per DB record (or stale DB) -> start fresh cycle. But if this
+    // device already rolled over today, keep its cycle (user prop may be a
+    // stale snapshot; resetting every second would pin the timer at zero).
+    if (storedDate === today && getStoredCycleStart()) {
+      cycleStart = getStoredCycleStart();
+      claimed = getStoredClaimed();
+    } else {
+      cycleStart = Date.now();
+      claimed = [];
+      saveCycle(cycleStart, claimed, today);
+      writeChestsToDb(user, cycleStart, claimed, today);
+    }
+  } else if (storedDate !== today || !cycleStart) {
     cycleStart = Date.now();
     claimed = [];
     saveCycle(cycleStart, claimed, today);
-
-    if (user?.uid && !user.isGuest) {
-      updateDoc(doc(db, "users", user.uid), {
-        timeChests: { cycleStart, claimedChests: [], lastCycleDate: today },
-      }).catch(() => {});
-    }
+    writeChestsToDb(user, cycleStart, claimed, today);
   } else {
     claimed = getStoredClaimed();
+    // If local has state but DB has nothing (older account), mirror local -> DB once.
+    if (!dbState) {
+      writeChestsToDb(user, cycleStart, claimed, today);
+    }
   }
 
   const elapsed = Date.now() - cycleStart;
@@ -128,13 +192,7 @@ export async function claimChest(
     claimed.push(chestIndex);
     saveCycle(state.cycleStart, claimed, todayDate());
 
-    updateDoc(doc(db, "users", user.uid), {
-      timeChests: {
-        cycleStart: state.cycleStart,
-        claimedChests: claimed,
-        lastCycleDate: todayDate(),
-      },
-    }).catch(() => {});
+    writeChestsToDb(user, state.cycleStart, claimed, todayDate());
   }
 
   return granted;

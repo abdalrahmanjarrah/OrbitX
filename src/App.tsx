@@ -192,7 +192,7 @@ function App() {
   const lastSyncedProfileRef = useRef<string>("");
   const previousLevelRef = useRef<number | null>(null);
   const previousUserUidRef = useRef<string | null>(null);
-  const previousXpRef = useRef<number>(0);
+  const previousXpRef = useRef<number | null>(null);
   const [inviteInfo, setInviteInfo] = useState<{
     inviterId: string;
     inviterName: string;
@@ -947,7 +947,7 @@ function App() {
           <WhatsNewModal />
         </Suspense>
       )}
-      {userData && previousXpRef.current !== undefined && (
+      {userData && previousXpRef.current !== null && (
         <Suspense fallback={null}>
           <LevelUpEffects
             xp={userData.xp}
