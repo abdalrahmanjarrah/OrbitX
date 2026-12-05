@@ -36,6 +36,12 @@ export function useSessionChat(
   const unsubMessagesRef = useRef<(() => void) | null>(null);
   const lastMessageTime = useRef<number>(0);
 
+  // The engine recreates the shared wrapper object on every render. The refs
+  // inside it are the stable identities, so subscriptions depend on those
+  // instead of the wrapper — otherwise every render tears down and re-creates
+  // both listeners (each snapshot then triggers another render, forever).
+  const { userRef, roomSnapshotRef, isExitingRef } = shared;
+
   // Alert auto-dismiss timers: each alert removes itself after a few seconds
   // so joined/left banners never pile up on top of each other.
   const alertDismissTimersRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
@@ -53,7 +59,7 @@ export function useSessionChat(
       (snap) => {
         const newMap: Record<string, { name: string; time: number }> = {};
         snap.docs.forEach((d: any) => {
-          if (d.id !== shared.userRef.current.uid) {
+          if (d.id !== userRef.current.uid) {
             newMap[d.id] = d.data() as { name: string; time: number };
           }
         });
@@ -122,7 +128,7 @@ export function useSessionChat(
         initialLoadMsgs = false;
       },
       (e) => {
-        if (!shared.isExitingRef.current) {
+        if (!isExitingRef.current) {
           handleFirestoreError(e, OperationType.GET, `rooms/${stationId}/messages`);
         }
       },
@@ -143,7 +149,7 @@ export function useSessionChat(
       alertDismissTimersRef.current.forEach((timer) => clearTimeout(timer));
       alertDismissTimersRef.current.clear();
     };
-  }, [stationId, user.uid, shared]);
+  }, [stationId, user.uid, userRef, roomSnapshotRef, isExitingRef]);
 
   const handleSendMessage = useCallback(async (customText?: string) => {
     const textToSend = typeof customText === "string" ? customText : newMessage;
@@ -152,12 +158,12 @@ export function useSessionChat(
       showToast("الرسالة طويلة جداً! الحد الأقصى هو 500 حرف.", "warning");
       return false;
     }
-    if (shared.roomSnapshotRef.current?.isChatLocked && !isHost) {
+    if (roomSnapshotRef.current?.isChatLocked && !isHost) {
       showToast("الدردشة مغلقة من قبل المشرف.", "warning");
       return false;
     }
 
-    if (isFocusRound(shared.roomSnapshotRef.current?.timerStatus)) {
+    if (isFocusRound(roomSnapshotRef.current?.timerStatus)) {
       const now = Date.now();
       if (now - lastMessageTime.current < 5 * 60 * 1000) {
         const remainingMinutes = Math.ceil((5 * 60 * 1000 - (now - lastMessageTime.current)) / 60000);
@@ -172,9 +178,9 @@ export function useSessionChat(
       const simulatedMsg = {
         id: "offline_" + Math.random().toString(36).substring(7),
         text: textToSend,
-        userId: shared.userRef.current.uid,
-        userName: shared.userRef.current.displayName,
-        userPhoto: shared.userRef.current.photoURL,
+        userId: userRef.current.uid,
+        userName: userRef.current.displayName,
+        userPhoto: userRef.current.photoURL,
         timestamp: { toDate: () => new Date() }, // Mock Firestore timestamp object
         type: "text" as const,
         simulated: true,
@@ -189,9 +195,9 @@ export function useSessionChat(
     try {
       await addRoomMessage(stationId, {
         text: textToSend,
-        userId: shared.userRef.current.uid,
-        userName: shared.userRef.current.displayName,
-        userPhoto: shared.userRef.current.photoURL,
+        userId: userRef.current.uid,
+        userName: userRef.current.displayName,
+        userPhoto: userRef.current.photoURL,
         timestamp: serverTimestamp(),
         type: "text",
       });
@@ -205,9 +211,9 @@ export function useSessionChat(
       const simulatedMsg = {
         id: "offline_err_" + Math.random().toString(36).substring(7),
         text: textToSend,
-        userId: shared.userRef.current.uid,
-        userName: shared.userRef.current.displayName,
-        userPhoto: shared.userRef.current.photoURL,
+        userId: userRef.current.uid,
+        userName: userRef.current.displayName,
+        userPhoto: userRef.current.photoURL,
         timestamp: { toDate: () => new Date() },
         type: "text" as const,
         simulated: true,
@@ -218,7 +224,7 @@ export function useSessionChat(
       }
       return true;
     }
-  }, [stationId, isHost, newMessage, shared]);
+  }, [stationId, isHost, newMessage, userRef, roomSnapshotRef]);
 
   return {
     messages,
