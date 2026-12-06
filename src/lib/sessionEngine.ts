@@ -255,13 +255,15 @@ export function useSessionEngine(
         }, 60000);
       }
     } else {
-      // User returned to the tab — stop all penalties and restore XP path immediately.
+      // User returned to the tab — stop all penalties and restore XP path
+      // immediately, but keep the alert visible until the user explicitly
+      // chooses (shield back / watching class). Auto-hiding on return made
+      // the "watching class" choice impossible to click.
       isDistractedRef.current = false;
       if (fuelLeakIntervalRef.current) {
         clearInterval(fuelLeakIntervalRef.current);
         fuelLeakIntervalRef.current = null;
       }
-      setShowFuelLeak(false);
       lastXpUpdateTimeRef.current = Date.now() + clockOffsetRef.current;
     }
   }, [stationId, isSpectator]);
