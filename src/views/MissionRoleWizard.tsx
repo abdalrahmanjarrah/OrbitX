@@ -29,10 +29,22 @@ export default function MissionRoleWizard({ user, onComplete }: MissionRoleWizar
     return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
   };
 
+  const persistWizardDone = () => {
+    // Skipping must persist too — otherwise the wizard reappears on the
+    // next load because the server still has completedWizard unset.
+    if (user?.uid && !(window as any).__firestoreQuotaExceeded) {
+      updateDoc(doc(db, "users", user.uid), { completedWizard: true }).catch(
+        () => {},
+      );
+    }
+  };
+
   const closeWizard = () => {
     if (completedRef.current) return;
     completedRef.current = true;
+    persistWizardDone();
     onComplete({ completedWizard: true });
+    dialogRef.current?.close();
   };
 
   useEffect(() => {
@@ -44,6 +56,7 @@ export default function MissionRoleWizard({ user, onComplete }: MissionRoleWizar
     const handleClose = () => {
       if (completedRef.current) return;
       completedRef.current = true;
+      persistWizardDone();
       onComplete({ completedWizard: true });
     };
 
