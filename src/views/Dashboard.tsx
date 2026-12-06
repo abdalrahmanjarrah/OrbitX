@@ -324,6 +324,7 @@ export default function Dashboard({
       }>
         <FeatureBoundary name="station">
           <StudyRoomView
+            key={activeStation}
             user={user}
             stationId={activeStation}
             enteredViaLink={activeStation === enteredViaLinkId}

@@ -49,6 +49,13 @@ export function useSessionChat(
   useEffect(() => {
     if (!auth.currentUser) return;
 
+    // Clear previous station's chat immediately on switch: without this,
+    // the old messages stay on screen until the new station's first
+    // snapshot arrives, looking like the old chat leaked into the new room.
+    setMessages([]);
+    setTypingMap({});
+    setActiveAlerts([]);
+
     // Live Typing subscription
     if (unsubTypingRef.current) {
       unsubTypingRef.current();
