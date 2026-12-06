@@ -26,6 +26,7 @@ import StarBackground from "../components/StarBackground";
 import { cn, formatSecondsToClock } from "../lib/utils";
 import { showToast } from "../lib/cosmicUI";
 import { getRoom } from "../lib/stationRepo";
+import { stationShareUrl } from "../lib/stationLink";
 import { serverTimestamp, deleteField } from "firebase/firestore";
 
 import StudyRoomHeader from "../components/study/StudyRoomHeader";
@@ -41,6 +42,7 @@ import { useLanguage } from "../context/LanguageContext";
 export default function StudyRoomView(props: {
   user: UserData;
   stationId: string;
+  enteredViaLink?: boolean;
   onExit: () => void;
   onSelectUser: (id: string) => void;
 }) {
@@ -49,6 +51,7 @@ export default function StudyRoomView(props: {
   const [authStatus, setAuthStatus] = useState<
     "loading" | "authorized" | "spectator" | "rejected"
   >("loading");
+  const [joinedViaLink, setJoinedViaLink] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -105,7 +108,9 @@ export default function StudyRoomView(props: {
           } else {
             showToast(
               data.isPrivate
-                ? "هذه المحطة خاصة برمز سري. ادخل عبر رمز الانضمام."
+                ? props.enteredViaLink
+                  ? "هذه المحطة خاصة — الدخول للأعضاء المدعوين فقط."
+                  : "هذه المحطة خاصة برمز سري. ادخل عبر رمز الانضمام."
                 : "هذا التحدي خاص. لا يمكنك الدخول.",
               "warning",
             );
@@ -113,6 +118,22 @@ export default function StudyRoomView(props: {
             props.onExit();
             return;
           }
+        }
+
+        // 1c. Deep-link preview: a non-member opening a public station via
+        // its shared link watches first and joins explicitly (option A),
+        // instead of the usual instant auto-join from the station list.
+        const isMember =
+          props.user.uid === data.creatorId ||
+          (data.participants || []).includes(props.user.uid);
+        if (
+          props.enteredViaLink &&
+          !joinedViaLink &&
+          !isMember &&
+          !data.isPrivate &&
+          !data.isChallenge
+        ) {
+          spectator = true;
         }
 
         // 2. Capacity Validation
@@ -150,7 +171,7 @@ export default function StudyRoomView(props: {
     return () => {
       active = false;
     };
-  }, [props.stationId, props.user.uid, props.user.role, props.user.isGuest, props.onExit]);
+  }, [props.stationId, props.user.uid, props.user.role, props.user.isGuest, props.onExit, props.enteredViaLink, joinedViaLink]);
 
   if (authStatus === "loading") {
     return (
@@ -166,7 +187,11 @@ export default function StudyRoomView(props: {
   if (authStatus === "rejected") return null;
 
   return (
-    <StudyRoomContent {...props} isSpectator={authStatus === "spectator"} />
+    <StudyRoomContent
+      {...props}
+      isSpectator={authStatus === "spectator"}
+      onJoinStation={() => setJoinedViaLink(true)}
+    />
   );
 }
 
@@ -176,12 +201,16 @@ function StudyRoomContent({
   onExit,
   onSelectUser,
   isSpectator,
+  enteredViaLink,
+  onJoinStation,
 }: {
   user: UserData;
   stationId: string;
   onExit: () => void;
   onSelectUser: (id: string) => void;
   isSpectator: boolean;
+  enteredViaLink?: boolean;
+  onJoinStation?: () => void;
 }) {
   const { isAr, t } = useLanguage();
   const {
@@ -272,6 +301,14 @@ function StudyRoomContent({
             {isAr
               ? "وضع المشاهدة — أنت تشاهد المحطة فقط، لا تُسجَّل أي نقاط"
               : "Spectator mode — you're just watching; no XP is recorded"}
+            {enteredViaLink && onJoinStation && (
+              <button
+                onClick={onJoinStation}
+                className="mr-1 px-3 py-1 rounded-full bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black transition-colors"
+              >
+                {isAr ? "انضم للمحطة" : "Join station"}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -320,6 +357,18 @@ function StudyRoomContent({
       <StudyRoomHeader
         room={room}
         isJoined={isJoined}
+        onCopyStationLink={
+          isJoined
+            ? async () => {
+                try {
+                  await navigator.clipboard.writeText(stationShareUrl(stationId));
+                  showToast(isAr ? "تم نسخ رابط المحطة" : "Station link copied", "success");
+                } catch {
+                  showToast(isAr ? "تعذّر نسخ الرابط" : "Could not copy link", "error");
+                }
+              }
+            : undefined
+        }
         isHost={isHost}
         isFocusMode={isFocusMode}
         setIsFocusMode={setIsFocusMode}

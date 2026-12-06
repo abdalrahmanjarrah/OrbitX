@@ -13,7 +13,7 @@ import { useRenderLog } from "../firebaseDebug";
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, Component } from "react";
+import React, { useState, useEffect, useRef, useCallback, Component } from "react";
 import {
   Leaf,
   Swords,
@@ -93,6 +93,11 @@ import {
   OperationType,
 } from "../firebase";
 import { findFirstActiveStationId } from "../lib/stationRepo";
+import {
+  consumePendingStationId,
+  stationIdFromPath,
+  syncStationUrl,
+} from "../lib/stationLink";
 import { useAuthState } from "react-firebase-hooks/auth";
 import {
   collection,
@@ -197,10 +202,47 @@ export default function Dashboard({
     | "systemmap"
   >("home");
   const [activeStation, setActiveStation] = useState<string | null>(null);
+  // Station opened from a shared /station/<id> link (deep link wins over the
+  // recovered-session auto-load below).
+  const [enteredViaLinkId, setEnteredViaLinkId] = useState<string | null>(() =>
+    consumePendingStationId(),
+  );
+
+  // Keep the address bar in sync: /station/<id> while inside, "/" outside.
+  useEffect(() => {
+    syncStationUrl(activeStation);
+  }, [activeStation]);
+
+  // Browser Back/Forward: leaving the station path exits the station;
+  // arriving on a station path opens it (as a link entry).
+  useEffect(() => {
+    const handlePopState = () => {
+      const stationId = stationIdFromPath(window.location.pathname);
+      if (!stationId) {
+        setActiveStation(null);
+        setEnteredViaLinkId(null);
+      } else {
+        setEnteredViaLinkId(stationId);
+        setActiveStation(stationId);
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const handleExitStation = useCallback(() => {
+    setActiveStation(null);
+    setEnteredViaLinkId(null);
+  }, []);
 
   // Automatically pull the user back into their active station if they are already in one (e.g., opened in a new tab or recovered session)
   useEffect(() => {
     if (!user?.uid) return;
+
+    if (enteredViaLinkId) {
+      setActiveStation(enteredViaLinkId);
+      return;
+    }
 
     try {
       findFirstActiveStationId(user.uid).then((activeRoomId) => {
@@ -214,7 +256,7 @@ export default function Dashboard({
     } catch (e) {
       console.warn("[Dashboard] Error in active station lookup effect:", e);
     }
-  }, [user?.uid]);
+  }, [user?.uid, enteredViaLinkId]);
 
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [runTour, setRunTour] = useState(false);
@@ -276,7 +318,8 @@ export default function Dashboard({
           <StudyRoomView
             user={user}
             stationId={activeStation}
-            onExit={() => setActiveStation(null)}
+            enteredViaLink={activeStation === enteredViaLinkId}
+            onExit={handleExitStation}
             onSelectUser={setSelectedUserId}
           />
         </FeatureBoundary>

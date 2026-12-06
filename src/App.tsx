@@ -175,8 +175,12 @@ const LevelUpEffects = lazy(() => import("./components/LevelUpEffects"));
 
 
 import { useLanguage } from "./context/LanguageContext";
+import { capturePendingStationFromUrl } from "./lib/stationLink";
 
 function App() {
+  // Remember a /station/<id> deep link before Dashboard mounts, so it
+  // survives the landing -> login -> dashboard handoff.
+  capturePendingStationFromUrl();
   useRenderLog("App");
   const { lang, isAr, t } = useLanguage();
   const [user, loading] = useAuthState(auth);

@@ -1,5 +1,5 @@
 import React from "react";
-import { LogOut, Rocket, Trash2, Zap } from "lucide-react";
+import { Link2, LogOut, Rocket, Trash2, Zap } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { Room } from "../../shared";
 
@@ -13,6 +13,7 @@ export interface StudyRoomHeaderProps {
   setShowExitDialog: (val: boolean) => void;
   handleConfirmExit: () => void;
   isExiting: boolean;
+  onCopyStationLink?: () => void;
 }
 
 function StudyRoomHeaderComponent({
@@ -25,6 +26,7 @@ function StudyRoomHeaderComponent({
   setShowExitDialog,
   handleConfirmExit,
   isExiting,
+  onCopyStationLink,
 }: StudyRoomHeaderProps) {
   return (
     <nav className="z-20 mx-auto mt-6 max-w-[95%] lg:max-w-7xl flex items-center justify-between px-6 py-3 bg-space-dark/80 backdrop-blur-xl border border-white/10 rounded-full shadow-2xl shadow-indigo-900/40">
@@ -55,6 +57,16 @@ function StudyRoomHeaderComponent({
       <div className="flex items-center gap-4 md:gap-6">
         {/* Utility Actions */}
         <div className="flex items-center gap-2 border-r border-white/10 pr-4 mr-2">
+          {onCopyStationLink && (
+            <button
+              onClick={onCopyStationLink}
+              className="p-2 text-gray-500 hover:text-indigo-300 transition-colors hover:bg-indigo-500/10 rounded-xl"
+              title="نسخ رابط المحطة"
+              aria-label="نسخ رابط المحطة"
+            >
+              <Link2 size={20} />
+            </button>
+          )}
           {isHost && (
             <button
               onClick={() => setShowDeleteDialog(true)}
