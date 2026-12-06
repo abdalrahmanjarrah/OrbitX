@@ -204,6 +204,9 @@ export default function QuranPlayer() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [volume, setVolume] = useState(0.6);
   const [isOpen, setIsOpen] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const [reciterMenuOpen, setReciterMenuOpen] = useState(false);
+  const [surahMenuOpen, setSurahMenuOpen] = useState(false);
   
   // Custom Space soundtrack integration
   const [audioMode, setAudioMode] = useState<"quran" | "interstellar">("quran");
@@ -305,6 +308,7 @@ export default function QuranPlayer() {
         if (synthEngineRef.current) {
           synthEngineRef.current.stop();
         }
+        setAudioError(null);
         playPromiseRef.current = audioRef.current.play();
         setIsPlaying(true);
         await playPromiseRef.current;
@@ -320,24 +324,28 @@ export default function QuranPlayer() {
   const handleSurahChange = async (index: number) => {
     setSurahIndex(index);
     setIsPlaying(false);
+    setAudioError(null);
+    setSurahMenuOpen(false);
     if (audioRef.current) {
       if (playPromiseRef.current) {
         await playPromiseRef.current.catch(() => {});
       }
       audioRef.current.pause();
-      audioRef.current.load();
+      // The [audioMode, surahIndex, reciterIndex] effect loads the new src
+      // after render; calling load() here raced it and aborted the load.
     }
   };
 
   const handleReciterChange = async (index: number) => {
     setReciterIndex(index);
     setIsPlaying(false);
+    setAudioError(null);
+    setReciterMenuOpen(false);
     if (audioRef.current) {
       if (playPromiseRef.current) {
         await playPromiseRef.current.catch(() => {});
       }
       audioRef.current.pause();
-      audioRef.current.load();
     }
   };
 
@@ -380,9 +388,16 @@ export default function QuranPlayer() {
         onEnded={() => setIsPlaying(false)}
         onError={() => {
           setIsPlaying(false);
-          if (audioRef.current) {
-            audioRef.current.removeAttribute("src");
-            audioRef.current.load();
+          // Code 1 (MEDIA_ERR_ABORTED) fires on every mid-load switch and is
+          // harmless. Never strip src here: doing so permanently breaks
+          // playback for that reciter/surah until the next selection change.
+          const errCode = audioRef.current?.error?.code;
+          if (errCode && errCode !== 1) {
+            setAudioError(
+              isAr
+                ? "تعذّر تحميل الصوت — جرّب قارئًا أو سورة أخرى"
+                : "Could not load audio — try another reciter or surah",
+            );
           }
         }}
       />
@@ -415,52 +430,98 @@ export default function QuranPlayer() {
 
             <div className="p-4 space-y-4">
               <div className="space-y-2">
-                <div className="relative">
-                  <select
-                    value={reciterIndex}
-                    onChange={(e) =>
-                      handleReciterChange(parseInt(e.target.value))
-                    }
-                    className="w-full bg-space-dark shadow-lg shadow-indigo-900/10 border border-white/10 rounded-xl px-4 py-2.5 text-right text-sm appearance-none focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 text-gray-200"
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReciterMenuOpen((open) => !open);
+                      setSurahMenuOpen(false);
+                    }}
+                    className="w-full bg-space-dark shadow-lg shadow-indigo-900/10 border border-white/10 rounded-xl px-4 py-2.5 text-right text-sm flex items-center justify-between gap-2 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 text-gray-200"
+                    aria-haspopup="listbox"
+                    aria-expanded={reciterMenuOpen}
                   >
-                    {RECITERS.map((r, i) => (
-                      <option
-                        key={i}
-                        value={i}
-                        className="bg-space-dark text-white"
-                      >
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    size={14}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
-                  />
+                    <span className="truncate">{RECITERS[reciterIndex].name}</span>
+                    <ChevronDown
+                      size={14}
+                      className={cn(
+                        "text-gray-500 shrink-0 transition-transform",
+                        reciterMenuOpen && "rotate-180",
+                      )}
+                    />
+                  </button>
+                  {reciterMenuOpen && (
+                    <div
+                      role="listbox"
+                      className="mt-2 max-h-56 overflow-y-auto custom-scrollbar rounded-xl border border-white/10 bg-space-dark py-1 shadow-2xl"
+                    >
+                      {RECITERS.map((r, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          role="option"
+                          aria-selected={i === reciterIndex}
+                          onClick={() => handleReciterChange(i)}
+                          className={cn(
+                            "w-full text-right px-4 py-2.5 text-sm hover:bg-white/5 transition-colors",
+                            i === reciterIndex
+                              ? "text-indigo-300 font-bold"
+                              : "text-gray-200",
+                          )}
+                        >
+                          {r.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                <div className="relative">
-                  <select
-                    value={surahIndex}
-                    onChange={(e) =>
-                      handleSurahChange(parseInt(e.target.value))
-                    }
-                    className="w-full bg-space-dark shadow-lg shadow-indigo-900/10 border border-white/10 rounded-xl px-4 py-2.5 text-right text-sm appearance-none focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 text-gray-200"
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSurahMenuOpen((open) => !open);
+                      setReciterMenuOpen(false);
+                    }}
+                    className="w-full bg-space-dark shadow-lg shadow-indigo-900/10 border border-white/10 rounded-xl px-4 py-2.5 text-right text-sm flex items-center justify-between gap-2 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 text-gray-200"
+                    aria-haspopup="listbox"
+                    aria-expanded={surahMenuOpen}
                   >
-                    {SURAHS.map((s, i) => (
-                      <option
-                        key={i}
-                        value={i}
-                        className="bg-space-dark text-white"
-                      >
-                        {s} .{i + 1}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    size={14}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
-                  />
+                    <span className="truncate">
+                      {SURAHS[surahIndex]} .{surahIndex + 1}
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      className={cn(
+                        "text-gray-500 shrink-0 transition-transform",
+                        surahMenuOpen && "rotate-180",
+                      )}
+                    />
+                  </button>
+                  {surahMenuOpen && (
+                    <div
+                      role="listbox"
+                      className="mt-2 max-h-56 overflow-y-auto custom-scrollbar rounded-xl border border-white/10 bg-space-dark py-1 shadow-2xl"
+                    >
+                      {SURAHS.map((s, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          role="option"
+                          aria-selected={i === surahIndex}
+                          onClick={() => handleSurahChange(i)}
+                          className={cn(
+                            "w-full text-right px-4 py-2.5 text-sm hover:bg-white/5 transition-colors",
+                            i === surahIndex
+                              ? "text-indigo-300 font-bold"
+                              : "text-gray-200",
+                          )}
+                        >
+                          {s} .{i + 1}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -490,6 +551,12 @@ export default function QuranPlayer() {
                   }
                 />
               </div>
+
+              {audioError && (
+                <p className="text-center text-xs font-bold text-red-300 bg-red-950/50 border border-red-500/30 rounded-xl px-3 py-2">
+                  {audioError}
+                </p>
+              )}
 
               <div className="space-y-1 px-2 pt-2 pb-1">
                 <div className="flex items-center gap-3">
