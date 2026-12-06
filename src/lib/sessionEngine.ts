@@ -146,6 +146,7 @@ export function useSessionEngine(
   const roomRef = roomDoc(stationId);
   const lastXpGrantTimestampRef = useRef<number | null>(null);
   const unsubRoomRef = useRef<(() => void) | null>(null);
+  const missingRoomSnapshotsRef = useRef(0);
   const fuelLeakIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const localLeakedRef = useRef<number>(0);
   const afkScheduleRef = useRef<number[]>([]);
@@ -417,11 +418,17 @@ export function useSessionEngine(
       roomRef,
       (docSnap) => {
         if (!docSnap.exists()) {
-          // Room deleted underneath us: trigger immediately
-          console.log("[RoomSnapshot] Room missing snapshot -> exiting", stationId);
-          setTimeout(() => performSafeExit({ skipFirebaseUpdate: true }), 0);
+          // A single missing snapshot can be transient (cache/sync hiccups in
+          // the adapter). Only treat the room as truly gone after repeated
+          // consecutive missing snapshots; a real snapshot resets the count.
+          missingRoomSnapshotsRef.current += 1;
+          if (missingRoomSnapshotsRef.current >= 3) {
+            console.log("[RoomSnapshot] Room missing repeatedly -> exiting", stationId);
+            setTimeout(() => performSafeExit({ skipFirebaseUpdate: true }), 0);
+          }
           return;
         }
+        missingRoomSnapshotsRef.current = 0;
         const data = docSnap.data() as Room;
         setRoom({ id: docSnap.id, ...data });
 

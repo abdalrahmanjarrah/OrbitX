@@ -534,6 +534,12 @@ const refreshFromServer = async () => {
         if (p && isPathInLoadedScopes(p)) alive.add(p);
       });
       Array.from(memoryDb.keys()).forEach(path => {
+        // Bridged/relational docs (e.g. rooms from the rooms TABLE) are not in
+        // the legacy documents alive-set. Deleting them here made getDoc
+        // return a phantom "missing" snapshot, which kicked users out of
+        // live rooms. Their deletion sweep runs against their own table above.
+        const pathScope = path.slice(0, path.lastIndexOf("/"));
+        if (tableScopes.includes(pathScope)) return;
         if (isPathInLoadedScopes(path) && !alive.has(path)) {
           changed.push(path);
           memoryDb.delete(path);
