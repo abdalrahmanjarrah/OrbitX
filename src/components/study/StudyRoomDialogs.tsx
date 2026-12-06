@@ -21,6 +21,7 @@ import {
 } from "firebase/firestore";
 import { UserData, Room } from "../../shared";
 import { deleteRoom } from "../../lib/stationRepo";
+import { queueUserPrefs } from "../../lib/userPrefs";
 
 export interface StudyRoomDialogsProps {
   room: Room;
@@ -603,6 +604,9 @@ function StudyRoomDialogsComponent({
                   onClick={() => {
                     studyLinkRef.current = studyLink.trim();
                     localStorage.setItem("orbitx_study_link", studyLink.trim());
+                    if (user?.uid && !user.isGuest) {
+                      queueUserPrefs(user.uid, { studyLink: studyLink.trim() });
+                    }
                     setShowStudyLinkModal(false);
                   }}
                   className="flex-1 px-4 py-3 bg-indigo-600 hover:bg-indigo-700 rounded-xl text-white font-bold transition-all text-sm shadow-sm shadow-indigo-600/30"
@@ -614,6 +618,9 @@ function StudyRoomDialogsComponent({
                     setStudyLink("");
                     studyLinkRef.current = "";
                     localStorage.removeItem("orbitx_study_link");
+                    if (user?.uid && !user.isGuest) {
+                      queueUserPrefs(user.uid, { studyLink: "" });
+                    }
                     setShowStudyLinkModal(false);
                   }}
                   className="px-6 py-3 bg-space-dark shadow-lg shadow-indigo-900/10 hover:bg-white/5 border border-white/5 rounded-xl text-white font-bold transition-all text-sm"

@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useRef } from "react";
 import { collection, query, where, orderBy, limit, doc, deleteDoc, onSnapshot } from "firebase/firestore";
-import { db } from "../firebase";
+import { db, auth } from "../firebase";
+import { useAuthState } from "react-firebase-hooks/auth";
+import { queueUserPrefs } from "../lib/userPrefs";
 import { AlertTriangle, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { playSound } from "../lib/sound";
@@ -39,6 +41,7 @@ const markSeen = (id: AlertIdentity) => {
 
 export default function GlobalAdminAlert() {
   const { isAr, t } = useLanguage();
+  const [authUser] = useAuthState(auth);
   const [alert, setAlert] = useState<any | null>(null);
   const shownAlertsRef = useRef<Set<string>>(new Set());
 
@@ -64,6 +67,11 @@ export default function GlobalAdminAlert() {
         if (!shownAlertsRef.current.has(seenKey) && !getSeen().has(seenKey)) {
           shownAlertsRef.current.add(seenKey);
           markSeen(seenKey);
+          if (authUser?.uid) {
+            queueUserPrefs(authUser.uid, {
+              seenAdminAlerts: Array.from(getSeen()),
+            });
+          }
           setAlert({ id, ...data });
           try {
             playSound("notification"); // Fallback to whatever sound is available in sound.ts
@@ -78,7 +86,8 @@ export default function GlobalAdminAlert() {
     });
 
     return () => unsub();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUser?.uid]);
 
   if (!alert) return null;
 

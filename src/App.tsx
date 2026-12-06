@@ -2,7 +2,9 @@ import { playSound } from "./lib/sound";
 import { useRenderLog, authorizeDebugger } from "./firebaseDebug";
 import { buildInviteLink } from "./lib/share";
 import { checkAndRewardReferrals, REFERRAL_REWARD_XP } from "./lib/referrals";
-import { shouldShowWhatsNew } from "./lib/versionConfig";
+import { shouldShowWhatsNew, markWhatsNewSeen, APP_VERSION } from "./lib/versionConfig";
+import { prefsFromUser, queueUserPrefs } from "./lib/userPrefs";
+import { useTheme } from "./context/ThemeContext";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -182,7 +184,8 @@ function App() {
   // survives the landing -> login -> dashboard handoff.
   capturePendingStationFromUrl();
   useRenderLog("App");
-  const { lang, isAr, t } = useLanguage();
+  const { lang, setLang, isAr, t } = useLanguage();
+  const { theme, toggleTheme } = useTheme();
   const [user, loading] = useAuthState(auth);
   const [userData, setUserData] = useState<UserData | null>(null);
   const [showLevelUp, setShowLevelUp] = useState(false);
@@ -202,6 +205,62 @@ function App() {
     inviterName: string;
   } | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
+
+  // Server-synced preferences: hydrate once per signed-in user from their
+  // row (users.extra), then keep lang/theme writes flowing back debounced.
+  const prefsHydratedForRef = useRef<string | null>(null);
+  const prevShowWhatsNewRef = useRef(false);
+  useEffect(() => {
+    const uid = userData?.uid;
+    if (!uid || userData?.isGuest) return;
+    if (prefsHydratedForRef.current === uid) return;
+    prefsHydratedForRef.current = uid;
+    const prefs = prefsFromUser(userData);
+    if ((prefs.lang === "ar" || prefs.lang === "en") && prefs.lang !== lang) {
+      setLang(prefs.lang);
+    }
+    if (
+      (prefs.theme === "amber" || prefs.theme === "default") &&
+      prefs.theme !== theme
+    ) {
+      toggleTheme();
+    }
+    try {
+      if (Array.isArray(prefs.readGlobalNotifs)) {
+        localStorage.setItem("readGlobalNotifs", JSON.stringify(prefs.readGlobalNotifs));
+      }
+      if (Array.isArray(prefs.seenAdminAlerts)) {
+        localStorage.setItem(
+          "orbitx_admin_alerts_seen_v2",
+          JSON.stringify(prefs.seenAdminAlerts),
+        );
+      }
+      if (prefs.hasSeenTour) localStorage.setItem("hasSeenTour_v3", "true");
+    } catch {}
+    if (prefs.whatsNewVersion === APP_VERSION) markWhatsNewSeen();
+    // Hydration intentionally runs once per uid with the values loaded then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userData?.uid]);
+  useEffect(() => {
+    const uid = userData?.uid;
+    if (!uid || userData?.isGuest) return;
+    if (prefsHydratedForRef.current !== uid) return;
+    queueUserPrefs(uid, { lang });
+  }, [lang, userData?.uid, userData?.isGuest]);
+  useEffect(() => {
+    const uid = userData?.uid;
+    if (!uid || userData?.isGuest) return;
+    if (prefsHydratedForRef.current !== uid) return;
+    queueUserPrefs(uid, { theme });
+  }, [theme, userData?.uid, userData?.isGuest]);
+  useEffect(() => {
+    const wasShowing = prevShowWhatsNewRef.current;
+    prevShowWhatsNewRef.current = showWhatsNew;
+    const uid = userData?.uid;
+    if (wasShowing && !showWhatsNew && uid && !userData?.isGuest) {
+      queueUserPrefs(uid, { whatsNewVersion: APP_VERSION });
+    }
+  }, [showWhatsNew, userData?.uid, userData?.isGuest]);
 
   // Detect an invite link (?invite=UID) on load and welcome the newcomer
   useEffect(() => {

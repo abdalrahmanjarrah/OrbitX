@@ -1,4 +1,5 @@
 import { playSound } from "../lib/sound";
+import { queueUserPrefs } from "../lib/userPrefs";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -181,25 +182,40 @@ import BlackHolesView from "./BlackHolesView";
 import FleetsView from "./FleetsView";
 import { useLanguage } from "../context/LanguageContext";
 
-export default function PersonalTasks() {
+export default function PersonalTasks(props?: {
+  user?: { uid?: string; isGuest?: boolean; focusTasks?: unknown };
+}) {
   const { isAr, t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [tasks, setTasks] = useState<
     { id: string; text: string; done: boolean }[]
-  >(
-    (() => {
-      try {
-        const stored = localStorage.getItem("personalFocusTasks");
-        return stored ? JSON.parse(stored) : [];
-      } catch {
-        return [];
-      }
-    })(),
-  );
+  >(() => {
+    // Server-synced copy wins when this account already has tasks stored;
+    // localStorage remains the instant/offline mirror.
+    const fromServer = (props?.user as any)?.focusTasks;
+    if (Array.isArray(fromServer)) {
+      return fromServer.filter(
+        (task: any) =>
+          task && typeof task.id === "string" && typeof task.text === "string",
+      );
+    }
+    try {
+      const stored = localStorage.getItem("personalFocusTasks");
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
   const [newTask, setNewTask] = useState("");
 
   useEffect(() => {
     localStorage.setItem("personalFocusTasks", JSON.stringify(tasks));
+    const uid = props?.user?.uid;
+    if (uid && !props?.user?.isGuest) {
+      queueUserPrefs(uid, { focusTasks: tasks });
+    }
+    // Persist on tasks change only; user identity is stable for the mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks]);
 
   const addTask = () => {

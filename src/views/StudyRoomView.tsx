@@ -819,7 +819,7 @@ function StudyRoomContent({
         </div>
 
         {/* Tools */}
-        {!isSpectator && <PersonalTasks />}
+        {!isSpectator && <PersonalTasks user={user} />}
       </main>
 
       {/* Floating Station Chat (Available in break and idle) */}

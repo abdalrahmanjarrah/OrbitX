@@ -1,4 +1,5 @@
 import { playSound } from "../lib/sound";
+import { queueUserPrefs } from "../lib/userPrefs";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -247,6 +248,7 @@ export default function NotificationsDropdown({
     );
     setReadGlobal(newReadGlobal);
     localStorage.setItem("readGlobalNotifs", JSON.stringify(newReadGlobal));
+    if (userId) queueUserPrefs(userId, { readGlobalNotifs: newReadGlobal });
   };
 
   const handleAcceptFriendRequest = async (notif: any) => {

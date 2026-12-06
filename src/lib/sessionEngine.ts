@@ -158,7 +158,9 @@ export function useSessionEngine(
   const remainingShieldRef = useRef<number>(0);
   const studyLinkRef = useRef<string>(
     typeof window !== "undefined"
-      ? window.localStorage.getItem("orbitx_study_link") || ""
+      ? (user as any)?.studyLink ||
+        window.localStorage.getItem("orbitx_study_link") ||
+        ""
       : ""
   );
   const nextMissionDismissedRef = useRef(false);

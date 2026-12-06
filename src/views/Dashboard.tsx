@@ -98,6 +98,7 @@ import {
   stationIdFromPath,
   syncStationUrl,
 } from "../lib/stationLink";
+import { queueUserPrefs } from "../lib/userPrefs";
 import { useAuthState } from "react-firebase-hooks/auth";
 import {
   collection,
@@ -291,6 +292,9 @@ export default function Dashboard({
     if (["finished", "skipped"].includes(status)) {
       setRunTour(false);
       localStorage.setItem("hasSeenTour_v3", "true");
+      if (user?.uid && !user.isGuest) {
+        queueUserPrefs(user.uid, { hasSeenTour: true });
+      }
       return;
     }
     // Sub-nav pills are grouped by category, so switch the active tab to the
