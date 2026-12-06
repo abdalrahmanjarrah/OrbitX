@@ -418,6 +418,7 @@ export function useSessionEngine(
       (docSnap) => {
         if (!docSnap.exists()) {
           // Room deleted underneath us: trigger immediately
+          console.log("[RoomSnapshot] Room missing snapshot -> exiting", stationId);
           setTimeout(() => performSafeExit({ skipFirebaseUpdate: true }), 0);
           return;
         }

@@ -48,6 +48,8 @@ export function useSessionExit(
     shared.setShowExitDialog(false);
 
     console.log("[Exit Engine] Mutex engaged. Clearing intervals & loops.");
+    // TEMP-DIAG: trace who requested this exit (stack + options). Remove after kick root cause is confirmed.
+    console.log("[ExitTrace]", JSON.stringify(options), new Error().stack);
 
     // Hard fallback timeout to guarantee exit under any network/Firestore conditions
     const hardTimeoutId = setTimeout(() => {
