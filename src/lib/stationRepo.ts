@@ -146,13 +146,15 @@ export function roomEmptyAtMs(emptyAt: any): number {
 
 // يعيد قائمة المحطات التي يَراها المستخدم (يُخفي التحديات، الخاص غير
 // المسموح به، والمحطات الفارغة منذ أكثر من 5 دقائق — ويحذف هذه الأخيرة).
-export async function listVisibleStations(uid: string): Promise<Array<Room & { id: string }>> {
-  const roomsQuery = query(roomCollection(), orderBy("createdAt", "desc"), limit(50));
-  const roomsSnap = await getDocs(roomsQuery);
+export function visibleStationsFromDocs(
+  docs: ReadonlyArray<{ id: string; exists: () => boolean; data: () => any; ref: any }>,
+  uid: string,
+  attemptedDeletes?: Set<string>,
+): Array<Room & { id: string }> {
   const fetched: Array<Room & { id: string }> = [];
   const now = Date.now();
 
-  roomsSnap.docs.forEach((docSnap) => {
+  docs.forEach((docSnap) => {
     if (!docSnap.exists()) return;
     const data = docSnap.data() as Room & { isChallenge?: boolean };
 
@@ -171,7 +173,10 @@ export async function listVisibleStations(uid: string): Promise<Array<Room & { i
     // محطة فارغة منذ أكثر من 5 دقائق تُحذف تلقائياً
     if (data?.participants?.length === 0 && data.emptyAt) {
       if (now - roomEmptyAtMs(data.emptyAt) > 300000) {
-        deleteDoc(docSnap.ref).catch(() => {});
+        if (!attemptedDeletes?.has(docSnap.id)) {
+          attemptedDeletes?.add(docSnap.id);
+          deleteDoc(docSnap.ref).catch(() => {});
+        }
         return;
       }
     }
@@ -180,6 +185,12 @@ export async function listVisibleStations(uid: string): Promise<Array<Room & { i
   });
 
   return fetched;
+}
+
+export async function listVisibleStations(uid: string): Promise<Array<Room & { id: string }>> {
+  const roomsQuery = query(roomCollection(), orderBy("createdAt", "desc"), limit(50));
+  const roomsSnap = await getDocs(roomsQuery);
+  return visibleStationsFromDocs(roomsSnap.docs as any, uid);
 }
 
 export async function findStationByJoinCode(

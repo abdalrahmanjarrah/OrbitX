@@ -119,7 +119,8 @@ import { UserSearchView } from "../components/UserSearchView";
 import { restoreLegacyRoomsIfNeeded } from "../lib/roomsLegacyRestore";
 import {
   createRoom,
-  listVisibleStations,
+  roomCollection,
+  visibleStationsFromDocs,
   findStationByJoinCode,
   joinRoomParticipants,
   generateJoinCode,
@@ -236,7 +237,9 @@ export default function HomeView({
 
   useEffect(() => {
     let unsubscribeUsers: () => void;
+    let unsubscribeRooms: () => void;
     let isMounted = true;
+    const attemptedRoomDeletes = new Set<string>();
 
     const fetchData = async () => {
       try {
@@ -245,8 +248,19 @@ export default function HomeView({
         } catch (e) {
           // non-fatal: restore is best-effort, never block the home view
         }
-        const fetchedRooms = await listVisibleStations(user.uid);
-        if (isMounted) setRooms(fetchedRooms);
+        // Live stations list: subscribing reuses the already-loaded rooms
+        // scope, so new/changed/deleted stations appear within one sync
+        // tick instead of only on remount.
+        const roomsQuery = query(roomCollection(), orderBy("createdAt", "desc"), limit(50));
+        unsubscribeRooms = onSnapshot(
+          roomsQuery,
+          (snap: any) => {
+            if (isMounted) {
+              setRooms(visibleStationsFromDocs(snap.docs, user.uid, attemptedRoomDeletes));
+            }
+          },
+          (err: any) => console.warn("[HomeView] stations subscription error:", err),
+        );
 
         const adviceQuery = query(
           collection(db, "advices"),
@@ -288,6 +302,7 @@ export default function HomeView({
     return () => {
       isMounted = false;
       if (unsubscribeUsers) unsubscribeUsers();
+      if (unsubscribeRooms) unsubscribeRooms();
     };
   }, [user.uid]);
 
