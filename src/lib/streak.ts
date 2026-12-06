@@ -13,6 +13,7 @@
 import { db, updateDoc } from "../firebase";
 import { doc } from "firebase/firestore";
 import { requestXpGrant } from "./xpSystem";
+import { callRpc, isRpcUnavailable } from "../supabaseAdapter";
 import { todayDateString, computeStreak } from "./streakCore";
 
 export { todayDateString } from "./streakCore";
@@ -62,18 +63,31 @@ export async function applyDailyStreak(
 }
 
 export async function claimDailyReward(user: StreakUser): Promise<boolean> {
-  const granted = await requestXpGrant(
-    user.uid,
-    user.fleetId,
-    null,
-    false,
-    DAILY_REWARD_XP,
-    "daily_reward",
-    true,
-  );
+  const today = todayDateString();
+  const grantDailyXp = () =>
+    requestXpGrant(user.uid, user.fleetId, null, false, DAILY_REWARD_XP, "daily_reward", true);
+
+  // Preferred path: atomic server-side once-per-day mark. The marker write
+  // through rel_register_user silently drops lastdailyreward (see migration
+  // 20261205000004), so the client-side marker alone cannot be trusted.
+  const mark = await callRpc("mark_daily_reward", { p_day: today });
+  if (mark.success) {
+    if (!mark.data?.claimed) return false; // already claimed today, server-side
+    const granted = await grantDailyXp();
+    if (granted > 0) return true;
+    // XP failed after marking: clear the marker so the user can retry today.
+    await callRpc("mark_daily_reward", { p_day: "" }).catch(() => {});
+    return false;
+  }
+  if (!isRpcUnavailable(mark.error)) {
+    return false;
+  }
+
+  // Fallback (mark_daily_reward not deployed yet): legacy grant-first flow.
+  const granted = await grantDailyXp();
   if (!granted) return false;
   await updateDoc(doc(db, "users", user.uid), {
-    lastDailyReward: todayDateString(),
+    lastDailyReward: today,
   }).catch(() => {});
   return true;
 }
