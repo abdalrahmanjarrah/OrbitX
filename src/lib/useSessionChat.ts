@@ -25,7 +25,8 @@ export function useSessionChat(
   stationId: string,
   user: UserData,
   isHost: boolean,
-  shared: SessionChatShared
+  shared: SessionChatShared,
+  isSpectator = false
 ) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [typingMap, setTypingMap] = useState<Record<string, { name: string; time: number }>>({});
@@ -48,6 +49,15 @@ export function useSessionChat(
 
   useEffect(() => {
     if (!auth.currentUser) return;
+
+    // Spectators never open the chat: skip both subscriptions entirely so
+    // station messages are not even loaded for them.
+    if (isSpectator) {
+      setMessages([]);
+      setTypingMap({});
+      setActiveAlerts([]);
+      return;
+    }
 
     // Clear previous station's chat immediately on switch: without this,
     // the old messages stay on screen until the new station's first
@@ -156,7 +166,7 @@ export function useSessionChat(
       alertDismissTimersRef.current.forEach((timer) => clearTimeout(timer));
       alertDismissTimersRef.current.clear();
     };
-  }, [stationId, user.uid, userRef, roomSnapshotRef, isExitingRef]);
+  }, [stationId, user.uid, userRef, roomSnapshotRef, isExitingRef, isSpectator]);
 
   const handleSendMessage = useCallback(async (customText?: string) => {
     const textToSend = typeof customText === "string" ? customText : newMessage;

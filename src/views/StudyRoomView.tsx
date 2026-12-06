@@ -848,9 +848,9 @@ function StudyRoomContent({
         {!isSpectator && <PersonalTasks user={user} />}
       </main>
 
-      {/* Floating Station Chat (Available in break and idle) */}
+      {/* Floating Station Chat (Available in break and idle, members only) */}
       <AnimatePresence>
-        {(room?.timerStatus === "break" || room?.timerStatus === "idle") && (
+        {!isSpectator && (room?.timerStatus === "break" || room?.timerStatus === "idle") && (
           <StudyRoomChat
             room={room}
             messages={messages}

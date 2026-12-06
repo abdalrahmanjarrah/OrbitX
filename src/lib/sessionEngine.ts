@@ -286,7 +286,7 @@ export function useSessionEngine(
     activeAlerts,
     setActiveAlerts,
     handleSendMessage,
-  } = useSessionChat(stationId, user, isHost, { userRef, roomSnapshotRef, isExitingRef });
+  } = useSessionChat(stationId, user, isHost, { userRef, roomSnapshotRef, isExitingRef }, isSpectator);
 
   // Challenge subsystem: live doc + completion + milestones. The engine's XP
   // loop calls notifyChallengeMilestones whenever XP is granted this tick.
