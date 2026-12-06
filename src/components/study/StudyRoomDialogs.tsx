@@ -45,6 +45,7 @@ export interface StudyRoomDialogsProps {
   showAFKCheck: boolean;
   setShowAFKCheck: (val: boolean) => void;
   afkTimeLeft: number;
+  setIsWatchingClass: (val: boolean) => void;
 
   // Red Alert / Fuel Leak
   showFuelLeak: boolean;
@@ -96,6 +97,7 @@ function StudyRoomDialogsComponent({
   showAFKCheck,
   setShowAFKCheck,
   afkTimeLeft,
+  setIsWatchingClass,
 
   showFuelLeak,
   setShowFuelLeak,
@@ -278,7 +280,10 @@ function StudyRoomDialogsComponent({
                   أنا هنا وأركز! 🚀
                 </button>
                 <button
-                  onClick={() => setShowAFKCheck(false)}
+                  onClick={() => {
+                    setIsWatchingClass(true);
+                    setShowAFKCheck(false);
+                  }}
                   className="w-full bg-white/5 hover:bg-white/10 text-indigo-300 font-bold py-3 px-8 rounded-xl transition-all border border-white/10 text-sm"
                 >
                   أُشاهد حصة 📺 (أكمل بالكسب)
@@ -341,7 +346,10 @@ function StudyRoomDialogsComponent({
                   تفعيل الدرع والعودة للتركيز
                 </button>
                 <button
-                  onClick={() => setShowFuelLeak(false)}
+                  onClick={() => {
+                    setIsWatchingClass(true);
+                    setShowFuelLeak(false);
+                  }}
                   className="w-full bg-white/5 hover:bg-white/10 text-orange-200 font-bold py-3 px-8 rounded-xl transition-all border border-white/10 text-sm"
                 >
                   أُشاهد حصة 📺 (أكمل بالكسب)

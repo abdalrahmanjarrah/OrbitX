@@ -313,6 +313,22 @@ function StudyRoomContent({
         </div>
       )}
 
+      {isWatchingClass && !isSpectator && (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-40">
+          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-purple-950/80 backdrop-blur-xl border border-purple-500/30 text-purple-200 text-xs font-bold shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
+            {isAr
+              ? "وضع مشاهدة حصة مفعّل — نقاط التركيز متوقفة"
+              : "Watching-class mode on — focus XP paused"}
+            <button
+              onClick={() => setIsWatchingClass(false)}
+              className="mr-1 px-3 py-1 rounded-full bg-purple-500 hover:bg-purple-400 text-white text-xs font-black transition-colors"
+            >
+              {isAr ? "العودة للتركيز" : "Back to focus"}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Grouped Dialogs & Modals */}
       <StudyRoomDialogs
         room={room}
@@ -330,6 +346,7 @@ function StudyRoomContent({
         remainingShieldRef={remainingShieldRef}
         setShieldPercent={setShieldPercent}
         showAFKCheck={showAFKCheck}
+        setIsWatchingClass={setIsWatchingClass}
         setShowAFKCheck={setShowAFKCheck}
         afkTimeLeft={afkTimeLeft}
         showFuelLeak={showFuelLeak}
