@@ -32,6 +32,7 @@ import { stationShareUrl } from "../lib/stationLink";
 import { serverTimestamp, deleteField } from "firebase/firestore";
 
 import StudyRoomHeader from "../components/study/StudyRoomHeader";
+import StationInfoPanel from "../components/study/StationInfoPanel";
 import StudyRoomParticipants from "../components/study/StudyRoomParticipants";
 import StudyRoomChat from "../components/study/StudyRoomChat";
 import StudyRoomDialogs from "../components/study/StudyRoomDialogs";
@@ -215,6 +216,7 @@ function StudyRoomContent({
   onJoinStation?: () => void;
 }) {
   const { isAr, t } = useLanguage();
+  const [showStationInfo, setShowStationInfo] = useState(false);
   const {
     room,
     timeLeft,
@@ -288,6 +290,17 @@ function StudyRoomContent({
 
   if (!room) return null;
 
+  const handleCopyStationLink = isJoined
+    ? async () => {
+        try {
+          await navigator.clipboard.writeText(stationShareUrl(stationId));
+          showToast(isAr ? "تم نسخ رابط المحطة" : "Station link copied", "success");
+        } catch {
+          showToast(isAr ? "تعذّر نسخ الرابط" : "Could not copy link", "error");
+        }
+      }
+    : undefined;
+
   return (
     <div
       className="min-h-screen relative flex flex-col overflow-x-hidden"
@@ -338,6 +351,22 @@ function StudyRoomContent({
         </div>
       )}
 
+      <AnimatePresence>
+        {showStationInfo && room && (
+          <StationInfoPanel
+            room={room}
+            participantsData={participantsData}
+            currentUserId={user.uid}
+            onClose={() => setShowStationInfo(false)}
+            onSelectUser={(id) => {
+              setShowStationInfo(false);
+              onSelectUser(id);
+            }}
+            onCopyStationLink={handleCopyStationLink}
+          />
+        )}
+      </AnimatePresence>
+
       {/* Grouped Dialogs & Modals */}
       <StudyRoomDialogs
         room={room}
@@ -383,18 +412,7 @@ function StudyRoomContent({
       <StudyRoomHeader
         room={room}
         isJoined={isJoined}
-        onCopyStationLink={
-          isJoined
-            ? async () => {
-                try {
-                  await navigator.clipboard.writeText(stationShareUrl(stationId));
-                  showToast(isAr ? "تم نسخ رابط المحطة" : "Station link copied", "success");
-                } catch {
-                  showToast(isAr ? "تعذّر نسخ الرابط" : "Could not copy link", "error");
-                }
-              }
-            : undefined
-        }
+        onCopyStationLink={handleCopyStationLink}
         isHost={isHost}
         isFocusMode={isFocusMode}
         setIsFocusMode={setIsFocusMode}
@@ -576,12 +594,18 @@ function StudyRoomContent({
                   : "المحطة جاهزة"}
             </span>
           </div>
-          <div className="flex items-center gap-2 text-gray-500 hover:text-white transition-colors cursor-pointer">
+          <button
+            type="button"
+            onClick={() => setShowStationInfo(true)}
+            className="flex items-center gap-2 text-gray-500 hover:text-white transition-colors cursor-pointer rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            aria-haspopup="dialog"
+            aria-expanded={showStationInfo}
+          >
             <span className="text-[10px] font-medium uppercase tracking-widest hidden md:block">
               معلومات المحطة
             </span>
             <Info size={16} />
-          </div>
+          </button>
         </div>
 
         <AnimatePresence>
