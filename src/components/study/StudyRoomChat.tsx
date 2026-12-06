@@ -135,7 +135,7 @@ function StudyRoomChatComponent({
   }, [user?.uid, stationId]);
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+    <div className="fixed bottom-6 end-6 z-50 flex flex-col items-end">
       <AnimatePresence>
         {isChatDrawerOpen && (
           <motion.div
