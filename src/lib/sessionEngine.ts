@@ -18,7 +18,7 @@ import {
 import { requestXpGrant } from "./xpSystem";
 import { Debugger } from "../firebaseDebug";
 import { Room, Challenge, UserData } from "../shared";
-import { playSound } from "./sound";
+import { playSound, playAttentionAlert } from "./sound";
 import { getWeekStartISO } from "./utils";
 import {
   resolveStartTimeMs,
@@ -814,15 +814,24 @@ export function useSessionEngine(
         if (!showAFKCheck) {
           setShowAFKCheck(true);
           setAfkTimeLeft(60);
-          try {
-            playSound("notification");
-            const audio = new Audio("https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3");
-            audio.play().catch(() => {});
-          } catch (e) {}
+          // Audible repeated alert so the user notices even if the short
+          // notification blip / external mp3 fail silently.
+          playAttentionAlert().catch(() => {});
         }
       }
     });
   }, [timeLeft, room?.timerStatus, room?.timerDuration, isJoined, showAFKCheck, isWatchingClass, isSpectator]);
+
+  // Flash the tab title while the attention check is open so it is noticed
+  // even when the tab is in the background.
+  useEffect(() => {
+    if (!showAFKCheck) return;
+    const originalTitle = document.title;
+    document.title = "⚠️ إثبات الانتباه — رد بسرعة!";
+    return () => {
+      document.title = originalTitle;
+    };
+  }, [showAFKCheck]);
 
   useEffect(() => {
     let interval: NodeJS.Timeout;

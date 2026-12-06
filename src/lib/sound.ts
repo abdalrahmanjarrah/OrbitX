@@ -9,6 +9,34 @@ const getAudioContext = () => {
   return sharedCtx;
 };
 
+// Strong repeated beep for attention checks (AFK modal). Awaits context
+// resume so the beeps are actually audible even if the context was suspended.
+export const playAttentionAlert = async (): Promise<void> => {
+  try {
+    const ctx = getAudioContext();
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+    for (let i = 0; i < 3; i++) {
+      const startAt = ctx.currentTime + i * 0.35;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(880, startAt);
+      osc.frequency.setValueAtTime(660, startAt + 0.12);
+      gain.gain.setValueAtTime(0, startAt);
+      gain.gain.linearRampToValueAtTime(0.3, startAt + 0.03);
+      gain.gain.linearRampToValueAtTime(0, startAt + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startAt);
+      osc.stop(startAt + 0.25);
+    }
+  } catch (e) {
+    console.error("Attention alert failed:", e);
+  }
+};
+
 export const playSound = (type: 'message' | 'timer' | 'levelup' | 'notification' | 'alert') => {
   try {
     const ctx = getAudioContext();
