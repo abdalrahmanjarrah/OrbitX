@@ -13,7 +13,9 @@ import {
   Flame,
   Info,
   Lock,
+  MonitorPlay,
   Play,
+  Undo2,
   Rocket,
   Square,
   Swords,
@@ -314,16 +316,23 @@ function StudyRoomContent({
       )}
 
       {isWatchingClass && !isSpectator && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-40">
-          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-purple-950/80 backdrop-blur-xl border border-purple-500/30 text-purple-200 text-xs font-bold shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
-            {isAr
-              ? "وضع مشاهدة حصة مفعّل — نقاط التركيز متوقفة"
-              : "Watching-class mode on — focus XP paused"}
+        <div className="fixed right-3 top-1/2 -translate-y-1/2 z-40">
+          <div className="flex flex-col items-center gap-2 px-2 py-3 rounded-2xl bg-purple-950/80 backdrop-blur-xl border border-purple-500/30 text-purple-200 shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
+            <MonitorPlay size={18} className="text-purple-400" />
+            <span
+              className="text-[11px] font-bold leading-tight"
+              style={{ writingMode: "vertical-rl" }}
+              title={isAr ? "وضع مشاهدة حصة مفعّل — نقاط التركيز متوقفة" : "Watching-class mode on — focus XP paused"}
+            >
+              {isAr ? "وضع مشاهدة حصة" : "Watching class"}
+            </span>
             <button
               onClick={() => setIsWatchingClass(false)}
-              className="mr-1 px-3 py-1 rounded-full bg-purple-500 hover:bg-purple-400 text-white text-xs font-black transition-colors"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-purple-500 hover:bg-purple-400 text-white transition-colors"
+              title={isAr ? "العودة للتركيز" : "Back to focus"}
+              aria-label={isAr ? "العودة للتركيز" : "Back to focus"}
             >
-              {isAr ? "العودة للتركيز" : "Back to focus"}
+              <Undo2 size={18} />
             </button>
           </div>
         </div>
