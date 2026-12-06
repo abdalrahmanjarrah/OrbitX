@@ -74,6 +74,7 @@ export function useSessionEngine(
   const [showAFKCheck, setShowAFKCheck] = useState(false);
   const [isWatchingClass, setIsWatchingClass] = useState(false);
   const [afkTimeLeft, setAfkTimeLeft] = useState(60);
+  const [afkRetryTick, setAfkRetryTick] = useState(0);
   const [showFuelLeak, setShowFuelLeakState] = useState(false);
   const [leakedXP, setLeakedXP] = useState(0);
   const [showAlert, setShowAlert] = useState(false);
@@ -840,12 +841,17 @@ export function useSessionEngine(
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [showAFKCheck]);
+    // afkRetryTick: bumbling the tick on a first expiry recreates the interval
+    // so the 15s grace countdown actually runs (previously it froze at 15
+    // forever because the interval had cleared itself and this effect only
+    // depended on showAFKCheck, which never changed).
+  }, [showAFKCheck, afkRetryTick]);
 
   const handleAFKFailure = async () => {
     afkFailCountRef.current += 1;
     if (afkFailCountRef.current < 2) {
       setAfkTimeLeft(15);
+      setAfkRetryTick((t) => t + 1);
       return;
     }
     setShowAFKCheck(false);
