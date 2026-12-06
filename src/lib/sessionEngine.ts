@@ -427,7 +427,7 @@ export function useSessionEngine(
           missingRoomSnapshotsRef.current += 1;
           if (missingRoomSnapshotsRef.current >= 3) {
             console.log("[RoomSnapshot] Room missing repeatedly -> exiting", stationId);
-            setTimeout(() => performSafeExit({ skipFirebaseUpdate: true }), 0);
+            setTimeout(() => performSafeExit({ serverSyncOnly: true }), 0);
           }
           return;
         }
@@ -483,8 +483,13 @@ export function useSessionEngine(
       if (!isExitingRef.current && !isSpectator) {
         const myInstanceId = instanceIdRef.current;
         setTimeout(async () => {
-          // Verify if another instance has taken over in the meantime before performing DB write
-          if (activeHookInstances.get(userRef.current.uid) === myInstanceId) {
+          // Verify if another instance has taken over in the meantime before performing DB write.
+          // The registration cleanup may have already deleted our entry
+          // (500ms timer) — that still means WE are the last instance, so
+          // membership removal must proceed. Only a *different* instance id
+          // (a live remount) shields the cleanup.
+          const registeredId = activeHookInstances.get(userRef.current.uid);
+          if (registeredId === myInstanceId || registeredId === undefined) {
             activeHookInstances.delete(userRef.current.uid);
             try {
               const updates = {

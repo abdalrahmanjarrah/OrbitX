@@ -27,6 +27,10 @@ export interface PerformSafeExitOptions {
   penaltyAmount?: number;
   customExitMessage?: string;
   skipFirebaseUpdate?: boolean;
+  // Sync membership/host cleanup to the server WITHOUT broadcasting an exit
+  // message (for emergency exits where another client may have already
+  // announced the departure). Membership must never be left stale.
+  serverSyncOnly?: boolean;
 }
 
 // Exit subsystem: the single, mutex-guarded path out of a station. Clears all
@@ -86,7 +90,8 @@ export function useSessionExit(
       if (!options.skipFirebaseUpdate) {
         try {
           // Broadcast exit message if there's someone to read it
-          if (shared.participantsCountRef.current > 1) {
+          // (skipped for serverSyncOnly emergency exits to avoid duplicates)
+          if (!options.serverSyncOnly && shared.participantsCountRef.current > 1) {
             await addRoomMessage(stationId, {
               text: options.customExitMessage || (options.isPenalty 
                 ? `🚀 غادر المحرك (${shared.userRef.current.displayName}) المحطة والتايمر يعمل بوضع الدراسة.`

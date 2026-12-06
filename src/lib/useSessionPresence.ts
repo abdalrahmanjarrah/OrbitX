@@ -31,6 +31,7 @@ export interface SessionPresenceShared {
     penaltyAmount?: number;
     customExitMessage?: string;
     skipFirebaseUpdate?: boolean;
+    serverSyncOnly?: boolean;
   }) => Promise<void>;
 }
 
@@ -124,7 +125,7 @@ await updateDoc(roomRef, {
       const isStillParticipant = (room.participants || []).includes(user.uid);
       if (!isStillParticipant) {
         console.log("[Presence Sync] User was removed from participants on another client. Exiting locally.");
-        shared.performSafeExit({ skipFirebaseUpdate: true });
+        shared.performSafeExit({ serverSyncOnly: true });
       }
     }
   }, [room?.participants, user.uid, isJoined, isSpectator, shared.performSafeExit]);
