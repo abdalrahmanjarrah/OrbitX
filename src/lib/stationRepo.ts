@@ -18,6 +18,7 @@ import {
   orderBy,
   limit,
   arrayUnion,
+  arrayRemove,
   serverTimestamp,
   deleteField,
   getDoc,
@@ -190,11 +191,29 @@ export async function findStationByJoinCode(
   return { id: snap.docs[0].id };
 }
 
-// أول محطة نشطة للمستخدم (الاسترجاع التلقائي في لوحة التحكم)
+// أول محطة نشطة للمستخدم (الاسترجاع التلقائي في لوحة التحكم) — الأحدث إنشاءً
+// دائمًا، حتى لا يعيد الاسترجاعُ المستخدمَ إلى محطة قديمة تاركًا محطته الجديدة.
 export async function findFirstActiveStationId(uid: string): Promise<string | null> {
-  const q = query(roomCollection(), where("participants", "array-contains", uid));
+  const q = query(
+    roomCollection(),
+    where("participants", "array-contains", uid),
+    orderBy("createdAt", "desc"),
+    limit(1),
+  );
   const snap = await getDocs(q);
   return snap.empty ? null : snap.docs[0].id;
+}
+
+// Remove the user from every station except the one kept. Self-healing for
+// stale memberships left behind by skip-firebase exits (presence-sync /
+// missing-snapshot exits), which otherwise resurrect old stations forever.
+export async function leaveStaleStations(uid: string, keepStationId: string): Promise<void> {
+  const q = query(roomCollection(), where("participants", "array-contains", uid));
+  const snap = await getDocs(q);
+  const stale = snap.docs.filter((d) => d.id !== keepStationId);
+  await Promise.allSettled(
+    stale.map((d) => updateRoom(d.id, { participants: arrayRemove(uid) })),
+  );
 }
 
 // أداة توليد رمز انضمام (المخصص، بدون أحرف ملتبسة)

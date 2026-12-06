@@ -92,7 +92,7 @@ import {
   handleFirestoreError,
   OperationType,
 } from "../firebase";
-import { findFirstActiveStationId } from "../lib/stationRepo";
+import { findFirstActiveStationId, leaveStaleStations } from "../lib/stationRepo";
 import {
   consumePendingStationId,
   stationIdFromPath,
@@ -248,7 +248,11 @@ export default function Dashboard({
       findFirstActiveStationId(user.uid).then((activeRoomId) => {
         if (activeRoomId) {
           console.log("[Dashboard] Auto-loaded active station:", activeRoomId);
-          setActiveStation(activeRoomId);
+          // Never overwrite a station the user explicitly entered meanwhile
+          // (e.g. a just-created station): the lookup races manual entry.
+          setActiveStation((prev) => prev ?? activeRoomId);
+          // Self-heal stale memberships so old stations stop resurrecting.
+          leaveStaleStations(user.uid, activeRoomId).catch(() => {});
         }
       }).catch((err) => {
         console.warn("[Dashboard] Error looking up active user stations on mount:", err);
