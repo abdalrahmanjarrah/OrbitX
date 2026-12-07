@@ -56,10 +56,7 @@ export function useSessionEngine(
   
   // Dialogs and Modals
   const [showExitDialog, setShowExitDialog] = useState(false);
-  const [showBetModal, setShowBetModal] = useState(false);
   const [showStudyLinkModal, setShowStudyLinkModal] = useState(false);
-  const [betError, setBetError] = useState("");
-  const [shieldPercent, setShieldPercent] = useState<number>(0);
 
   // States
   const [hasJoinedStation, setHasJoinedStation] = useState(false);
@@ -151,8 +148,6 @@ export function useSessionEngine(
   const afkTriggeredRef = useRef<Set<number>>(new Set());
   const participantsCountRef = useRef(0);
   const isWatchingClassRef = useRef(false);
-  const currentBetRef = useRef<number>(0);
-  const remainingShieldRef = useRef<number>(0);
   const studyLinkRef = useRef<string>(
     typeof window !== "undefined"
       ? (user as any)?.studyLink ||
@@ -240,16 +235,11 @@ export function useSessionEngine(
           localLeakedRef.current += 1;
           setLeakedXP(localLeakedRef.current);
 
-          if (currentBetRef.current > 0 && remainingShieldRef.current > 0) {
-            remainingShieldRef.current = Math.max(0, remainingShieldRef.current - 1);
-            setShieldPercent(Math.round((remainingShieldRef.current / currentBetRef.current) * 100));
-          } else {
-            try {
-              await requestXpGrant(userRef.current.uid, userRef.current.fleetId, null, false, -1, "fuel_leak_tick", true);
-              sessionXpAccumRef.current -= 1;
-            } catch (err) {
-              console.error("Error draining XP:", err);
-            }
+          try {
+            await requestXpGrant(userRef.current.uid, userRef.current.fleetId, null, false, -1, "fuel_leak_tick", true);
+            sessionXpAccumRef.current -= 1;
+          } catch (err) {
+            console.error("Error draining XP:", err);
           }
         }, 60000);
       }
@@ -933,11 +923,6 @@ export function useSessionEngine(
               // no refund, no session stats, no challenge credit. The user chose
               // to watch instead of focus, and gets no progression for it.
               if (!isWatchingClassRef.current) {
-                const safeXpEarned = remainingShieldRef.current > 0 ? remainingShieldRef.current : 0;
-
-                currentBetRef.current = 0;
-                remainingShieldRef.current = 0;
-                setShieldPercent(0);
 
                 const updates: any = {
                   totalFocusSessions: increment(1),
@@ -967,14 +952,6 @@ export function useSessionEngine(
                     weekStart: weekKey,
                     weekFocusMinutes: updates.weekFocusMinutes,
                   }).catch(() => {});
-                }
-
-                let totalXpToGive = 0;
-                if (safeXpEarned > 0) totalXpToGive += safeXpEarned;
-
-                if (totalXpToGive > 0) {
-                  requestXpGrant(userRef.current.uid, userRef.current.fleetId, null, false, totalXpToGive, `on_exit_session (refund)`, true);
-                  sessionXpAccumRef.current += totalXpToGive;
                 }
 
                 if (userRef.current.fleetId) {
@@ -1083,14 +1060,8 @@ export function useSessionEngine(
     setNewMessage,
     showExitDialog,
     setShowExitDialog,
-    showBetModal,
-    setShowBetModal,
     showStudyLinkModal,
     setShowStudyLinkModal,
-    betError,
-    setBetError,
-    shieldPercent,
-    setShieldPercent,
     setActiveAlerts,
     isJoined,
     isExiting,
@@ -1110,8 +1081,6 @@ export function useSessionEngine(
     leakedXP,
     showAlert,
     setShowAlert,
-    currentBetRef,
-    remainingShieldRef,
     sessionXpAccumRef,
     studyLinkRef,
     safeUpdateRoom,

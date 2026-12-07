@@ -33,13 +33,6 @@ export interface StudyRoomDialogsProps {
   isExiting: boolean;
 
   // Bet Modal
-  showBetModal: boolean;
-  setShowBetModal: (val: boolean) => void;
-  betError: string | null;
-  setBetError: (val: string | null) => void;
-  currentBetRef: React.MutableRefObject<number>;
-  remainingShieldRef: React.MutableRefObject<number>;
-  setShieldPercent: (val: number) => void;
 
   // AFK Check
   showAFKCheck: boolean;
@@ -50,7 +43,6 @@ export interface StudyRoomDialogsProps {
   // Red Alert / Fuel Leak
   showFuelLeak: boolean;
   setShowFuelLeak: (val: boolean) => void;
-  shieldPercent: number;
   leakedXP: number;
   showAlert: boolean;
 
@@ -81,13 +73,6 @@ function StudyRoomDialogsComponent({
   handleConfirmExit,
   isExiting,
 
-  showBetModal,
-  setShowBetModal,
-  betError,
-  setBetError,
-  currentBetRef,
-  remainingShieldRef,
-  setShieldPercent,
 
   showAFKCheck,
   setShowAFKCheck,
@@ -96,7 +81,6 @@ function StudyRoomDialogsComponent({
 
   showFuelLeak,
   setShowFuelLeak,
-  shieldPercent,
   leakedXP,
   showAlert,
 
@@ -123,7 +107,6 @@ function StudyRoomDialogsComponent({
   }, [showDeleteDialog]);
 
   useRenderLog("StudyRoomDialogs", {
-    showBetModal,
     showAFKCheck,
     showFuelLeak,
     showAlert,
@@ -134,94 +117,6 @@ function StudyRoomDialogsComponent({
   return (
     <>
       {/* Cosmic Loss Aversion Bet Modal */}
-      <AnimatePresence>
-        {showBetModal && (
-          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-xl bg-space-dark/80 text-white">
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-space-dark border border-white/10 rounded-3xl p-8 max-w-lg w-full shadow-[0_0_80px_rgba(30,58,138,0.4)] text-center relative overflow-hidden"
-            >
-              <div className="absolute top-0 right-0 p-4 opacity-10">
-                <Rocket size={120} />
-              </div>
-              <h2 className="text-3xl font-black mb-2 text-sky-400">
-                نظام الضياع الكوني 🌌
-              </h2>
-              <p className="text-gray-400 mb-6 font-medium text-sm leading-relaxed relative z-10">
-                المبدأ النفسي: البشر يكرهون الخسارة أكثر بمرتين من حبهم للمكسب.
-                <br />
-                <br />
-                ضع <span className="text-orange-400 font-bold">رهاناً</span> من
-                نقاط الـ XP لبناء (درع السفينة). الخوف من خسارة نقاطك سيجبرك
-                على البقاء مركزاً! إذا تشتت أو فتحت نافذة أخرى سيبدأ الدرع
-                بالتضرر وتخسر نقاطك للأبد!
-              </p>
-
-              {betError && (
-                <div className="bg-red-500/20 text-red-400 text-sm py-2 px-4 rounded-xl mb-6 font-bold">
-                  {betError}
-                </div>
-              )}
-
-              <div className="grid grid-cols-3 gap-4 mb-8">
-                {[50, 100, 200].map((amount) => (
-                  <button
-                    key={amount}
-                    onClick={async () => {
-                      if (user.xp < amount) {
-                        setBetError(
-                          "عذرًا، لا تملك نقاط خبرة كافية (XP) لهذا الرهان!",
-                        );
-                        return;
-                      }
-
-                      try {
-                        requestXpGrant(
-                          user.uid,
-                          user.fleetId,
-                          null,
-                          false,
-                          -amount,
-                          "shield_bet_deduction",
-                          true,
-                        );
-                        currentBetRef.current = amount;
-                        remainingShieldRef.current = amount;
-                        setShieldPercent(100);
-                        setShowBetModal(false);
-                        safeUpdateRoom({
-                          timerStatus: "focus",
-                          startTime: serverTimestamp(),
-                        });
-                      } catch (e) {
-                        setBetError("حدث خطأ أثناء وضع الرهان!");
-                      }
-                    }}
-                    className="relative group overflow-hidden rounded-2xl bg-[#090915] border border-sky-500/30 hover:border-sky-400 transition-all p-4 flex flex-col items-center justify-center gap-2 pointer-events-auto"
-                  >
-                    <div className="absolute inset-0 bg-sky-500/10 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <ShieldAlert className="w-8 h-8 text-sky-400 group-hover:scale-110 transition-transform" />
-                    <span className="font-bold text-lg">{amount}</span>
-                    <span className="text-[10px] text-gray-500 uppercase tracking-widest">
-                      XP
-                    </span>
-                  </button>
-                ))}
-              </div>
-
-              <button
-                onClick={() => setShowBetModal(false)}
-                className="text-gray-500 hover:text-white transition-colors text-sm font-bold"
-              >
-                إلغاء والعودة
-              </button>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
       {/* AFK Check Overlay */}
       <AnimatePresence>
         {showAFKCheck && (
@@ -306,17 +201,6 @@ function StudyRoomDialogsComponent({
               </p>
 
               <div className="bg-red-500/10 border border-red-500/50 rounded-2xl p-6 mb-8 flex flex-col gap-4">
-                {currentBetRef.current > 0 && (
-                  <div className="w-full bg-[#090915] rounded-full h-4 relative overflow-hidden border border-red-500/30">
-                    <div
-                      className="absolute inset-y-0 right-0 bg-red-500 transition-all"
-                      style={{ width: `${shieldPercent}%` }}
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center text-[10px] font-bold">
-                      صحة الدرع: {shieldPercent}%
-                    </div>
-                  </div>
-                )}
                 <div className="flex justify-between items-center px-4">
                   <span className="text-gray-400 font-bold">
                     الضرر المباشر (XP)

@@ -228,14 +228,8 @@ function StudyRoomContent({
     setNewMessage,
     showExitDialog,
     setShowExitDialog,
-    showBetModal,
-    setShowBetModal,
     showStudyLinkModal,
     setShowStudyLinkModal,
-    betError,
-    setBetError,
-    shieldPercent,
-    setShieldPercent,
     setActiveAlerts,
     isJoined,
     isExiting,
@@ -255,8 +249,6 @@ function StudyRoomContent({
     leakedXP,
     showAlert,
     setShowAlert,
-    currentBetRef,
-    remainingShieldRef,
     studyLinkRef,
     safeUpdateRoom,
     performSafeExit,
@@ -377,20 +369,12 @@ function StudyRoomContent({
         performSafeExit={performSafeExit}
         handleConfirmExit={handleConfirmExit}
         isExiting={isExiting}
-        showBetModal={showBetModal}
-        setShowBetModal={setShowBetModal}
-        betError={betError}
-        setBetError={setBetError}
-        currentBetRef={currentBetRef}
-        remainingShieldRef={remainingShieldRef}
-        setShieldPercent={setShieldPercent}
         showAFKCheck={showAFKCheck}
         setIsWatchingClass={setIsWatchingClass}
         setShowAFKCheck={setShowAFKCheck}
         afkTimeLeft={afkTimeLeft}
         showFuelLeak={showFuelLeak}
         setShowFuelLeak={setShowFuelLeak}
-        shieldPercent={shieldPercent}
         leakedXP={leakedXP}
         showAlert={showAlert}
         showDeleteDialog={showDeleteDialog}
@@ -765,13 +749,6 @@ function StudyRoomContent({
                     >
                       <Play size={24} fill="currentColor" />
                       بدء التركيز
-                    </button>
-                    <button
-                      onClick={() => setShowBetModal(true)}
-                      className="px-8 py-3 outline-none border border-transparent rounded-2xl bg-space-dark hover:bg-white/5 transition-all text-orange-500 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-black/20 group"
-                    >
-                      <Flame size={18} className="group-hover:animate-pulse" />
-                      التركيز بنظام الرهان (الضياع الكوني)
                     </button>
                     <button
                       onClick={() => {
