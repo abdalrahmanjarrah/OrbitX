@@ -490,7 +490,7 @@ export default function LandingPage({
 
   return (
     <div
-      className="orbitx-cursor min-h-screen bg-lx-bg/85 text-lx-text font-sans selection:bg-lx-brand/40 overflow-x-hidden relative"
+      className="orbitx-cursor min-h-screen bg-lx-bg/60 text-lx-text font-sans selection:bg-lx-brand/40 overflow-x-hidden relative"
       dir={isAr ? "rtl" : "ltr"}
     >
       <CustomCursor />
@@ -760,7 +760,7 @@ export default function LandingPage({
       {/* =============================================================
           STATS STRIP
          ============================================================= */}
-      <section className="py-16 px-6 relative z-10 bg-lx-bg-soft/85 border-t border-lx-border">
+      <section className="py-16 px-6 relative z-10 bg-lx-bg-soft/65 border-t border-lx-border">
         <div className="max-w-6xl mx-auto">
           <div className="lx-card grid grid-cols-2 lg:grid-cols-4 gap-8 md:gap-6 rounded-[2rem] p-8 md:p-12 text-center">
             {stats.map((s, i) => (
@@ -788,7 +788,7 @@ export default function LandingPage({
       {/* =============================================================
           WHAT IS ORBITX (3 pillars)
          ============================================================= */}
-      <section className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg/85">
+      <section className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg/60">
         <div className="max-w-7xl mx-auto">
           <SectionHead
             kicker={isAr ? "ما هو OrbitX؟" : "What is OrbitX?"}
@@ -822,7 +822,7 @@ export default function LandingPage({
       {/* =============================================================
           FEATURES
          ============================================================= */}
-      <section id="features" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg-soft/85 border-t border-lx-border">
+      <section id="features" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg-soft/65 border-t border-lx-border">
         <div className="max-w-7xl mx-auto">
           <SectionHead
             kicker={isAr ? "الميزات" : "Features"}
@@ -856,7 +856,7 @@ export default function LandingPage({
       {/* =============================================================
           HOW IT WORKS
          ============================================================= */}
-      <section id="how-it-works" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg/85 border-t border-lx-border">
+      <section id="how-it-works" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg/60 border-t border-lx-border">
         <div className="max-w-6xl mx-auto">
           <SectionHead
             kicker={isAr ? "كيف نعمل" : "How it works"}
@@ -891,7 +891,7 @@ export default function LandingPage({
       {/* =============================================================
           ANTI-CHEAT SHIELD
          ============================================================= */}
-      <section id="anti-cheat" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg-soft/85 border-t border-lx-border scroll-mt-20">
+      <section id="anti-cheat" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg-soft/65 border-t border-lx-border scroll-mt-20">
         <div className="max-w-6xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
             <div className="lg:col-span-6" dir={isAr ? "rtl" : "ltr"}>
@@ -968,7 +968,7 @@ export default function LandingPage({
       {/* =============================================================
           BLACK HOLE
          ============================================================= */}
-      <section className="py-16 md:py-24 px-6 relative z-10 overflow-hidden bg-lx-bg/85 border-t border-lx-border">
+      <section className="py-16 md:py-24 px-6 relative z-10 overflow-hidden bg-lx-bg/60 border-t border-lx-border">
         <div className="absolute inset-0 z-0 pointer-events-none w-full h-full flex items-center justify-center">
           <div className="absolute w-[600px] h-[600px] rounded-full border border-lx-rose/10 bg-gradient-to-tr from-lx-rose/10 via-transparent to-lx-brand/10 filter blur-[80px] animate-cosmic-pulse" />
           <div className="absolute w-[420px] h-[420px] rounded-full border-[10px] border-lx-gold/10 border-t-lx-gold/50 border-b-lx-brand/40" style={{ filter: "blur(18px)", animation: "aura-rotate 16s linear infinite" }} />
@@ -1008,7 +1008,7 @@ export default function LandingPage({
       {/* =============================================================
           FAQ
          ============================================================= */}
-      <section id="faq" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg/85 border-t border-lx-border scroll-mt-20">
+      <section id="faq" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg/60 border-t border-lx-border scroll-mt-20">
         <div className="max-w-4xl mx-auto">
           <SectionHead
             kicker={isAr ? "الأسئلة الشائعة" : "FAQ"}
@@ -1040,7 +1040,7 @@ export default function LandingPage({
       {/* =============================================================
           FINAL CTA
          ============================================================= */}
-      <section className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg-soft/85 border-t border-lx-border overflow-hidden">
+      <section className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg-soft/65 border-t border-lx-border overflow-hidden">
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute left-1/2 -translate-x-1/2 top-0 w-[700px] h-[400px] bg-lx-brand/10 rounded-full blur-[120px]" />
         </div>
@@ -1077,7 +1077,7 @@ export default function LandingPage({
       {/* =============================================================
           FOOTER
          ============================================================= */}
-      <footer className="bg-lx-bg/85 border-t border-lx-border pt-16 pb-10 px-6 relative z-10 text-start">
+      <footer className="bg-lx-bg/60 border-t border-lx-border pt-16 pb-10 px-6 relative z-10 text-start">
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-12 mb-14" dir={isAr ? "rtl" : "ltr"}>
           <div className="md:col-span-5">
             <div className={cn("flex items-center gap-3 mb-6", isAr ? "" : "flex-row-reverse")}>

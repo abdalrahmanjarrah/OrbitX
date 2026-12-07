@@ -50,20 +50,20 @@ export default function StarBackground() {
     let stars: StarDot[] = [];
     let meteors: Meteor[] = [];
     let rafId = 0;
-    let nextMeteorAt = performance.now() + 3500 + Math.random() * 4000;
+    let nextMeteorAt = performance.now() + 2200 + Math.random() * 2500;
 
     const buildStars = () => {
-      const count = Math.min(230, Math.max(90, Math.floor((width * height) / 8500)));
+      const count = Math.min(320, Math.max(150, Math.floor((width * height) / 5500)));
       stars = Array.from({ length: count }, () => {
         const depth = Math.random();
         return {
           x: Math.random(),
           y: Math.random(),
-          r: 0.4 + depth * 1.3,
+          r: 0.5 + depth * 1.7,
           phase: Math.random() * Math.PI * 2,
           speed: 0.4 + Math.random() * 1.4,
           color: STAR_COLORS[Math.floor(Math.random() * STAR_COLORS.length)],
-          baseAlpha: 0.35 + depth * 0.6,
+          baseAlpha: 0.55 + depth * 0.45,
         };
       });
     };
@@ -103,7 +103,7 @@ export default function StarBackground() {
         len: 120 + Math.random() * 80,
       };
       meteors.push(meteor);
-      nextMeteorAt = now + 4200 + Math.random() * 6500;
+      nextMeteorAt = now + 3000 + Math.random() * 4500;
     };
 
     const drawMeteors = (dt: number, now: number) => {
@@ -125,15 +125,23 @@ export default function StarBackground() {
         grad.addColorStop(0.4, `rgba(199,210,254,${0.45 * fade})`);
         grad.addColorStop(1, "rgba(199,210,254,0)");
         ctx.strokeStyle = grad;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.6;
         ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(m.x, m.y);
         ctx.lineTo(tx, ty);
         ctx.stroke();
+        const glow = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 9);
+        glow.addColorStop(0, `rgba(255,255,255,${0.85 * fade})`);
+        glow.addColorStop(0.35, `rgba(199,210,254,${0.4 * fade})`);
+        glow.addColorStop(1, "rgba(199,210,254,0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 9, 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = `rgba(255,255,255,${fade})`;
         ctx.beginPath();
-        ctx.arc(m.x, m.y, 2.2, 0, Math.PI * 2);
+        ctx.arc(m.x, m.y, 2.4, 0, Math.PI * 2);
         ctx.fill();
       }
     };
