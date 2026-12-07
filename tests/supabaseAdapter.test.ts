@@ -21,6 +21,7 @@ import {
   deleteField,
   runTransaction,
   bridgedRowPath,
+  patchCachedUserXp,
 } from "../src/supabaseAdapter";
 
 const DB_KEY = "orbitx_fallback_db";
@@ -317,5 +318,31 @@ describe("bridgedRowPath (delta sweep must not re-home other users' rows)", () =
       "notif3"
     );
     expect(path).toBe("users/self-uid/notifications/notif3");
+  });
+});
+
+describe("patchCachedUserXp (instant XP reflection)", () => {
+  it("notifies users-doc listeners immediately with the granted xp/level", async () => {
+    const ref = doc(db, "users", "xp_patch_user");
+    await setDoc(ref, { displayName: "Patch", xp: 100, level: 2 });
+    const seen: any[] = [];
+    const unsubscribe = onSnapshot(ref, (snap: any) => {
+      if (snap.exists()) seen.push(snap.data());
+    });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(seen[seen.length - 1]?.xp).toBe(100);
+
+    patchCachedUserXp("xp_patch_user", 145, 3);
+    await new Promise((r) => setTimeout(r, 250));
+
+    const last = seen[seen.length - 1];
+    expect(last.xp).toBe(145);
+    expect(last.level).toBe(3);
+    expect(last.displayName).toBe("Patch");
+    unsubscribe();
+  });
+
+  it("is a no-op for users not in cache", () => {
+    expect(() => patchCachedUserXp("xp_patch_ghost", 10, 1)).not.toThrow();
   });
 });

@@ -50,7 +50,7 @@
 import { db, updateDoc } from '../firebase';
 import { doc } from 'firebase/firestore';
 import { Debugger } from '../firebaseDebug';
-import { callRpc, isRpcUnavailable } from '../supabaseAdapter';
+import { callRpc, isRpcUnavailable, patchCachedUserXp } from '../supabaseAdapter';
 import { getLevelFromXp } from './levelConfig';
 
 // Whether the server-side grant_xp RPC has been deployed. Once confirmed
@@ -80,6 +80,8 @@ const rpcGrantXp = async (
     if (data?.blocked) return -1;
     if (!data?.success) return 0;
     Debugger.logXP(amount, source, (data?.xp || 0) - amount, data?.xp || 0);
+    // Reflect the server-confirmed balance immediately (no reload / sweep wait).
+    if (typeof data?.xp === 'number') patchCachedUserXp(userId, data.xp, data.level);
     return amount;
   }
   if (!isRpcUnavailable(error)) {
@@ -133,6 +135,7 @@ export const purchaseItemXpDeduction = async (userId: string, price: number): Pr
   if (success) {
     if (data?.success) {
       Debugger.logXP(-price, "store_purchase", (data?.xp || 0) + price, data?.xp || 0);
+      if (typeof data?.xp === 'number') patchCachedUserXp(userId, data.xp, data.level);
       return true;
     }
     return false; // insufficient / invalid — server decision is final
@@ -157,6 +160,7 @@ export const adminSetXP = async (userId: string, newXp: number, newLevel?: numbe
     if (success) {
       if (data?.success) {
         Debugger.logXP(newXp, "admin_override", 0, newXp);
+        if (typeof data?.xp === 'number') patchCachedUserXp(userId, data.xp, data.level);
         // Keep activity fields in sync client-side (non-progression)
         if (currentActivity || totalFocusSessions !== undefined) {
           const userRef = doc(db, "users", userId);

@@ -665,6 +665,46 @@ const notifyListeners = (writtenPath?: string | string[]) => {
   }, 80);
 };
 
+/**
+ * Instantly reflect a server-confirmed XP change in the local cache so the
+ * UI (header chip, profile) updates in the same moment as the grant instead
+ * of waiting for the 45s delta sweep. Only patches already-cached user docs
+ * (users/<uid> and profiles/<uid>); unknown users are ignored.
+ */
+export const patchCachedUserXp = (
+  uid: string,
+  xp: number,
+  level?: number
+): void => {
+  if (!uid || !Number.isFinite(xp)) return;
+  const merged = (data: any) => ({
+    ...data,
+    xp,
+    ...(level != null && Number.isFinite(level) ? { level } : {}),
+  });
+  for (const scope of ["users", "profiles"] as const) {
+    const path = `${scope}/${uid}`;
+    const entry = memoryDb.get(path);
+    if (entry) {
+      setCached({ ...entry, data: merged(entry.data) });
+      notifyListeners(path);
+    }
+  }
+  // Offline-fallback mode reads from the localStorage store, not memoryDb.
+  if (!isRealSupabase) {
+    const docs = getLocalDocs();
+    let changed = false;
+    for (const scope of ["users", "profiles"] as const) {
+      const docEntry = docs.find((d) => d.path === `${scope}/${uid}`);
+      if (docEntry) {
+        docEntry.data = merged(docEntry.data);
+        changed = true;
+      }
+    }
+    if (changed) saveLocalDocs(docs);
+  }
+};
+
 // 2. Firestore Sentinel FieldValues Mock
 export class MockFieldValue {
   constructor(public type: "arrayUnion" | "arrayRemove" | "increment" | "serverTimestamp" | "deleteField", public payload?: any) {}

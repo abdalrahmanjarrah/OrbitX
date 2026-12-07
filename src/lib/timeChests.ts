@@ -1,6 +1,6 @@
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase";
-import { callRpc } from "../supabaseAdapter";
+import { callRpc, patchCachedUserXp } from "../supabaseAdapter";
 import type { UserData } from "../shared";
 
 export interface ChestConfig {
@@ -222,6 +222,11 @@ export async function claimChest(
   const claimed = parseClaimedChests(res.data.claimedChests);
   saveCycle(cycleStart, claimed, todayDate());
   writeChestsToDb(user, cycleStart, claimed, todayDate());
+
+  // Reflect the server-confirmed balance immediately (no reload / sweep wait).
+  if (typeof res.data.xp === "number") {
+    patchCachedUserXp(user.uid, res.data.xp, res.data.level);
+  }
 
   return Number(res.data.granted || 0);
 }

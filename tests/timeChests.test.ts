@@ -9,6 +9,7 @@ const requestXpGrantMock = vi.fn().mockResolvedValue(999);
 vi.mock("../src/supabaseAdapter", () => ({
   callRpc: (...args: any[]) => callRpcMock(...args),
   isRpcUnavailable: () => false,
+  patchCachedUserXp: vi.fn(),
   doc: vi.fn(() => ({})),
   updateDoc: vi.fn().mockResolvedValue(undefined),
   increment: vi.fn(() => ({})),
