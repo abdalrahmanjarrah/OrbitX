@@ -753,14 +753,14 @@ export function useSessionEngine(
             weekStart: weekKey,
             weekFocusMinutes: creditedWeekMinutes,
             totalFocusMinutes: creditedTotalMinutes,
-          }).catch(() => {});
+          }).catch((e) => Debugger.logError("focus-minutes-write", e));
           // Mirror the weekly tally to the public profile — the black-hole
           // collective bar reads profiles, not the private users doc.
           if (!userRef.current.isGuest) {
             updateDoc(doc(db, "profiles", userRef.current.uid), {
               weekStart: weekKey,
               weekFocusMinutes: creditedWeekMinutes,
-            }).catch(() => {});
+            }).catch((e) => Debugger.logError("focus-minutes-profile-mirror", e));
           }
           return xpToGrant;
         }
@@ -968,7 +968,7 @@ export function useSessionEngine(
                 if (userRef.current.fleetId) {
                   updateDoc(doc(db, "fleets", userRef.current.fleetId), {
                     totalFocusHours: increment(room.timerDuration / 60),
-                  }).catch(() => {});
+                  }).catch((e) => Debugger.logError("fleet-focus-hours-write", e));
                 }
 
                 // Non-synchronous race: every completed focus session feeds the user's active challenges

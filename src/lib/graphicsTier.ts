@@ -33,7 +33,8 @@ export function detectGraphicsTier(): GraphicsTier {
     const lowMemory =
       typeof nav.deviceMemory === "number" && nav.deviceMemory <= 4;
     const mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-    cachedTier = weakCore || lowMemory || mobile ? "lite" : "full";
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    cachedTier = weakCore || lowMemory || mobile || saveData ? "lite" : "full";
     return cachedTier;
   } catch {
     cachedTier = "blocked";

@@ -210,7 +210,9 @@ export default function UserModal({
   useEffect(() => {
     let isMounted = true;
     getDoc(doc(db, "profiles", userId)).then((snap) => {
-      if (isMounted && snap.exists()) setUserData(snap.data() as UserData);
+      if (!isMounted) return;
+      if (snap.exists()) setUserData(snap.data() as UserData);
+      else onClose?.();
     });
     getDoc(doc(db, "users", currentUserId, "friends", userId)).then((snap) => {
       if (isMounted) setIsFriend(snap.exists());

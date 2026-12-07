@@ -27,6 +27,7 @@ import {
   orderBy,
   limit as firestoreLimit,
   getDocs,
+  getDoc,
   arrayUnion,
   arrayRemove,
 } from "firebase/firestore";
@@ -115,6 +116,17 @@ export default function DiscussionsView({
       appliedDiscussionLinkRef.current = initialDiscussionId;
     } else if (discussions.length > 0) {
       appliedDiscussionLinkRef.current = initialDiscussionId;
+      // Not in the loaded list: one direct fetch — exists but unloaded
+      // (open it), or truly missing (clear the fake id from the URL).
+      let alive = true;
+      getDoc(doc(db, "discussions", initialDiscussionId))
+        .then((snap) => {
+          if (!alive) return;
+          if (snap.exists()) setSelectedDiscussion({ id: snap.id, ...snap.data() } as Discussion);
+          else onDiscussionChange?.(null);
+        })
+        .catch(() => { if (alive) onDiscussionChange?.(null); });
+      return () => { alive = false; };
     }
   }, [initialDiscussionId, discussions, loading]);
 
