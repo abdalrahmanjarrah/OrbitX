@@ -334,9 +334,16 @@ export default function Dashboard({
     // differ in length, and index maps silently pointed at wrong tabs.
     const tabByTarget: Record<string, string> = {
       ".tour-step-home": "home",
-      ".tour-step-discussions": "discussions",
+      ".tour-step-create-station": "home",
       ".tour-step-schedule": "schedule",
+      ".tour-step-challenges": "challenges",
+      ".tour-step-blackholes": "blackholes",
+      ".tour-step-discussions": "discussions",
+      ".tour-step-fleets": "fleets",
       ".tour-step-leaderboard": "leaderboard",
+      ".tour-step-profile": "profile",
+      ".tour-step-support": "support",
+      ".tour-step-admin": "admin",
     };
     const tab = step?.target ? tabByTarget[step.target] : undefined;
     if (tab && tab !== activeTab) handleTabChange(tab as typeof activeTab);
@@ -603,11 +610,11 @@ export default function Dashboard({
 
       <React.Suspense fallback={null}>
         <Joyride
-        steps={getTourSteps(window.innerWidth < 1024).filter(
-          (s: any) =>
-            !isGuest ||
-            (s.target !== ".tour-step-schedule" && s.target !== ".tour-step-notifications"),
-        )}
+        steps={getTourSteps(window.innerWidth < 1024).filter((s: any) => {
+          if (s.target === ".tour-step-admin" && user?.role !== "admin") return false;
+          if (!isGuest) return true;
+          return ["body", ".tour-step-home", ".tour-step-discussions", ".tour-step-leaderboard", ".tour-step-blackholes", ".tour-step-stats"].includes(s.target);
+        })}
         run={runTour}
         continuous
         showSkipButton
@@ -663,15 +670,15 @@ export default function Dashboard({
                 <>
                   <NavPill icon={<LayoutDashboard size={14} />} label={t("nav.home", "المحطات")} active={activeTab === "home"} onClick={() => handleTabChange("home")} className="tour-step-home" />
                   {!isGuest && <NavPill icon={<Calendar size={14} />} label={t("nav.schedule", "الجدول")} active={activeTab === "schedule"} onClick={() => handleTabChange("schedule")} className="tour-step-schedule" />}
-                  {!isGuest && siteSettings.features.challenges && <NavPill icon={<Swords size={14} />} label={t("nav.challenges", "النزالات")} active={activeTab === "challenges"} onClick={() => handleTabChange("challenges")} />}
-                  {siteSettings.features.blackholes && <NavPill icon={<Target size={14} />} label={t("nav.blackholes", "الثقوب السوداء")} active={activeTab === "blackholes"} onClick={() => handleTabChange("blackholes")} />}
+                  {!isGuest && siteSettings.features.challenges && <NavPill icon={<Swords size={14} />} label={t("nav.challenges", "النزالات")} active={activeTab === "challenges"} onClick={() => handleTabChange("challenges")} className="tour-step-challenges" />}
+                  {siteSettings.features.blackholes && <NavPill icon={<Target size={14} />} label={t("nav.blackholes", "الثقوب السوداء")} active={activeTab === "blackholes"} onClick={() => handleTabChange("blackholes")} className="tour-step-blackholes" />}
                 </>
               )}
               {currentCategory === "community" && (
                 <>
                   {!isGuest && <NavPill icon={<Search size={14} />} label={t("nav.search", "بحث")} active={activeTab === "search"} onClick={() => handleTabChange("search")} />}
                   {siteSettings.features.discussions && <NavPill icon={<MessageCircle size={14} />} label={t("nav.discussions", "النقاشات")} active={activeTab === "discussions"} onClick={() => handleTabChange("discussions")} className="tour-step-discussions" />}
-                  {!isGuest && siteSettings.features.fleets && <NavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} />}
+                  {!isGuest && siteSettings.features.fleets && <NavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} className="tour-step-fleets" />}
                   <NavPill icon={<Trophy size={14} />} label={t("nav.leaderboard", "لوحة الصدارة")} active={activeTab === "leaderboard"} onClick={() => handleTabChange("leaderboard")} className="tour-step-leaderboard" />
                   {/* قسم الوعي (Awareness) مخفي مؤقتاً — يمكن إرجاعه بإزالة التعليق:
                   <NavPill icon={<Radio size={14} />} label={t("nav.awareness", "الوعي")} active={activeTab === "awareness"} onClick={() => handleTabChange("awareness")} className="tour-step-awareness" />
@@ -680,10 +687,10 @@ export default function Dashboard({
               )}
               {currentCategory === "profile" && (
                 <>
-                  {!isGuest && <NavPill icon={<UserIcon size={14} />} label={t("nav.profile", "الملف")} active={activeTab === "profile"} onClick={() => handleTabChange("profile")} />}
-                  {!isGuest && <NavPill icon={<Info size={14} />} label={t("nav.support", "الدعم والاقتراحات")} active={activeTab === "support"} onClick={() => handleTabChange("support")} />}
+                  {!isGuest && <NavPill icon={<UserIcon size={14} />} label={t("nav.profile", "الملف")} active={activeTab === "profile"} onClick={() => handleTabChange("profile")} className="tour-step-profile" />}
+                  {!isGuest && <NavPill icon={<Info size={14} />} label={t("nav.support", "الدعم والاقتراحات")} active={activeTab === "support"} onClick={() => handleTabChange("support")} className="tour-step-support" />}
                   {!isGuest && user.role === "admin" && (
-                    <NavPill icon={<Shield size={14} />} label={t("nav.admin", "الإدارة")} active={activeTab === "admin"} onClick={() => handleTabChange("admin")} />
+                    <NavPill icon={<Shield size={14} />} label={t("nav.admin", "الإدارة")} active={activeTab === "admin"} onClick={() => handleTabChange("admin")} className="tour-step-admin" />
                   )}
                 </>
               )}
@@ -948,27 +955,27 @@ export default function Dashboard({
             <div className="flex flex-1 min-w-0 items-stretch gap-2 overflow-x-auto px-2 no-scrollbar">
             {currentCategory === "focus" && (
                 <>
-                  <MobileNavPill icon={<LayoutDashboard size={14} />} label={t("nav.home", "المحطات")} active={activeTab === "home"} onClick={() => handleTabChange("home")} />
-                  {!isGuest && <MobileNavPill icon={<Calendar size={14} />} label={t("nav.schedule", "الجدول")} active={activeTab === "schedule"} onClick={() => handleTabChange("schedule")} />}
-                  {!isGuest && siteSettings.features.challenges && <MobileNavPill icon={<Swords size={14} />} label={t("nav.challenges", "النزالات")} active={activeTab === "challenges"} onClick={() => handleTabChange("challenges")} className="tour-step-challenges-mobile" />}
-                  {siteSettings.features.blackholes && <MobileNavPill icon={<Target size={14} />} label={t("nav.blackholes", "الثقوب السوداء")} active={activeTab === "blackholes"} onClick={() => handleTabChange("blackholes")} />}
+                  <MobileNavPill icon={<LayoutDashboard size={14} />} label={t("nav.home", "المحطات")} active={activeTab === "home"} onClick={() => handleTabChange("home")} className="tour-step-home" />
+                  {!isGuest && <MobileNavPill icon={<Calendar size={14} />} label={t("nav.schedule", "الجدول")} active={activeTab === "schedule"} onClick={() => handleTabChange("schedule")} className="tour-step-schedule" />}
+                  {!isGuest && siteSettings.features.challenges && <MobileNavPill icon={<Swords size={14} />} label={t("nav.challenges", "النزالات")} active={activeTab === "challenges"} onClick={() => handleTabChange("challenges")} className="tour-step-challenges" />}
+                  {siteSettings.features.blackholes && <MobileNavPill icon={<Target size={14} />} label={t("nav.blackholes", "الثقوب السوداء")} active={activeTab === "blackholes"} onClick={() => handleTabChange("blackholes")} className="tour-step-blackholes" />}
                 </>
             )}
             {/* ... Mobile Sub-nav for others ... */}
             {currentCategory === "community" && (
                 <>
                   {!isGuest && <MobileNavPill icon={<Search size={14} />} label={t("nav.search", "بحث")} active={activeTab === "search"} onClick={() => handleTabChange("search")} />}
-                  {siteSettings.features.discussions && <MobileNavPill icon={<MessageCircle size={14} />} label={t("nav.discussions", "مجلس الحكماء")} active={activeTab === "discussions"} onClick={() => handleTabChange("discussions")} />}
-                  {!isGuest && siteSettings.features.fleets && <MobileNavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} />}
-                  <MobileNavPill icon={<Trophy size={14} />} label={t("nav.leaderboard", "لوحة الصدارة")} active={activeTab === "leaderboard"} onClick={() => handleTabChange("leaderboard")} />
+                  {siteSettings.features.discussions && <MobileNavPill icon={<MessageCircle size={14} />} label={t("nav.discussions", "مجلس الحكماء")} active={activeTab === "discussions"} onClick={() => handleTabChange("discussions")} className="tour-step-discussions" />}
+                  {!isGuest && siteSettings.features.fleets && <MobileNavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} className="tour-step-fleets" />}
+                  <MobileNavPill icon={<Trophy size={14} />} label={t("nav.leaderboard", "لوحة الصدارة")} active={activeTab === "leaderboard"} onClick={() => handleTabChange("leaderboard")} className="tour-step-leaderboard" />
                 </>
             )}
             {currentCategory === "profile" && (
                 <>
-                  {!isGuest && <MobileNavPill icon={<UserIcon size={14} />} label={t("nav.profile", "الملف")} active={activeTab === "profile"} onClick={() => handleTabChange("profile")} />}
-                  {!isGuest && <MobileNavPill icon={<Info size={14} />} label={t("nav.support", "الدعم والاقتراحات")} active={activeTab === "support"} onClick={() => handleTabChange("support")} />}
+                  {!isGuest && <MobileNavPill icon={<UserIcon size={14} />} label={t("nav.profile", "الملف")} active={activeTab === "profile"} onClick={() => handleTabChange("profile")} className="tour-step-profile" />}
+                  {!isGuest && <MobileNavPill icon={<Info size={14} />} label={t("nav.support", "الدعم والاقتراحات")} active={activeTab === "support"} onClick={() => handleTabChange("support")} className="tour-step-support" />}
                   {!isGuest && user.role === "admin" && (
-                    <MobileNavPill icon={<Shield size={14} />} label={t("nav.admin", "الإدارة")} active={activeTab === "admin"} onClick={() => handleTabChange("admin")} />
+                    <MobileNavPill icon={<Shield size={14} />} label={t("nav.admin", "الإدارة")} active={activeTab === "admin"} onClick={() => handleTabChange("admin")} className="tour-step-admin" />
                   )}
                 </>
             )}
