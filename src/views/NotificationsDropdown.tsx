@@ -347,9 +347,19 @@ export default function NotificationsDropdown({
     setFriendBusyIds((prev) => new Set(prev).add(notif.id));
     try {
       await deleteDoc(doc(db, "users", userId, "notifications", notif.id));
-      // Clear the sender's pending marker so their button re-enables.
+      // Clear the sender's pending marker so their button re-enables, and
+      // tell them (their mount check also looks for this notification).
       if (notif.senderId) {
         deleteDoc(doc(db, "users", notif.senderId, "friends", userId)).catch(() => {});
+        addDoc(collection(db, "users", notif.senderId, "notifications"), {
+          type: "friend_request_declined",
+          senderId: userId,
+          senderName: userName || "",
+          senderPhoto: userPhoto || "",
+          content: `رفض ${userName || "شخص"} طلب صداقتك.`,
+          read: false,
+          timestamp: serverTimestamp(),
+        }).catch(() => {});
       }
     } catch (e) {} finally {
       setFriendBusyIds((prev) => { const next = new Set(prev); next.delete(notif.id); return next; });

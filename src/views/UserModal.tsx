@@ -216,11 +216,32 @@ export default function UserModal({
       if (snap.exists()) setUserData(snap.data() as UserData);
       else onClose?.();
     });
-    getDoc(doc(db, "users", currentUserId, "friends", userId)).then((snap) => {
+    getDoc(doc(db, "users", currentUserId, "friends", userId)).then(async (snap) => {
       if (!isMounted || !snap.exists()) return;
       const data = snap.data() as { status?: string };
-      if (data.status === "pending") setRequestSent(true);
-      else setIsFriend(true);
+      if (data.status !== "pending") {
+        setIsFriend(true);
+        return;
+      }
+      // Pending marker found — unless the recipient declined meanwhile
+      // (their decline notification sits in my own inbox). If declined,
+      // clear the stale marker so the button offers a fresh send.
+      try {
+        const declined = await getDocs(
+          query(
+            collection(db, "users", currentUserId, "notifications"),
+            where("senderId", "==", userId),
+            where("type", "==", "friend_request_declined"),
+            limit(1),
+          ),
+        );
+        if (!isMounted) return;
+        if (!declined.empty) {
+          deleteDoc(doc(db, "users", currentUserId, "friends", userId)).catch(() => {});
+          return;
+        }
+      } catch {}
+      if (isMounted) setRequestSent(true);
     });
     return () => {
       isMounted = false;
