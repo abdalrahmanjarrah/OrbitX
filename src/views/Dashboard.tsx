@@ -395,6 +395,10 @@ export default function Dashboard({
       setActiveTab("home");
       return;
     }
+    // Leaving a section drops its deep-link context so the URL follows the
+    // tab again (stale discussion/fleet ids otherwise pin the URL forever).
+    if (tab !== "discussions") setDiscussionId(null);
+    if (tab !== "fleets") setFleetLink(null);
     setActiveTab(tab);
     let activity = "في لوحة القيادة المركزية";
     if (tab === "profile") activity = "يعاين الهوية الفضائية";
@@ -427,9 +431,9 @@ export default function Dashboard({
       ? `/station/${activeStation}`
       : selectedUserId
         ? `/u/${selectedUserId}`
-        : discussionId
+        : activeTab === "discussions" && discussionId
           ? pathForDiscussion(discussionId)
-          : fleetLink
+          : activeTab === "fleets" && fleetLink
             ? pathForFleet(fleetLink)
             : pathForTab(activeTab);
     if (window.location.pathname !== desired) {
