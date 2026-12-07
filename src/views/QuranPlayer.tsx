@@ -207,6 +207,14 @@ interface SavedQuranPosition {
   volume?: number;
 }
 
+function formatQuranTime(totalSeconds: number): string {
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return "0:00";
+  const rounded = Math.floor(totalSeconds);
+  const minutes = Math.floor(rounded / 60);
+  const seconds = rounded % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
 function loadSavedQuranPosition(): SavedQuranPosition | null {
   try {
     const raw = localStorage.getItem(QURAN_POSITION_KEY);
@@ -237,6 +245,8 @@ export default function QuranPlayer() {
   const [volume, setVolume] = useState(savedPosition?.volume ?? 0.6);
   const [isOpen, setIsOpen] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const [currentTimeUi, setCurrentTimeUi] = useState(0);
+  const [durationUi, setDurationUi] = useState(0);
   const [reciterMenuOpen, setReciterMenuOpen] = useState(false);
   const [surahMenuOpen, setSurahMenuOpen] = useState(false);
   
@@ -257,6 +267,9 @@ export default function QuranPlayer() {
 
   // Playback position persistence: closing/reloading the player must resume
   // where playback stopped, for the same reciter+surah.
+  const wantPlayRef = useRef(false);
+  const retryCountRef = useRef(0);
+  const lastUiUpdateRef = useRef(0);
   const indexesRef = useRef({ reciterIndex, surahIndex });
   const volumeRef = useRef(volume);
   const lastSavedTimeRef = useRef(0);
@@ -359,6 +372,7 @@ export default function QuranPlayer() {
     if (!audioRef.current) return;
 
     if (isPlaying) {
+      wantPlayRef.current = false;
       if (playPromiseRef.current) {
         await playPromiseRef.current.catch(() => {});
       }
@@ -370,6 +384,7 @@ export default function QuranPlayer() {
           synthEngineRef.current.stop();
         }
         setAudioError(null);
+        wantPlayRef.current = true;
         playPromiseRef.current = audioRef.current.play();
         setIsPlaying(true);
         await playPromiseRef.current;
@@ -385,6 +400,10 @@ export default function QuranPlayer() {
   const handleSurahChange = async (index: number) => {
     setSurahIndex(index);
     setIsPlaying(false);
+    setCurrentTimeUi(0);
+    setDurationUi(0);
+    wantPlayRef.current = false;
+    retryCountRef.current = 0;
     setAudioError(null);
     setSurahMenuOpen(false);
     if (audioRef.current) {
@@ -400,6 +419,10 @@ export default function QuranPlayer() {
   const handleReciterChange = async (index: number) => {
     setReciterIndex(index);
     setIsPlaying(false);
+    setCurrentTimeUi(0);
+    setDurationUi(0);
+    wantPlayRef.current = false;
+    retryCountRef.current = 0;
     setAudioError(null);
     setReciterMenuOpen(false);
     if (audioRef.current) {
@@ -446,9 +469,15 @@ export default function QuranPlayer() {
         ref={audioRef}
         src={getAudioUrl()}
         preload="none"
+        onPlaying={() => {
+          retryCountRef.current = 0;
+          setIsPlaying(true);
+          setAudioError(null);
+        }}
         onLoadedMetadata={() => {
           const audio = audioRef.current;
           if (!audio) return;
+          if (Number.isFinite(audio.duration)) setDurationUi(audio.duration);
           const key = `${reciterIndex}:${surahIndex}`;
           if (restoredForKeyRef.current === key) return;
           restoredForKeyRef.current = key;
@@ -466,8 +495,13 @@ export default function QuranPlayer() {
         }}
         onTimeUpdate={() => {
           const audio = audioRef.current;
-          if (audio && Math.abs(audio.currentTime - lastSavedTimeRef.current) >= 2) {
+          if (!audio) return;
+          if (Math.abs(audio.currentTime - lastSavedTimeRef.current) >= 2) {
             saveQuranPosition(audio.currentTime);
+          }
+          if (Math.abs(audio.currentTime - lastUiUpdateRef.current) >= 0.25) {
+            lastUiUpdateRef.current = audio.currentTime;
+            setCurrentTimeUi(audio.currentTime);
           }
         }}
         onPause={() => {
@@ -482,8 +516,22 @@ export default function QuranPlayer() {
           // Code 1 (MEDIA_ERR_ABORTED) fires on every mid-load switch and is
           // harmless. Never strip src here: doing so permanently breaks
           // playback for that reciter/surah until the next selection change.
+          // Network/decode errors from the free CDN are often transient:
+          // while the user intends playback, reload and retry up to twice.
           const errCode = audioRef.current?.error?.code;
           if (errCode && errCode !== 1) {
+            if (wantPlayRef.current && retryCountRef.current < 2) {
+              retryCountRef.current += 1;
+              setTimeout(() => {
+                const audio = audioRef.current;
+                if (audio && wantPlayRef.current) {
+                  audio.load();
+                  audio.play().catch(() => {});
+                }
+              }, 600);
+              return;
+            }
+            wantPlayRef.current = false;
             setAudioError(
               isAr
                 ? "تعذّر تحميل الصوت — جرّب قارئًا أو سورة أخرى"
@@ -641,6 +689,30 @@ export default function QuranPlayer() {
                     )
                   }
                 />
+              </div>
+
+              <div className="px-2 space-y-1">
+                <input
+                  type="range"
+                  min="0"
+                  max={durationUi || 0}
+                  step="0.1"
+                  value={currentTimeUi}
+                  onChange={(e) => {
+                    const nextTime = parseFloat(e.target.value);
+                    if (audioRef.current && Number.isFinite(nextTime)) {
+                      audioRef.current.currentTime = nextTime;
+                      setCurrentTimeUi(nextTime);
+                      saveQuranPosition(nextTime);
+                    }
+                  }}
+                  className="w-full h-1.5 bg-white/10 rounded-full appearance-none cursor-pointer accent-indigo-400 hover:accent-indigo-300 transition-colors"
+                  aria-label={isAr ? "تقدّم التلاوة" : "Playback progress"}
+                />
+                <div className="flex items-center justify-between text-[11px] text-gray-400 font-mono" dir="ltr">
+                  <span>{formatQuranTime(currentTimeUi)}</span>
+                  <span>{formatQuranTime(durationUi)}</span>
+                </div>
               </div>
 
               {audioError && (
