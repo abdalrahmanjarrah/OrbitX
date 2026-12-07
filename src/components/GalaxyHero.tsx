@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Play } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import { cn } from "../lib/utils";
+import { detectGraphicsTier } from "../lib/graphicsTier";
 
 /**
  * GalaxyHero — wraps the procedural WebGL Milky Way as an interactive hero.
@@ -19,28 +20,6 @@ import { cn } from "../lib/utils";
  */
 
 type GraphicsTier = "full" | "lite" | "blocked";
-
-function detectGraphicsTier(): GraphicsTier {
-  try {
-    const canvas = document.createElement("canvas");
-    const gl = (canvas.getContext("webgl2") ||
-      canvas.getContext("webgl")) as WebGLRenderingContext | null;
-    if (!gl) return "blocked";
-    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
-    const renderer = debugInfo
-      ? String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))
-      : "";
-    if (/swiftshader|llvmpipe|software/i.test(renderer)) return "blocked";
-    const nav = navigator as Navigator & { deviceMemory?: number };
-    const weakCore = (navigator.hardwareConcurrency || 8) <= 4;
-    const lowMemory =
-      typeof nav.deviceMemory === "number" && nav.deviceMemory <= 4;
-    const mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-    return weakCore || lowMemory || mobile ? "lite" : "full";
-  } catch {
-    return "blocked";
-  }
-}
 
 export default function GalaxyHero({
   className = "",

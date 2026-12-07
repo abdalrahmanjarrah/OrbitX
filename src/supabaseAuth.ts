@@ -270,9 +270,52 @@ export const signInWithPopup = async (authInstance: any, providerInstance: any) 
   return { user: null }; // OAuth redirects, callback handles user state
 };
 
+/** Remove every Supabase auth session key from local storage (last resort). */
+export function clearSupabaseAuthStorage(): void {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.includes("auth-token") || k === "supabase.auth.token")
+      .forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // storage unavailable — nothing more we can do
+  }
+}
+
+/**
+ * Guaranteed sign-out. Prefer a full server-side revoke, but never hang on
+ * it: with a stale/broken refresh token (or a wedged session lock) the
+ * global call can stall forever, which is exactly how logout appeared to do
+ * nothing on Chrome. Fall back to a local sign-out, then to force-clearing
+ * the stored session. Always resolves.
+ */
 export const signOut = async (authInstance: any) => {
-  const { error } = await authClient.signOut();
-  if (error) throw error;
+  const withTimeout = async (p: Promise<unknown>): Promise<void> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("sign-out-timeout")), 3000);
+    });
+    try {
+      await Promise.race([p, timeout]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  try {
+    await withTimeout(authClient.signOut({ scope: "global" }).catch(() => {}));
+    return;
+  } catch {
+    // fall through to the guaranteed local path
+  }
+  try {
+    await withTimeout(authClient.signOut({ scope: "local" }).catch(() => {}));
+  } catch {
+    // force-clear below
+  }
+  clearSupabaseAuthStorage();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("storage"));
+  }
 };
 
 // Anonymous (guest) sign in — creates a throwaway account with no email/provider.

@@ -356,7 +356,14 @@ export default function ProfileView({
               <Edit3 className="w-5 h-5 text-indigo-300 group-hover/edit:text-indigo-200" />
             </button>
             <button
-              onClick={logout}
+              onClick={async () => {
+                try {
+                  await logout();
+                } catch {
+                  // signOut is fail-safe; navigation below is the guarantee
+                }
+                window.location.href = "/";
+              }}
               className="p-3 bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/50 rounded-2xl transition-all group/logout shadow-lg"
             >
               <LogOut className="w-5 h-5 text-red-300 group-hover/logout:text-red-200" />

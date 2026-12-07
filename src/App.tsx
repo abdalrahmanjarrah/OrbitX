@@ -4,6 +4,7 @@ import { buildInviteLink } from "./lib/share";
 import { checkAndRewardReferrals, REFERRAL_REWARD_XP } from "./lib/referrals";
 import { shouldShowWhatsNew, markWhatsNewSeen, APP_VERSION } from "./lib/versionConfig";
 import { prefsFromUser, queueUserPrefs } from "./lib/userPrefs";
+import { isSoftwareOnlyRendering } from "./lib/graphicsTier";
 import { useTheme } from "./context/ThemeContext";
 /**
  * @license
@@ -210,6 +211,15 @@ function App() {
   // row (users.extra), then keep lang/theme writes flowing back debounced.
   const prefsHydratedForRef = useRef<string | null>(null);
   const prevShowWhatsNewRef = useRef(false);
+
+  // Software-rendered devices (e.g. Chrome with hardware acceleration off)
+  // choke on the app's heavy backdrop blurs; shed them via a root class.
+  useEffect(() => {
+    if (isSoftwareOnlyRendering()) {
+      document.documentElement.classList.add("orbitx-low-power");
+    }
+  }, []);
+
   useEffect(() => {
     const uid = userData?.uid;
     if (!uid || userData?.isGuest) return;
