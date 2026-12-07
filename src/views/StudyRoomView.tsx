@@ -580,11 +580,11 @@ function StudyRoomContent({
 
       {/* Task Bar / Info Badge */}
       <div className="relative z-30 px-8 py-2 max-w-5xl mx-auto -mt-2 space-y-2">
-        <div className="w-full bg-space-dark/80 backdrop-blur-xl border border-white/5 rounded-full px-6 py-2 flex items-center justify-end shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
+        <div className="w-fit ms-auto bg-space-dark/80 backdrop-blur-xl border border-white/5 rounded-full px-3 py-1.5 flex items-center shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
           <button
             type="button"
             onClick={() => setShowStationInfo(true)}
-            className="flex items-center gap-2 text-gray-300 hover:text-white transition-colors cursor-pointer rounded-full border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 min-h-[36px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="flex items-center gap-2 text-gray-300 hover:text-white transition-colors cursor-pointer rounded-full border border-white/10 bg-white/5 hover:bg-white/10 px-4 min-h-[44px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
             aria-haspopup="dialog"
             aria-expanded={showStationInfo}
           >
