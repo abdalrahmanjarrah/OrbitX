@@ -648,7 +648,7 @@ export default function Dashboard({
               toggleLanguage();
               playSound("timer");
             }}
-            className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-all active:scale-90 flex items-center justify-center relative group"
+            className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-all hover:scale-110 active:scale-90 flex items-center justify-center relative group"
             title={lang === "ar" ? "Switch to English" : "العربية"}
           >
             <Globe2 size={18} className={cn(lang === "en" ? "text-indigo-400 animate-pulse" : "text-gray-400")} />
@@ -663,7 +663,7 @@ export default function Dashboard({
               setRunTour(true);
               playSound("timer");
             }}
-            className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-all active:scale-90 flex items-center justify-center relative group"
+            className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-all hover:scale-110 active:scale-90 flex items-center justify-center relative group"
             title={t("top.tour", "بدء الجولة الإرشادية")}
           >
             <Info size={18} />
@@ -684,7 +684,7 @@ export default function Dashboard({
           {!isGuest && (
             <button
               onClick={handleInviteCopy}
-              className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-fuchsia-400 rounded-full transition-all active:scale-90 flex items-center justify-center relative group"
+              className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-fuchsia-400 rounded-full transition-all hover:scale-110 active:scale-90 flex items-center justify-center relative group"
               title={isAr ? "ادعُ صديقاً إلى المجرة" : "Invite a friend to the galaxy"}
             >
               <UserPlus size={18} className="group-hover:scale-110 transition-transform" />

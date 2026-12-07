@@ -305,7 +305,7 @@ export default function NotificationsDropdown({
           setIsOpen(!isOpen);
           if (!isOpen) markAllRead();
         }}
-        className="tour-step-notifications relative min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-400 hover:text-white transition-all active:scale-90 rounded-full hover:bg-white/5 border border-transparent hover:border-white/10"
+        className="tour-step-notifications relative min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-400 hover:text-white transition-all hover:scale-110 active:scale-90 rounded-full hover:bg-white/5 border border-transparent hover:border-white/10"
       >
         <Bell size={20} />
         {unreadCount > 0 && (

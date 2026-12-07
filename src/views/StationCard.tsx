@@ -221,7 +221,7 @@ export default function StationCard({
   if (listMode) {
     return (
       <motion.div
-        variants={bentoItem} whileTap={{ scale: 0.97 }}
+        variants={bentoItem} whileHover={{ scale: 1.02, y: -2 }} whileTap={{ scale: 0.97 }}
         onClick={onEnter}
         role="button"
         tabIndex={0}
@@ -287,7 +287,7 @@ export default function StationCard({
 
   return (
     <motion.div
-      variants={bentoItem} whileTap={{ scale: 0.97 }}
+      variants={bentoItem} whileHover={{ scale: 1.02, y: -2 }} whileTap={{ scale: 0.97 }}
       onClick={onEnter}
       role="button"
       tabIndex={0}

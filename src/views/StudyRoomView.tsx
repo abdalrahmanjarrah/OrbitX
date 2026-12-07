@@ -745,7 +745,7 @@ function StudyRoomContent({
                           startTime: serverTimestamp(),
                         })
                       }
-                      className="px-8 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 transition-all active:scale-[0.97] shadow-xl font-bold text-xl flex items-center justify-center gap-3"
+                      className="px-8 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 transition-all hover:scale-[1.02] active:scale-[0.97] shadow-xl font-bold text-xl flex items-center justify-center gap-3"
                     >
                       <Play size={24} fill="currentColor" />
                       بدء التركيز
@@ -755,7 +755,7 @@ function StudyRoomContent({
                         setStudyLink(studyLinkRef.current);
                         setShowStudyLinkModal(true);
                       }}
-                      className="px-8 py-3 outline-none border border-white/10 rounded-2xl bg-space-dark hover:bg-white/5 transition-all active:scale-[0.97] text-indigo-400 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-black/20 group"
+                      className="px-8 py-3 outline-none border border-white/10 rounded-2xl bg-space-dark hover:bg-white/5 transition-all hover:scale-[1.02] active:scale-[0.97] text-indigo-400 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-black/20 group"
                     >
                       <Target size={18} />
                       {studyLinkRef.current &&

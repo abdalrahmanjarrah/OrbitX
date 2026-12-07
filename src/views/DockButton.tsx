@@ -166,7 +166,7 @@ export default function DockButton({ icon, label, active, onClick, colorClass, g
       onClick={onClick}
       className={cn(
         "relative flex items-center justify-center h-14 rounded-full transition-all duration-500 ease-out flex-col gap-1 px-4 group active:scale-95",
-        active ? "w-28 bg-white/5 scale-100" : "w-16 hover:bg-white/5 scale-95 opacity-70 hover:opacity-100"
+        active ? "w-28 bg-white/5 scale-100" : "w-16 hover:bg-white/5 scale-95 hover:scale-100 opacity-70 hover:opacity-100"
       )}
     >
        {active && (

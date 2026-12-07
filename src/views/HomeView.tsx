@@ -483,7 +483,7 @@ export default function HomeView({
               {!user.isGuest && (
                 <button
                   onClick={() => setShowCreateModal(true)}
-                  className="group relative px-6 py-3 rounded-2xl bg-[#1a1b32]/80 backdrop-blur-xl border border-indigo-500/30 overflow-hidden shadow-[0_0_20px_rgba(99,102,241,0.2)] hover:shadow-[0_0_40px_rgba(99,102,241,0.4)] transition-all duration-500 active:scale-95"
+                  className="group relative px-6 py-3 rounded-2xl bg-[#1a1b32]/80 backdrop-blur-xl border border-indigo-500/30 overflow-hidden shadow-[0_0_20px_rgba(99,102,241,0.2)] hover:shadow-[0_0_40px_rgba(99,102,241,0.4)] transition-all duration-500 hover:scale-[1.03] active:scale-95"
                 >
                   <div className="absolute inset-0 bg-gradient-to-r from-indigo-600/50 to-cyan-500/50 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
                   <div className="relative flex items-center justify-center gap-3 text-white font-bold">
@@ -514,7 +514,7 @@ export default function HomeView({
                   <button
                     onClick={handleJoinByCode}
                     disabled={joiningByCode || !joinCodeInput.trim()}
-                    className="px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-bold transition-all active:scale-95 disabled:opacity-40 flex items-center gap-1.5 whitespace-nowrap"
+                    className="px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-bold transition-all hover:scale-105 active:scale-95 disabled:opacity-40 flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <Lock size={14} />
                     {joiningByCode ? "..." : isAr ? "انضم" : "Join"}
@@ -581,7 +581,7 @@ export default function HomeView({
                       key={f.key}
                       onClick={() => setStationFilter(f.key)}
                       className={cn(
-                        "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all active:scale-95",
+                        "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all hover:scale-[1.04] active:scale-95",
                         stationFilter === f.key
                           ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30"
                           : "text-gray-400 hover:text-white border border-transparent",
@@ -597,14 +597,14 @@ export default function HomeView({
                  <button
                    onClick={() => setStationView("grid")}
                    title={isAr ? "عرض شبكة" : "Grid view"}
-                   className={cn("p-2 rounded-xl transition-all active:scale-90", stationView === "grid" ? "bg-white/10 text-white" : "text-gray-500 hover:text-white")}
+                   className={cn("p-2 rounded-xl transition-all hover:scale-110 active:scale-90", stationView === "grid" ? "bg-white/10 text-white" : "text-gray-500 hover:text-white")}
                  >
                     <LayoutGrid size={15} />
                  </button>
                  <button
                    onClick={() => setStationView("list")}
                    title={isAr ? "عرض قائمة" : "List view"}
-                   className={cn("p-2 rounded-xl transition-all active:scale-90", stationView === "list" ? "bg-white/10 text-white" : "text-gray-500 hover:text-white")}
+                   className={cn("p-2 rounded-xl transition-all hover:scale-110 active:scale-90", stationView === "list" ? "bg-white/10 text-white" : "text-gray-500 hover:text-white")}
                  >
                     <List size={15} />
                  </button>
@@ -818,7 +818,7 @@ export default function HomeView({
               <button
                 onClick={handleCreateRoom}
                 disabled={isCreating || !newRoomName}
-                className="w-full mt-8 p-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 disabled:from-[#131526] disabled:to-[#131526] disabled:text-gray-500 disabled:border disabled:border-white/5 transition-all active:scale-[0.98] font-bold text-lg shadow-[0_0_20px_rgba(99,102,241,0.2)] disabled:shadow-none text-white flex justify-center items-center gap-2 group"
+                className="w-full mt-8 p-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 disabled:from-[#131526] disabled:to-[#131526] disabled:text-gray-500 disabled:border disabled:border-white/5 transition-all hover:scale-[1.02] active:scale-[0.98] font-bold text-lg shadow-[0_0_20px_rgba(99,102,241,0.2)] disabled:shadow-none text-white flex justify-center items-center gap-2 group"
               >
                 {isCreating ? (isAr ? "جاري الإطلاق الكوني..." : "Launching Cockpit Space...") : (
                   <> {isAr ? "إطلاق المحطة الفضائية" : "Deploy Cosmic Station"} <Rocket size={20} className="group-hover:-translate-y-1 group-hover:translate-x-1 transition-transform" /> </> 
