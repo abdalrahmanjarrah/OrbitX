@@ -1,6 +1,6 @@
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../firebase";
-import { requestXpGrant } from "./xpSystem";
+import { callRpc } from "../supabaseAdapter";
 import type { UserData } from "../shared";
 
 export interface ChestConfig {
@@ -83,19 +83,50 @@ function writeChestsToDb(
   });
 }
 
+function parseClaimedChests(value: unknown): number[] {
+  return Array.isArray(value)
+    ? value.map((n: any) => Number(n)).filter((n: number) => Number.isFinite(n))
+    : [];
+}
+
 function readDbChests(user?: UserData | null): { cycleStart: number; claimed: number[]; date: string } | null {
   const tc = (user as any)?.timeChests;
   if (!tc || typeof tc !== "object") return null;
   const date = typeof tc.lastCycleDate === "string" ? tc.lastCycleDate : "";
   const cycleStart = Number(tc.cycleStart) || 0;
-  const claimed = Array.isArray(tc.claimedChests)
-    ? tc.claimedChests.map((n: any) => Number(n)).filter((n: number) => Number.isFinite(n))
-    : [];
+  const claimed = parseClaimedChests(tc.claimedChests);
   if (!date || !cycleStart) return null;
   return { cycleStart, claimed, date };
 }
 
+// The server is the authority for today's cycle: its start is anchored by the
+// server clock (resetting local storage cannot restart the timer) and its
+// claimed list is server-signed (clearing local state cannot re-open a paid
+// chest). Sync once per page load; the 1-second UI poll picks the corrected
+// local state up on its next tick. If the RPC is unreachable the local
+// display keeps working, but claims stay fail-closed (see claimChest).
+const serverCycleSyncAttempted = new Set<string>();
+
+function syncChestCycleFromServer(user: UserData | null | undefined): void {
+  if (!user?.uid || user.isGuest) return;
+  const today = todayDate();
+  const key = `${user.uid}:${today}`;
+  if (serverCycleSyncAttempted.has(key)) return;
+  serverCycleSyncAttempted.add(key);
+
+  callRpc("start_chest_cycle", {})
+    .then((res) => {
+      const cycleStart = Number(res.data?.cycleStartMs);
+      if (!res.success || !Number.isFinite(cycleStart) || cycleStart <= 0) return;
+      const claimed = parseClaimedChests(res.data?.claimedChests);
+      saveCycle(cycleStart, claimed, today);
+      writeChestsToDb(user, cycleStart, claimed, today);
+    })
+    .catch(() => {});
+}
+
 export function getChestState(user?: UserData | null): ChestState {
+  syncChestCycleFromServer(user);
   const today = todayDate();
   const dbState = readDbChests(user);
   const storedDate = getStoredDate();
@@ -169,31 +200,28 @@ export async function claimChest(
   chestIndex: number,
   user: UserData,
 ): Promise<number> {
+  if (!user?.uid || user.isGuest) return 0;
+
   const state = getChestState(user);
   if (state.statuses[chestIndex] !== "ready") return 0;
 
-  const chest = CHEST_CONFIG[chestIndex];
-  const claimed = getStoredClaimed();
-  if (claimed.includes(chestIndex)) return 0;
+  // Server-signed claim is the ONLY path: claim_time_chest verifies elapsed
+  // time from its own anchored cycle start, marks the chest claimed, and
+  // awards the server-priced XP in one transaction. Resetting local storage
+  // or the local timer cannot re-open a paid chest, and a failed RPC pays
+  // nothing (fail-closed) instead of falling back to a local grant.
+  const res = await callRpc("claim_time_chest", {
+    p_chest_index: chestIndex,
+    p_fleet_id: user.fleetId || null,
+  });
+  if (!res.success || !res.data) return 0;
 
-  const granted = await requestXpGrant(
-    user.uid,
-    user.fleetId || undefined,
-    null,
-    false,
-    chest.xp,
-    "time_chest",
-    true,
-  );
+  // Adopt the server's cycle/claimed truth locally (covers already-claimed
+  // refusals from another tab/device and not-yet-due refusals).
+  const cycleStart = Number(res.data.cycleStartMs) || state.cycleStart;
+  const claimed = parseClaimedChests(res.data.claimedChests);
+  saveCycle(cycleStart, claimed, todayDate());
+  writeChestsToDb(user, cycleStart, claimed, todayDate());
 
-  // Only mark the chest as claimed once the server actually granted the XP.
-  // Otherwise a denied grant (e.g. no user row yet) would lock it forever.
-  if (granted > 0) {
-    claimed.push(chestIndex);
-    saveCycle(state.cycleStart, claimed, todayDate());
-
-    writeChestsToDb(user, state.cycleStart, claimed, todayDate());
-  }
-
-  return granted;
+  return Number(res.data.granted || 0);
 }

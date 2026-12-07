@@ -59,8 +59,9 @@ export function TimeChests({ user }: TimeChestsProps) {
   const [state, setState] = useState(() => getChestState(user));
   const [claiming, setClaiming] = useState<number | null>(null);
   const [showReward, setShowReward] = useState<{ xp: number; icon: string } | null>(null);
-  // When the server-side force-grant throttle rejects a chest that is locally
-  // ready (anti-farm keeps grants 60s apart), we schedule an automatic retry.
+  // If a claim fails transiently (e.g. offline) while the chest is still
+  // ready, we schedule an automatic retry. Server refusals (already claimed /
+  // not yet due) refresh the state instead of retrying.
   const [retryQueue, setRetryQueue] = useState<number[]>([]);
   const [retryIn, setRetryIn] = useState(0);
 
@@ -85,16 +86,23 @@ export function TimeChests({ user }: TimeChestsProps) {
     setClaiming(i);
     const ok = await tryClaim(i);
     if (!ok) {
-      // The chest is locally "ready" but the server throttled the grant.
-      // Queue it and let the countdown below retry it automatically.
-      setRetryQueue((q) => (q.includes(i) ? q : [...q, i]));
-      setRetryIn(61);
-      showToast(
-        isAr
-          ? "تم تأجيل الصندوق لحظة — سيفتح تلقائياً خلال دقيقة."
-          : "Chest deferred — it will open automatically in about a minute.",
-        "info",
-      );
+      // The claim failed, but claimChest syncs the server's verdict locally:
+      // if the chest is no longer ready (already claimed / not yet due),
+      // there is nothing to retry — the next poll shows the true status.
+      const fresh = getChestState(user);
+      setState(fresh);
+      if (fresh.statuses[i] === "ready") {
+        // Still ready server-side: transient failure (offline/RPC hiccup).
+        // Queue it and let the countdown below retry it automatically.
+        setRetryQueue((q) => (q.includes(i) ? q : [...q, i]));
+        setRetryIn(61);
+        showToast(
+          isAr
+            ? "تم تأجيل الصندوق لحظة — سيفتح تلقائياً خلال دقيقة."
+            : "Chest deferred — it will open automatically in about a minute.",
+          "info",
+        );
+      }
     }
     setClaiming(null);
   }, [claiming, tryClaim, isAr]);
@@ -106,9 +114,11 @@ export function TimeChests({ user }: TimeChestsProps) {
       const current = retryQueue[0];
       setRetryIn(0);
       tryClaim(current).then((ok) => {
-        if (ok) {
+        const fresh = getChestState(user);
+        setState(fresh);
+        if (ok || fresh.statuses[current] !== "ready") {
+          // Paid, or the server says this chest is settled/not due: stop retrying.
           setRetryQueue((q) => q.slice(1));
-          setState(getChestState(user));
         } else {
           setRetryIn(61);
         }
