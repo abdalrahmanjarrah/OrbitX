@@ -76,10 +76,10 @@
      One base, two surfaces, one border, one text scale.
      Accent colors are semantic only: brand (focus), cyan (data),
      rose (protection), gold (reward), violet (mindset), green (XP). */
-  --color-lx-bg: #05060f;
-  --color-lx-bg-soft: #080a17;
-  --color-lx-surface: #0b0e1e;
-  --color-lx-surface-2: #0f1328;
+  --color-lx-bg: #03040a;
+  --color-lx-bg-soft: #060a14;
+  --color-lx-surface: #090e1a;
+  --color-lx-surface-2: #0d1322;
   --color-lx-border: rgba(148, 163, 255, 0.12);
   --color-lx-border-strong: rgba(148, 163, 255, 0.26);
   --color-lx-text: #eef1ff;
