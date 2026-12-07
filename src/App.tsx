@@ -180,7 +180,7 @@ const LevelUpEffects = lazy(() => import("./components/LevelUpEffects"));
 
 import { useLanguage } from "./context/LanguageContext";
 import { capturePendingStationFromUrl } from "./lib/stationLink";
-import { parseRoute } from "./lib/routes";
+import { parseRoute, shouldRedirectLoggedOutToLanding } from "./lib/routes";
 
 function App() {
   // Remember a /station/<id> deep link before Dashboard mounts, so it
@@ -200,6 +200,31 @@ function App() {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
+
+  // Logged-out deep links go to /landing to sign in first; the intended
+  // destination is remembered and restored right after login.
+  useEffect(() => {
+    if (loading) return;
+    if (!user) {
+      if (shouldRedirectLoggedOutToLanding(routePath)) {
+        try {
+          sessionStorage.setItem("orbitx-post-login-path", routePath);
+        } catch {}
+        window.history.replaceState({}, "", "/landing");
+        setRoutePath("/landing");
+      }
+      return;
+    }
+    let intended: string | null = null;
+    try {
+      intended = sessionStorage.getItem("orbitx-post-login-path");
+      if (intended) sessionStorage.removeItem("orbitx-post-login-path");
+    } catch {}
+    if (intended && intended !== routePath) {
+      window.history.replaceState({}, "", intended);
+      setRoutePath(intended);
+    }
+  }, [loading, user, routePath]);
   const [loginError, setLoginError] = useState<{
     code: string;
     message: string;

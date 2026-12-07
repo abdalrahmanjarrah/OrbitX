@@ -5,6 +5,7 @@ import {
   pathForDiscussion,
   pathForFleet,
   slugifyFleetName,
+  shouldRedirectLoggedOutToLanding,
 } from "../src/lib/routes";
 
 describe("pathForTab", () => {
@@ -108,6 +109,23 @@ describe("fleet deep links", () => {
     expect(slugifyFleetName(undefined)).toBe("fleet");
     expect(slugifyFleetName("!!!")).toBe("fleet");
     expect(slugifyFleetName("الشَّعْب")).toBe("الشعب");
+  });
+});
+
+describe("shouldRedirectLoggedOutToLanding", () => {
+  it("redirects logged-out deep links to /landing", () => {
+    expect(shouldRedirectLoggedOutToLanding("/leaderboard")).toBe(true);
+    expect(shouldRedirectLoggedOutToLanding("/u/user-1")).toBe(true);
+    expect(shouldRedirectLoggedOutToLanding("/fleets/الشعب-id_x")).toBe(true);
+    expect(shouldRedirectLoggedOutToLanding("/discussions")).toBe(true);
+    expect(shouldRedirectLoggedOutToLanding("/no-such-page")).toBe(true);
+  });
+
+  it("leaves the root, the landing itself, and station links alone", () => {
+    expect(shouldRedirectLoggedOutToLanding("/")).toBe(false);
+    expect(shouldRedirectLoggedOutToLanding("")).toBe(false);
+    expect(shouldRedirectLoggedOutToLanding("/landing")).toBe(false);
+    expect(shouldRedirectLoggedOutToLanding("/station/station-9")).toBe(false);
   });
 });
 
