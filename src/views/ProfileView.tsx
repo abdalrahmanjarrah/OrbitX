@@ -51,9 +51,14 @@ import { getLevelFromXp, getLevelProgress, getLevelColor, getXpForLevel, getXpTo
 export default function ProfileView({
   user,
   isStudying,
+  readOnly = false,
 }: {
   user: UserData;
   isStudying?: boolean;
+  // True when viewing someone else's profile (leaderboard/search modal):
+  // same design/sections as the owner's own view, but owner-only controls
+  // (edit, logout, photo/exhibition changes, today's personal tasks) hidden.
+  readOnly?: boolean;
 }) {
   const { isAr, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
@@ -132,6 +137,11 @@ export default function ProfileView({
       "السبت",
     ];
     const todayName = DAY_NAMES[new Date().getDay()];
+    if (readOnly) {
+      // Today's schedule is personal: don't fetch (or imply) it for visitors.
+      setTasksLoading(false);
+      return;
+    }
     const fetchTodayTasks = async () => {
       try {
         const q = query(
@@ -336,7 +346,8 @@ export default function ProfileView({
           {/* Subtle Grid Pattern Overlay */}
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:10px_10px] opacity-20 pointer-events-none" />
 
-          {/* Action Buttons Top Left */}
+          {/* Action Buttons Top Left (owner only) */}
+          {!readOnly && (
           <div className="absolute top-8 left-8 flex gap-3 z-20">
             <button
               onClick={() => setIsEditing(!isEditing)}
@@ -358,6 +369,7 @@ export default function ProfileView({
               <Palette className={cn("w-5 h-5 transition-colors", theme === "amber" ? "text-amber-400 group-hover/theme:text-amber-300" : "text-gray-400 group-hover/theme:text-amber-400")} />
             </button>
           </div>
+          )}
 
           <div className="flex flex-col md:flex-row items-center gap-10 md:gap-14 relative z-10 w-full text-center md:text-right">
             {/* Avatar with Orbit */}
@@ -411,12 +423,15 @@ export default function ProfileView({
               {/* Main Avatar Avatar */}
               <div
                 className={cn(
-                  "w-36 h-36 md:w-44 md:h-44 rounded-full border-4 relative z-20 overflow-hidden cursor-pointer group/avatar max-w-full bg-[#080b1a] shrink-0",
+                  "w-36 h-36 md:w-44 md:h-44 rounded-full border-4 relative z-20 overflow-hidden group/avatar max-w-full bg-[#080b1a] shrink-0",
+                  !readOnly && "cursor-pointer",
                   isAdminView
                     ? "border-amber-400 shadow-[0_0_40px_rgba(251,191,36,0.4)]"
                     : "border-indigo-400",
                 )}
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => {
+                  if (!readOnly) fileInputRef.current?.click();
+                }}
               >
                 <input
                   type="file"
@@ -434,12 +449,14 @@ export default function ProfileView({
                   className="w-full h-full object-cover transition-transform duration-700 group-hover/avatar:scale-110"
                   referrerPolicy="no-referrer"
                 />
-                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
-                  <span className="text-xs font-bold text-white tracking-widest uppercase flex flex-col items-center gap-1">
-                    <ImageIcon size={16} />
-                    تغيير الصورة
-                  </span>
-                </div>
+                {!readOnly && (
+                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
+                    <span className="text-xs font-bold text-white tracking-widest uppercase flex flex-col items-center gap-1">
+                      <ImageIcon size={16} />
+                      تغيير الصورة
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* XP Circular Progress */}
@@ -487,7 +504,7 @@ export default function ProfileView({
 
             {/* Inner Details */}
             <div className="flex-1 space-y-5">
-              {isEditing ? (
+              {isEditing && !readOnly ? (
                 <div className="space-y-4 max-w-xl text-right ml-auto">
                   <input
                     value={displayName}
@@ -658,8 +675,10 @@ export default function ProfileView({
             ))}
           </div>
 
-          {/* Mission Progress + Today's Missions — powered by real data */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Mission Progress + Today's Missions — powered by real data.
+              Today's personal schedule is owner-only; visitors see the
+              journey card full-width. */}
+          <div className={readOnly ? "grid grid-cols-1 gap-6" : "grid grid-cols-1 md:grid-cols-2 gap-6"}>
             <div className="bg-[#080b1a]/60 backdrop-blur-xl border border-white/10 rounded-[2.5rem] p-8 overflow-hidden relative group">
               <div className="absolute top-0 left-0 w-32 h-32 bg-amber-500/10 rounded-br-full -translate-x-16 -translate-y-16 blur-2xl pointer-events-none" />
               <div className="flex items-center justify-between mb-6 gap-3">
@@ -787,6 +806,7 @@ export default function ProfileView({
               </div>
             </div>
 
+            {!readOnly && (
             <div className="bg-[#080b1a]/60 backdrop-blur-xl border border-white/10 rounded-[2.5rem] p-8 overflow-hidden relative">
               <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-bl-full translate-x-16 -translate-y-16 blur-2xl pointer-events-none" />
               <h3 className="text-lg font-bold font-display text-white flex items-center gap-3 mb-6">
@@ -871,6 +891,7 @@ export default function ProfileView({
                 )}
               </div>
             </div>
+            )}
           </div>
         </div>
 
@@ -888,22 +909,26 @@ export default function ProfileView({
                   {exhibitions.length} MEDIA LOGS
                 </p>
               </div>
-              <button
-                onClick={() => fileInputExhibitionRef.current?.click()}
-                className="w-10 h-10 bg-indigo-500/20 hover:bg-indigo-500 text-indigo-300 hover:text-white rounded-full transition-all flex items-center justify-center shadow-lg hover:shadow-[0_0_20px_theme(colors.indigo.500/50)] group/plus"
-              >
-                <Plus
-                  size={18}
-                  className="group-hover/plus:rotate-90 transition-transform"
-                />
-              </button>
-              <input
-                type="file"
-                ref={fileInputExhibitionRef}
-                onChange={handleExhibitionFileChange}
-                accept="image/*"
-                className="hidden"
-              />
+              {!readOnly && (
+                <>
+                  <button
+                    onClick={() => fileInputExhibitionRef.current?.click()}
+                    className="w-10 h-10 bg-indigo-500/20 hover:bg-indigo-500 text-indigo-300 hover:text-white rounded-full transition-all flex items-center justify-center shadow-lg hover:shadow-[0_0_20px_theme(colors.indigo.500/50)] group/plus"
+                  >
+                    <Plus
+                      size={18}
+                      className="group-hover/plus:rotate-90 transition-transform"
+                    />
+                  </button>
+                  <input
+                    type="file"
+                    ref={fileInputExhibitionRef}
+                    onChange={handleExhibitionFileChange}
+                    accept="image/*"
+                    className="hidden"
+                  />
+                </>
+              )}
             </div>
 
             <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 -mr-1">
@@ -944,6 +969,7 @@ export default function ProfileView({
                               ).toLocaleDateString("en-US")
                             : "LOG"}
                         </span>
+                        {!readOnly && (<>
                         {deletingExhibitionId === ex.id ? (
                           <div className="flex gap-2">
                             <button
@@ -979,14 +1005,20 @@ export default function ProfileView({
                             <Trash2 size={12} />
                           </button>
                         )}
+                        </>)}
                       </div>
                     </motion.div>
                   ))}
                 </div>
               ) : (
                 <div
-                  className="h-48 flex flex-col items-center justify-center text-center opacity-50 relative group cursor-pointer"
-                  onClick={() => fileInputExhibitionRef.current?.click()}
+                  className={cn(
+                    "h-48 flex flex-col items-center justify-center text-center opacity-50 relative group",
+                    !readOnly && "cursor-pointer"
+                  )}
+                  onClick={() => {
+                    if (!readOnly) fileInputExhibitionRef.current?.click();
+                  }}
                 >
                   <div className="absolute inset-0 border-2 border-dashed border-white/20 rounded-2xl group-hover:border-indigo-500/50 transition-colors" />
                   <ImageIcon
@@ -995,8 +1027,12 @@ export default function ProfileView({
                   />
                   <p className="text-xs font-mono text-gray-400">
                     NO MEDIA DETECTED
-                    <br />
-                    CLICK TO UPLOAD LOG
+                    {!readOnly && (
+                      <>
+                        <br />
+                        CLICK TO UPLOAD LOG
+                      </>
+                    )}
                   </p>
                 </div>
               )}
