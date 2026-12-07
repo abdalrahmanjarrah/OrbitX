@@ -30,6 +30,8 @@ import {
 } from "lucide-react";
 import StarBackground from "./StarBackground";
 import { isSoftwareOnlyRendering } from "../lib/graphicsTier";
+import { db } from "../firebase";
+import { collection, getDocs, limit, query } from "firebase/firestore";
 import GalaxyHero from "./GalaxyHero";
 import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../context/ThemeContext";
@@ -406,30 +408,78 @@ export default function LandingPage({
     },
   ];
 
+  // Real platform numbers for the stats strip (fall back to platform facts
+  // until/if the fetch resolves — never fabricate social proof).
+  const [liveStats, setLiveStats] = useState<{
+    users: number | null;
+    focusHours: number | null;
+  }>({ users: null, focusHours: null });
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const snap = await getDocs(
+          query(collection(db, "profiles"), limit(500))
+        );
+        if (!alive) return;
+        const docs = snap.docs.map(
+          (d) => d.data() as { totalFocusMinutes?: number }
+        );
+        const minutes = docs.reduce(
+          (sum, d) => sum + (Number(d.totalFocusMinutes) || 0),
+          0
+        );
+        setLiveStats({
+          users: docs.length,
+          focusHours: Math.round(minutes / 60),
+        });
+      } catch {
+        // keep the static fallbacks below
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const stats = [
     {
-      icon: Target,
+      icon: Users,
       color: "text-lx-brand",
       bg: "bg-lx-brand/10 border-lx-brand/20",
+      value: liveStats.users ?? 24,
+      suffix: liveStats.users != null ? "+" : "/7",
+      label:
+        liveStats.users != null
+          ? isAr
+            ? "رائد على متن OrbitX"
+            : "Astronauts aboard"
+          : isAr
+            ? "غرف دراسة لا تنام"
+            : "Study rooms never sleep",
+    },
+    {
+      icon: Clock,
+      color: "text-lx-cyan",
+      bg: "bg-lx-cyan/10 border-lx-cyan/20",
+      value: liveStats.focusHours ?? 5,
+      suffix: liveStats.focusHours != null ? "+" : "",
+      label:
+        liveStats.focusHours != null
+          ? isAr
+            ? "ساعة تركيز حقيقية"
+            : "Real focus hours"
+          : isAr
+            ? "دقائق لأول مكافأة XP"
+            : "Minutes to the first XP reward",
+    },
+    {
+      icon: Target,
+      color: "text-lx-brand-2",
+      bg: "bg-lx-brand-2/10 border-lx-brand-2/20",
       value: 100,
       suffix: "",
       label: isAr ? "مستوى حتى الأسطورة" : "Levels to legend",
-    },
-    {
-      icon: BookOpen,
-      color: "text-lx-cyan",
-      bg: "bg-lx-cyan/10 border-lx-cyan/20",
-      value: 114,
-      suffix: "",
-      label: isAr ? "سورة قرآنية كاملة" : "Full Quran surahs",
-    },
-    {
-      icon: Volume2,
-      color: "text-lx-brand-2",
-      bg: "bg-lx-brand-2/10 border-lx-brand-2/20",
-      value: 8,
-      suffix: "",
-      label: isAr ? "قرّاء مختارون" : "Selected reciters",
     },
     {
       icon: Shield,
