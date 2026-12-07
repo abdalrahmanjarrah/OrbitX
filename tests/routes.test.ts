@@ -22,7 +22,6 @@ describe("pathForTab", () => {
     expect(pathForTab("admin")).toBe("/admin");
     expect(pathForTab("search")).toBe("/search");
     expect(pathForTab("profile")).toBe("/profile");
-    expect(pathForTab("systemmap")).toBe("/systemmap");
   });
 });
 

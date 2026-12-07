@@ -24,8 +24,7 @@ export type DashboardTab =
   | "blackholes"
   | "fleets"
   | "support"
-  | "challenges"
-  | "systemmap";
+  | "challenges";
 
 const TAB_PATHS: Record<DashboardTab, string> = {
   home: "/",
@@ -40,7 +39,6 @@ const TAB_PATHS: Record<DashboardTab, string> = {
   fleets: "/fleets",
   support: "/support",
   challenges: "/challenges",
-  systemmap: "/systemmap",
 };
 
 const PATH_TO_TAB = new Map<string, DashboardTab>(

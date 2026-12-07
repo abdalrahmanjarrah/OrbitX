@@ -82,7 +82,7 @@ import {
   CheckSquare,
   Bell,
   BarChart3,
-  Search, Globe2, UserCircle, UserPlus, Map as MapIcon,
+  Search, Globe2, UserCircle, UserPlus,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import StarBackground from "../components/StarBackground";
@@ -177,7 +177,6 @@ const AwarenessView = React.lazy(() => import('./AwarenessView'));
 const ChallengesHubView = React.lazy(() => import('./ChallengesHubView'));
 const FleetsView = React.lazy(() => import('./FleetsView'));
 const UserSearchView = React.lazy(() => import('../components/UserSearchView').then((m) => ({ default: m.UserSearchView })));
-const SystemMapView = React.lazy(() => import('./SystemMapView'));
 
 export default function Dashboard({
   user,
@@ -192,7 +191,6 @@ export default function Dashboard({
   useRenderLog("Dashboard", { userEmail: user?.email });
   const isGuest = !!user?.isGuest;
   const guestAllowedTabs = ["home", "discussions", "leaderboard", "blackholes"] as const;
-  const isMapOwner = user?.email === "abdalrahmanjarrah94@gmail.com";
   const { settings: siteSettings, loadState: siteSettingsLoadState } =
     useSiteSettings();
   // Set on popstate: the next URL-sync write is a correction to an entry
@@ -211,15 +209,13 @@ export default function Dashboard({
     | "fleets"
     | "support"
     | "challenges"
-    | "systemmap"
   >(() => {
     const parsed = parseRoute(window.location.pathname).tab ?? "home";
     // Deep-link entry guard: never even mount restricted tabs from the URL
-    // (guests, non-admins on /admin, non-owners on /systemmap).
+    // (guests, non-admins on /admin).
     if (isGuest && !(guestAllowedTabs as readonly string[]).includes(parsed as string))
       return "home";
     if (parsed === "admin" && user.role !== "admin") return "home";
-    if (parsed === "systemmap" && !isMapOwner) return "home";
     return parsed;
   });
   const [activeStation, setActiveStation] = useState<string | null>(null);
@@ -396,10 +392,6 @@ export default function Dashboard({
       setActiveTab("home");
       return;
     }
-    if (tab === "systemmap" && !isMapOwner) {
-      setActiveTab("home");
-      return;
-    }
     if (tab === "admin" && user?.role !== "admin") {
       setActiveTab("home");
       return;
@@ -421,7 +413,6 @@ export default function Dashboard({
     if (tab === "fleets") activity = "يدير الأسطول المجري 🌌";
     if (tab === "support") activity = "يرفع اقتراحات للدعم الفني 📡";
     if (tab === "search") activity = "يستكشف رواد الفضاء الجدد 📡";
-    if (tab === "systemmap") activity = "يفحص خريطة النظام 🗺️";
 
     if (activityTimeoutRef.current) {
       clearTimeout(activityTimeoutRef.current);
@@ -494,14 +485,13 @@ export default function Dashboard({
     const guestBlocked =
       isGuest && !(guestAllowedTabs as readonly string[]).includes(activeTab as string);
     const adminBlocked = activeTab === "admin" && user.role !== "admin";
-    const mapBlocked = activeTab === "systemmap" && !isMapOwner;
     const disabled =
       (activeTab === "challenges" && !siteSettings.features.challenges) ||
       (activeTab === "fleets" && !siteSettings.features.fleets) ||
       (activeTab === "discussions" && !siteSettings.features.discussions) ||
       (activeTab === "blackholes" && !siteSettings.features.blackholes);
-    if (guestBlocked || adminBlocked || mapBlocked || disabled) setActiveTab("home");
-  }, [activeTab, siteSettings.features, isGuest, isMapOwner, user?.role]);
+    if (guestBlocked || adminBlocked || disabled) setActiveTab("home");
+  }, [activeTab, siteSettings.features, isGuest, user?.role]);
 
   // Early returns live BELOW every hook (rules of hooks): returning before
   // the effects above crashed the app on station entry ("Rendered fewer
@@ -649,7 +639,6 @@ export default function Dashboard({
                   {!isGuest && <NavPill icon={<Calendar size={14} />} label={t("nav.schedule", "الجدول")} active={activeTab === "schedule"} onClick={() => handleTabChange("schedule")} className="tour-step-schedule" />}
                   {!isGuest && siteSettings.features.challenges && <NavPill icon={<Swords size={14} />} label={t("nav.challenges", "النزالات")} active={activeTab === "challenges"} onClick={() => handleTabChange("challenges")} />}
                   {siteSettings.features.blackholes && <NavPill icon={<Target size={14} />} label={t("nav.blackholes", "الثقوب السوداء")} active={activeTab === "blackholes"} onClick={() => handleTabChange("blackholes")} />}
-                  {isMapOwner && <NavPill icon={<MapIcon size={14} />} label={t("nav.systemmap", "خريطة النظام")} active={activeTab === "systemmap"} onClick={() => handleTabChange("systemmap")} />}
                 </>
               )}
               {currentCategory === "community" && (
@@ -904,11 +893,6 @@ export default function Dashboard({
                   />
                 </FeatureBoundary>
               )}
-              {activeTab === "systemmap" && isMapOwner && (
-                <FeatureBoundary name="systemmap">
-                  <SystemMapView />
-                </FeatureBoundary>
-              )}
             </React.Suspense>
           </motion.div>
         </AnimatePresence>
@@ -941,7 +925,6 @@ export default function Dashboard({
                   {!isGuest && <MobileNavPill icon={<Calendar size={14} />} label={t("nav.schedule", "الجدول")} active={activeTab === "schedule"} onClick={() => handleTabChange("schedule")} />}
                   {!isGuest && siteSettings.features.challenges && <MobileNavPill icon={<Swords size={14} />} label={t("nav.challenges", "النزالات")} active={activeTab === "challenges"} onClick={() => handleTabChange("challenges")} className="tour-step-challenges-mobile" />}
                   {siteSettings.features.blackholes && <MobileNavPill icon={<Target size={14} />} label={t("nav.blackholes", "الثقوب السوداء")} active={activeTab === "blackholes"} onClick={() => handleTabChange("blackholes")} />}
-                  {isMapOwner && <MobileNavPill icon={<MapIcon size={14} />} label={t("nav.systemmap", "خريطة النظام")} active={activeTab === "systemmap"} onClick={() => handleTabChange("systemmap")} />}
                 </>
             )}
             {/* ... Mobile Sub-nav for others ... */}
