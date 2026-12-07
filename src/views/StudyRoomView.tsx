@@ -580,7 +580,7 @@ function StudyRoomContent({
       </AnimatePresence>
 
       {/* Task Bar / Info Badge */}
-      <div className="z-10 px-8 py-2 max-w-5xl mx-auto -mt-2 space-y-2">
+      <div className="relative z-30 px-8 py-2 max-w-5xl mx-auto -mt-2 space-y-2">
         <div className="w-full bg-space-dark/80 backdrop-blur-xl border border-white/5 rounded-full px-6 py-2 flex items-center justify-between shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
           <div className={cn("flex items-center gap-3", room.timerStatus === "focus" ? "text-cyan-400" : room.timerStatus === "break" ? "text-teal-400" : "text-gray-500")}>
             <div className={cn("p-1 rounded-full", room.timerStatus === "focus" ? "bg-cyan-500/20" : room.timerStatus === "break" ? "bg-teal-500/20" : "bg-white/10")}>
