@@ -225,6 +225,7 @@
   // procedural scene allocation so a capture never observes unseeded geometry.
   var videoParams = new URLSearchParams(location.search);
   var videoMode = videoParams.get('video') === '1';
+  var liteMode = videoParams.get('lite') === '1'; // parent-driven light mode (weaker devices): 1x pixels, no bloom
   function videoParamInt(name, fallback) {
     var value = Number(videoParams.get(name));
     return Number.isSafeInteger(value) && value > 0 ? value : fallback;
@@ -829,7 +830,7 @@
   var outputWidth = videoMode ? videoConfig.width : window.innerWidth;
   var outputHeight = videoMode ? videoConfig.height : window.innerHeight;
   var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
-  renderer.setPixelRatio(videoMode ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(videoMode || liteMode ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(outputWidth, outputHeight);
   renderer.toneMapping = THREE.NoToneMapping; // tone-mapped AFTER bloom via a final ACES pass instead
   var scene = new THREE.Scene();
@@ -1101,7 +1102,7 @@
   try {
     composer = new THREE.EffectComposer(renderer);
     composer.addPass(new THREE.RenderPass(scene, camera));
-    composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(outputWidth, outputHeight), BLOOM.strength, BLOOM.radius, BLOOM.threshold));
+    if (!liteMode) composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(outputWidth, outputHeight), BLOOM.strength, BLOOM.radius, BLOOM.threshold));
     // tone-map AFTER bloom (ACES + gamma) so bright cores compress to colour instead of clipping to white
     composer.addPass(new THREE.ShaderPass({
       uniforms: { tDiffuse: { value: null }, uExposure: { value: TONE.exposure } },
@@ -3927,7 +3928,7 @@
       solarComposer.addPass(new THREE.RenderPass(solarScene, solarCamera));
       // high threshold: the Sun blooms, planets get a whisper, dim twinkle stars stay OUT of the
       // bloom mips (sub-threshold sparkles are what caused RGB confetti in the past)
-      solarComposer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(outputWidth, outputHeight), 0.42, 0.38, 0.93)); // restrained: the Sun glows without whiting out at distance
+      if (!liteMode) solarComposer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(outputWidth, outputHeight), 0.42, 0.38, 0.93)); // restrained: the Sun glows without whiting out at distance
       solarComposer.addPass(new THREE.ShaderPass(THREE.CopyShader));
       solarComposer.setSize(outputWidth, outputHeight);
     } catch (e) { solarComposer = null; }
@@ -3939,7 +3940,7 @@
     try {
       skyComposer = new THREE.EffectComposer(renderer);
       skyComposer.addPass(new THREE.RenderPass(skyScene, skyCamera));
-      skyComposer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(outputWidth, outputHeight), 0.7, 0.6, 0.15));
+      if (!liteMode) skyComposer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(outputWidth, outputHeight), 0.7, 0.6, 0.15));
       skyComposer.addPass(new THREE.ShaderPass(THREE.CopyShader)); // final output pass — UnrealBloomPass alone renders black to screen
       skyComposer.setSize(outputWidth, outputHeight);
     } catch (e) { skyComposer = null; }
@@ -4777,6 +4778,20 @@
   }
   function startLoop() { if (rafId == null && !document.hidden) rafId = requestAnimationFrame(frame); }
   document.addEventListener('visibilitychange', function () { perfLast = 0; solarFrameLast = 0; resetSolarPerformanceWatchdog(); startLoop(); }); // reset frame clocks so resume gaps do not enter animation timing
+  // Parent bridge: pause the render loop while the hero is scrolled out of
+  // view (frees the GPU for the rest of the page), resume on return.
+  window.__orbitxGalaxyPaused = false;
+  window.addEventListener('message', function (e) {
+    if (!e.data || typeof e.data !== 'object') return;
+    if (e.data.type === 'orbitx-galaxy-pause') {
+      window.__orbitxGalaxyPaused = true;
+      if (rafId != null) { cancelAnimationFrame(rafId); rafId = null; }
+    } else if (e.data.type === 'orbitx-galaxy-resume') {
+      window.__orbitxGalaxyPaused = false;
+      perfLast = 0; solarFrameLast = 0; resetSolarPerformanceWatchdog();
+      startLoop();
+    }
+  });
   function applyOutputSize() {
     outputWidth = videoMode ? videoConfig.width : window.innerWidth;
     outputHeight = videoMode ? videoConfig.height : window.innerHeight;
