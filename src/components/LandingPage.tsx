@@ -88,25 +88,34 @@ function CountUp({ target, suffix = "" }: { target: number; suffix?: string }) {
   const isInView = useInView(ref, { once: true, margin: "-100px" });
 
   useEffect(() => {
-    if (isInView) {
-      let active = true;
-      const dur = 2000;
-      let startTimestamp: number;
-      const step = (ts: number) => {
-        if (!active) return;
-        if (!startTimestamp) startTimestamp = ts;
-        const p = Math.min((ts - startTimestamp) / dur, 1);
-        const ease = 1 - Math.pow(1 - p, 4); // Quartic ease out
-        setCount(Math.floor(ease * target));
-        if (p < 1) {
-          requestAnimationFrame(step);
-        }
-      };
-      requestAnimationFrame(step);
-      return () => {
-        active = false;
-      };
+    if (!isInView) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setCount(target);
+      return;
     }
+    let active = true;
+    const dur = 2000;
+    let startTimestamp: number;
+    const step = (ts: number) => {
+      if (!active) return;
+      if (!startTimestamp) startTimestamp = ts;
+      const p = Math.min((ts - startTimestamp) / dur, 1);
+      const ease = 1 - Math.pow(1 - p, 4); // Quartic ease out
+      setCount(Math.floor(ease * target));
+      if (p < 1) {
+        requestAnimationFrame(step);
+      }
+    };
+    requestAnimationFrame(step);
+    // rAF can stall entirely (background tab / battery saver) — guarantee
+    // the final number lands shortly after the animation window.
+    const fallback = setTimeout(() => {
+      if (active) setCount(target);
+    }, dur + 400);
+    return () => {
+      active = false;
+      clearTimeout(fallback);
+    };
   }, [isInView, target]);
 
   return (
