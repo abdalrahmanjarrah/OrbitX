@@ -479,15 +479,20 @@ export default function Dashboard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
-  // If the active tab's feature was turned off in site settings, fall back home.
+  // Fall back home when the active tab is unavailable: feature toggled off,
+  // a guest-only restriction, or owner-only system map. This also covers
+  // deep-linked initial tabs (the URL is parsed before any click guard).
   useEffect(() => {
+    const guestBlocked =
+      isGuest && !(guestAllowedTabs as readonly string[]).includes(activeTab as string);
+    const mapBlocked = activeTab === "systemmap" && !isMapOwner;
     const disabled =
       (activeTab === "challenges" && !siteSettings.features.challenges) ||
       (activeTab === "fleets" && !siteSettings.features.fleets) ||
       (activeTab === "discussions" && !siteSettings.features.discussions) ||
       (activeTab === "blackholes" && !siteSettings.features.blackholes);
-    if (disabled) setActiveTab("home");
-  }, [activeTab, siteSettings.features]);
+    if (guestBlocked || mapBlocked || disabled) setActiveTab("home");
+  }, [activeTab, siteSettings.features, isGuest, isMapOwner]);
 
   return (
     <div className="min-h-screen relative flex flex-col font-sans overflow-x-hidden selection:bg-indigo-500/30 selection:text-indigo-200" dir={isAr ? "rtl" : "ltr"}>
