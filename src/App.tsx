@@ -174,7 +174,7 @@ const QuranPlayer = lazy(() => import("./views/QuranPlayer"));
 const MissionRoleWizard = lazy(() =>
   import("./views/MissionRoleWizard"),
 );
-const WhatsNewModal = lazy(() => import("./components/WhatsNewModal"));
+
 const LevelUpEffects = lazy(() => import("./components/LevelUpEffects"));
 
 
@@ -1104,11 +1104,6 @@ function App() {
       <Suspense fallback={null}>
         <Dashboard user={userData} onLogout={logout} onLogin={handleLogin} />
       </Suspense>
-      {showWhatsNew && (
-        <Suspense fallback={null}>
-          <WhatsNewModal />
-        </Suspense>
-      )}
       {userData && previousXpRef.current !== null && (
         <Suspense fallback={null}>
           <LevelUpEffects
@@ -1123,7 +1118,6 @@ function App() {
 }
 
 const GlobalAdminAlert = lazy(() => import("./views/GlobalAdminAlert"));
-const GlobalAppUpdates = lazy(() => import("./views/GlobalAppUpdates"));
 
 export default function WrappedApp() {
   const [authUser] = useAuthState(auth);
@@ -1137,9 +1131,6 @@ export default function WrappedApp() {
         <>
           <Suspense fallback={null}>
             <GlobalAdminAlert />
-          </Suspense>
-          <Suspense fallback={null}>
-            <GlobalAppUpdates />
           </Suspense>
         </>
       )}

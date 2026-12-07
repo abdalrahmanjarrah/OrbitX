@@ -147,9 +147,6 @@ export default function AdminView({
   const [recentAlerts, setRecentAlerts] = useState<any[]>([]);
   const [recentUpdates, setRecentUpdates] = useState<any[]>([]);
   const [announcementText, setAnnouncementText] = useState("");
-  const [updateTitle, setUpdateTitle] = useState("");
-  const [updateVersion, setUpdateVersion] = useState("");
-  const [updateDescription, setUpdateDescription] = useState("");
   const [replySuggestionId, setReplySuggestionId] = useState<string | null>(null);
   const [suggestionReplyText, setSuggestionReplyText] = useState("");
   const [section, setSection] = useState<"overview" | "users" | "broadcast" | "system" | "settings">("overview");
@@ -219,28 +216,6 @@ export default function AdminView({
       showToast(isAr ? "تم إطلاق تنبيه الطوارئ!" : "EMERGENCY ALERT dispatched!", "warning");
     } catch (e) {
       handleFirestoreError(e, OperationType.CREATE, "admin_alerts");
-    }
-  };
-
-  const handlePublishUpdate = async () => {
-    if (!updateTitle.trim() || !updateDescription.trim()) {
-      showToast("الرجاء إدخال عنوان التحديث والوصف لمتابعة النشر!", "warning");
-      return;
-    }
-    try {
-      await addDoc(collection(db, "app_updates"), {
-        title: updateTitle.trim(),
-        version: updateVersion.trim() || "تحديث للمنظومة الكونية 🚀",
-        description: updateDescription.trim(),
-        timestamp: Date.now(),
-        adminId: user.uid,
-      });
-      setUpdateTitle("");
-      setUpdateVersion("");
-      setUpdateDescription("");
-      showToast("🎉 تم نشر وتعميم التحديث الجديد بنجاح على جميع الأعضاء!", "success");
-    } catch (e) {
-      handleFirestoreError(e, OperationType.CREATE, "app_updates");
     }
   };
 
@@ -1017,41 +992,6 @@ export default function AdminView({
                 className="px-5 py-2.5 rounded-xl font-bold text-sm bg-red-500/15 border border-red-400/40 text-red-300 hover:bg-red-500/25 transition-all inline-flex items-center gap-2 min-h-[44px]"
               >
                 <AlertTriangle size={16} /> {isAr ? "إطلاق تنبيه طارئ" : "Trigger emergency alert"}
-              </button>
-            </div>
-          </div>
-
-          <div className={adminCard}>
-            <h3 className="text-lg font-black font-display text-white flex items-center gap-2 mb-2">
-              <Zap size={18} className="text-fuchsia-300" />
-              {isAr ? "نشر تحديث للمنصة" : "Publish Platform Update"}
-            </h3>
-            <p className="text-xs text-gray-500 mb-4">
-              {isAr
-                ? "سيظهر هذا التحديث لجميع المستخدمين في منتصف الشاشة، ولن يتكرر بمجرد إغلاقه."
-                : "This update pops up for all users once, in the center of the screen."}
-            </p>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-update-title">
-                  {isAr ? "عنوان التحديث" : "Update title"}
-                </label>
-                <input id="admin-update-title" type="text" value={updateTitle} onChange={(e) => setUpdateTitle(e.target.value)} placeholder={isAr ? "مثال: إضافة قسم جديد" : "e.g. New section added"} className={adminInput} />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-update-version">
-                  {isAr ? "رقم الإصدار" : "Version"}
-                </label>
-                <input id="admin-update-version" type="text" value={updateVersion} onChange={(e) => setUpdateVersion(e.target.value)} placeholder={isAr ? "مثال: الإصدار الجديد v2.1.0" : "e.g. New release v2.1.0"} className={adminInput} />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-update-desc">
-                  {isAr ? "مميزات التحديث (كل ميزة بسطر جديد)" : "Features (one per line)"}
-                </label>
-                <textarea id="admin-update-desc" value={updateDescription} onChange={(e) => setUpdateDescription(e.target.value)} placeholder={isAr ? "مثال:\n• أصلحنا مشكلة كذا\n• أضفنا ميزة كذا" : "e.g.\n• Fixed issue X\n• Added feature Y"} className={cn(adminInput, "min-h-[120px] leading-relaxed resize-y")} />
-              </div>
-              <button type="button" onClick={handlePublishUpdate} className={adminPrimaryBtn}>
-                <Zap size={16} /> {isAr ? "نشر التحديث للجميع" : "Publish update"}
               </button>
             </div>
           </div>
