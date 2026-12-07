@@ -574,7 +574,7 @@ export default function Dashboard({
              : "bg-space-dark/40 backdrop-blur-md border-transparent shadow-[0_8px_32px_rgba(0,0,0,0.3)]"
         )}
       >
-        <div className="flex items-center">
+        <div className="flex items-center min-w-0">
             {/* Desktop Animated Logo */}
             <div className="hidden md:flex items-center gap-2 pr-2 pl-6 cursor-pointer group" onClick={() => handleTabChange("home")}>
               <div className="relative flex items-center justify-center w-8 h-8">
@@ -622,27 +622,27 @@ export default function Dashboard({
             </div>
 
             {/* Mobile Title View */}
-            <div className="md:hidden flex items-center gap-2 pr-3">
-              <div className="relative flex items-center justify-center w-6 h-6">
+            <div className="md:hidden flex items-center gap-2 pr-3 min-w-0">
+              <div className="relative flex items-center justify-center w-6 h-6 shrink-0">
                 <div className="absolute inset-0 border-2 border-indigo-500/30 rounded-full"></div>
                 <div className="absolute inset-0 border-2 border-transparent border-t-indigo-400 border-l-fuchsia-400 rounded-full animate-[spin_4s_linear_infinite]"></div>
                 <div className="absolute inset-0.5 border-2 border-transparent border-b-cyan-400 border-r-indigo-400 rounded-full animate-[spin_3s_linear_infinite_reverse]"></div>
                 <div className="absolute w-1.5 h-1.5 bg-white rounded-full shadow-[0_0_10px_rgba(255,255,255,0.8)] z-10" />
               </div>
-              <span className="font-display font-black text-white text-[16px] drop-shadow-[0_0_8px_rgba(255,255,255,0.4)] tracking-wide uppercase">
-                {currentCategory === 'focus' ? <>Orbit<span className="text-transparent bg-clip-text bg-gradient-to-l from-indigo-400 to-fuchsia-400">X</span> Focus</> : (currentCategory === 'community' ? <>Orbit<span className="text-transparent bg-clip-text bg-gradient-to-l from-indigo-400 to-fuchsia-400">X</span> Social</> : <>Orbit<span className="text-transparent bg-clip-text bg-gradient-to-l from-indigo-400 to-fuchsia-400">X</span> Profile</>)}
+              <span className="font-display font-black text-white text-[16px] drop-shadow-[0_0_8px_rgba(255,255,255,0.4)] tracking-wide uppercase whitespace-nowrap truncate">
+                Orbit<span className="text-transparent bg-clip-text bg-gradient-to-l from-indigo-400 to-fuchsia-400">X</span>
               </span>
             </div>
         </div>
 
-        <div className="flex items-center justify-end gap-3 pl-1">
+        <div className="flex items-center justify-end gap-1.5 sm:gap-3 pl-1 shrink-0">
           {/* Language Toggle */}
           <button
             onClick={() => {
               toggleLanguage();
               playSound("timer");
             }}
-            className="p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-colors flex items-center justify-center relative group"
+            className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-colors flex items-center justify-center relative group"
             title={lang === "ar" ? "Switch to English" : "العربية"}
           >
             <Globe2 size={18} className={cn(lang === "en" ? "text-indigo-400 animate-pulse" : "text-gray-400")} />
@@ -657,7 +657,7 @@ export default function Dashboard({
               setRunTour(true);
               playSound("timer");
             }}
-            className="p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-colors flex items-center justify-center relative group"
+            className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-colors flex items-center justify-center relative group"
             title={t("top.tour", "بدء الجولة الإرشادية")}
           >
             <Info size={18} />
@@ -678,7 +678,7 @@ export default function Dashboard({
           {!isGuest && (
             <button
               onClick={handleInviteCopy}
-              className="p-2 hover:bg-white/10 text-gray-400 hover:text-fuchsia-400 rounded-full transition-colors flex items-center justify-center relative group"
+              className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-fuchsia-400 rounded-full transition-colors flex items-center justify-center relative group"
               title={isAr ? "ادعُ صديقاً إلى المجرة" : "Invite a friend to the galaxy"}
             >
               <UserPlus size={18} className="group-hover:scale-110 transition-transform" />
@@ -692,7 +692,7 @@ export default function Dashboard({
           )}
 
           <div
-            className="tour-step-stats flex items-center gap-2.5 bg-gradient-to-r from-indigo-500/10 to-transparent hover:bg-indigo-500/20 transition-all border border-indigo-500/20 rounded-full p-1 pl-3 cursor-pointer backdrop-blur-xl group"
+            className="tour-step-stats flex items-center gap-1.5 sm:gap-2.5 bg-gradient-to-r from-indigo-500/10 to-transparent hover:bg-indigo-500/20 transition-all border border-indigo-500/20 rounded-full p-1 pl-1 sm:pl-3 cursor-pointer backdrop-blur-xl group"
             onClick={() => handleTabChange("profile")}
           >
             <div className="hidden md:flex flex-col gap-0.5">
