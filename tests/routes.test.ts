@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { parseRoute, pathForTab, pathForDiscussion } from "../src/lib/routes";
+import {
+  parseRoute,
+  pathForTab,
+  pathForDiscussion,
+  pathForFleet,
+} from "../src/lib/routes";
 
 describe("pathForTab", () => {
   it("maps every dashboard tab to its own path", () => {
@@ -62,6 +67,23 @@ describe("parseRoute", () => {
       discussionId: undefined,
       landing: undefined,
     });
+  });
+});
+
+describe("fleet deep links", () => {
+  it("parses per-fleet paths", () => {
+    const parsed = parseRoute("/fleets/fleet-7");
+    expect(parsed.tab).toBe("fleets");
+    expect(parsed.fleetId).toBe("fleet-7");
+    expect(parseRoute("/fleets").fleetId).toBeUndefined();
+    expect(parseRoute("/fleets").tab).toBe("fleets");
+  });
+
+  it("builds fleet paths and falls back to the tab path", () => {
+    expect(pathForFleet("fleet-7")).toBe("/fleets/fleet-7");
+    expect(pathForFleet(null)).toBe("/fleets");
+    expect(pathForFleet(undefined)).toBe("/fleets");
+    expect(pathForFleet("")).toBe("/fleets");
   });
 });
 

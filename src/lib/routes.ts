@@ -55,11 +55,16 @@ export function pathForDiscussion(discussionId: string | null | undefined): stri
   return discussionId ? `/discussions/${discussionId}` : "/discussions";
 }
 
+export function pathForFleet(fleetId: string | null | undefined): string {
+  return fleetId ? `/fleets/${fleetId}` : "/fleets";
+}
+
 export interface ParsedRoute {
   tab?: DashboardTab;
   userId?: string;
   stationId?: string;
   discussionId?: string;
+  fleetId?: string;
   landing?: boolean;
 }
 
@@ -70,6 +75,7 @@ export function parseRoute(pathname: string): ParsedRoute {
     userId: undefined,
     stationId: undefined,
     discussionId: undefined,
+    fleetId: undefined,
     landing: undefined,
   };
   if (clean === "/landing") return { ...empty, landing: true };
@@ -78,6 +84,9 @@ export function parseRoute(pathname: string): ParsedRoute {
   if (seg[0] === "station" && seg[1]) return { ...empty, stationId: seg[1] };
   if (seg[0] === "discussions" && seg[1]) {
     return { ...empty, tab: "discussions", discussionId: seg[1] };
+  }
+  if (seg[0] === "fleets" && seg[1]) {
+    return { ...empty, tab: "fleets", fleetId: seg[1] };
   }
   const tab = PATH_TO_TAB.get(clean);
   return tab ? { ...empty, tab } : empty;

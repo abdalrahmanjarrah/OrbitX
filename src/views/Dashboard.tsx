@@ -3,7 +3,12 @@ const Joyride = React.lazy(() =>
 );
 import { playSound } from "../lib/sound";
 import { useSiteSettings } from "../lib/siteSettings";
-import { parseRoute, pathForTab, pathForDiscussion } from "../lib/routes";
+import {
+  parseRoute,
+  pathForTab,
+  pathForDiscussion,
+  pathForFleet,
+} from "../lib/routes";
 import { useRenderLog } from "../firebaseDebug";
 /**
  * @license
@@ -272,6 +277,9 @@ export default function Dashboard({
   const [discussionId, setDiscussionId] = useState<string | null>(
     () => parseRoute(window.location.pathname).discussionId ?? null
   );
+  const [fleetId, setFleetId] = useState<string | null>(
+    () => parseRoute(window.location.pathname).fleetId ?? null
+  );
   const [runTour, setRunTour] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const activityTimeoutRef = useRef<any>(null);
@@ -455,11 +463,13 @@ export default function Dashboard({
         ? `/u/${selectedUserId}`
         : discussionId
           ? pathForDiscussion(discussionId)
-          : pathForTab(activeTab);
+          : fleetId
+            ? pathForFleet(fleetId)
+            : pathForTab(activeTab);
     if (window.location.pathname !== desired) {
       window.history.pushState({}, "", desired);
     }
-  }, [activeTab, activeStation, selectedUserId, discussionId]);
+  }, [activeTab, activeStation, selectedUserId, discussionId, fleetId]);
 
   // Back/forward: restore the view encoded in the URL.
   useEffect(() => {
@@ -472,6 +482,7 @@ export default function Dashboard({
       setActiveStation(null);
       setSelectedUserId(parsed.userId ?? null);
       setDiscussionId(parsed.discussionId ?? null);
+      setFleetId(parsed.fleetId ?? null);
       if (parsed.tab && parsed.tab !== activeTab) handleTabChange(parsed.tab);
     };
     window.addEventListener("popstate", onPop);
@@ -813,7 +824,11 @@ export default function Dashboard({
               )}
               {activeTab === "fleets" && (
                 <FeatureBoundary name="fleets">
-                  <FleetsView user={user} />
+                  <FleetsView
+                    user={user}
+                    initialFleetId={fleetId ?? undefined}
+                    onFleetChange={setFleetId}
+                  />
                 </FeatureBoundary>
               )}
               {activeTab === "systemmap" && isMapOwner && (

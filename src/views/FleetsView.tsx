@@ -183,7 +183,15 @@ import NavLink from "./NavLink";
 import BlackHolesView from "./BlackHolesView";
 import { useLanguage } from "../context/LanguageContext";
 
-export default function FleetsView({ user }: { user: UserData }) {
+export default function FleetsView({
+  user,
+  initialFleetId,
+  onFleetChange,
+}: {
+  user: UserData;
+  initialFleetId?: string;
+  onFleetChange?: (id: string | null) => void;
+}) {
   const { isAr, t } = useLanguage();
   const [isConfirmingDisband, setIsConfirmingDisband] = useState(false);
   const [isConfirmingLeave, setIsConfirmingLeave] = useState(false);
@@ -226,6 +234,51 @@ export default function FleetsView({ user }: { user: UserData }) {
       isMounted = false;
     };
   }, [user.fleetInvites, user.fleetId]);
+
+  // Deep link: open the fleet named by the URL (/fleets/<id>) once lists load.
+  const appliedFleetLinkRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialFleetId) {
+      appliedFleetLinkRef.current = null;
+      return;
+    }
+    if (appliedFleetLinkRef.current === initialFleetId) return;
+    if (initialFleetId === user.fleetId || initialFleetId === activeFleet?.id) {
+      appliedFleetLinkRef.current = initialFleetId;
+      return;
+    }
+    const known =
+      allFleets.find((f) => f.id === initialFleetId) ||
+      invitedFleets.find((f) => f.id === initialFleetId);
+    if (known) {
+      setFleetToJoin(known);
+      appliedFleetLinkRef.current = initialFleetId;
+      return;
+    }
+    if (allFleets.length === 0 && invitedFleets.length === 0) return; // lists not loaded yet
+    // Not in the loaded lists — one direct fetch attempt.
+    appliedFleetLinkRef.current = initialFleetId;
+    let alive = true;
+    getDoc(doc(db, "fleets", initialFleetId))
+      .then((snap) => {
+        if (alive && snap.exists()) {
+          setFleetToJoin({ id: snap.id, ...snap.data() } as Fleet);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [initialFleetId, allFleets, invitedFleets, user.fleetId, activeFleet?.id]);
+
+  // Report the open fleet upward for URL sync (/fleets/<id>).
+  const prevReportedFleetIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = fleetToJoin?.id ?? activeFleet?.id ?? null;
+    if (id === prevReportedFleetIdRef.current) return;
+    prevReportedFleetIdRef.current = id;
+    onFleetChange?.(id);
+  }, [fleetToJoin, activeFleet, onFleetChange]);
 
   const handleAcceptInvite = async (fleetId: string) => {
     try {
