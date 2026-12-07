@@ -223,6 +223,7 @@ export default function NotificationsDropdown({
     loadReadGlobalNotifs(userId),
   );
   const [isOpen, setIsOpen] = useState(false);
+  const [friendBusyIds, setFriendBusyIds] = useState<Set<string>>(new Set());
   const prevUnreadCountRef = useRef(0);
 
   useEffect(() => {
@@ -297,6 +298,8 @@ export default function NotificationsDropdown({
   };
 
   const handleAcceptFriendRequest = async (notif: any) => {
+    if (friendBusyIds.has(notif.id)) return;
+    setFriendBusyIds((prev) => new Set(prev).add(notif.id));
     try {
       const batch = writeBatch(db);
       const myFriendRef = doc(db, "users", userId, "friends", notif.senderId);
@@ -308,8 +311,8 @@ export default function NotificationsDropdown({
         userId,
       );
 
-      batch.set(myFriendRef, { timestamp: serverTimestamp() });
-      batch.set(otherFriendRef, { timestamp: serverTimestamp() });
+      batch.set(myFriendRef, { status: "accepted", timestamp: serverTimestamp() });
+      batch.set(otherFriendRef, { status: "accepted", timestamp: serverTimestamp() });
       batch.update(doc(db, "users", userId), { friendsCount: increment(1) });
       batch.update(doc(db, "users", notif.senderId), {
         friendsCount: increment(1),
@@ -334,13 +337,23 @@ export default function NotificationsDropdown({
       showToast("تم قبول طلب الصداقة! أنتم الآن رفقاء فضاء.", "success");
     } catch (e) {
       console.error(e);
+    } finally {
+      setFriendBusyIds((prev) => { const next = new Set(prev); next.delete(notif.id); return next; });
     }
   };
 
-  const handleDeclineFriendRequest = async (notifId: string) => {
+  const handleDeclineFriendRequest = async (notif: any) => {
+    if (friendBusyIds.has(notif.id)) return;
+    setFriendBusyIds((prev) => new Set(prev).add(notif.id));
     try {
-      await deleteDoc(doc(db, "users", userId, "notifications", notifId));
-    } catch (e) {}
+      await deleteDoc(doc(db, "users", userId, "notifications", notif.id));
+      // Clear the sender's pending marker so their button re-enables.
+      if (notif.senderId) {
+        deleteDoc(doc(db, "users", notif.senderId, "friends", userId)).catch(() => {});
+      }
+    } catch (e) {} finally {
+      setFriendBusyIds((prev) => { const next = new Set(prev); next.delete(notif.id); return next; });
+    }
   };
 
   return (
@@ -416,20 +429,22 @@ export default function NotificationsDropdown({
                         <p className="text-xs text-gray-300">{n.content}</p>
                         <div className="flex gap-2">
                           <button
+                            disabled={friendBusyIds.has(n.id)}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleAcceptFriendRequest(n);
                             }}
-                            className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold py-1 rounded-lg transition-colors"
+                            className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2 min-h-[44px] rounded-lg transition-all hover:scale-[1.03] active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
                           >
                             قبول
                           </button>
                           <button
+                            disabled={friendBusyIds.has(n.id)}
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleDeclineFriendRequest(n.id);
+                              handleDeclineFriendRequest(n);
                             }}
-                            className="flex-1 bg-white/5 hover:bg-white/10 text-gray-400 text-[10px] font-bold py-1 rounded-lg transition-colors"
+                            className="flex-1 bg-white/5 hover:bg-white/10 text-gray-400 text-xs font-bold py-2 min-h-[44px] rounded-lg transition-all hover:scale-[1.03] active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
                           >
                             إلغاء
                           </button>

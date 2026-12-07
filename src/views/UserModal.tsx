@@ -175,6 +175,8 @@ export default function UserModal({
 }) {
   const [userData, setUserData] = useState<UserData | null>(null);
   const [isFriend, setIsFriend] = useState(false);
+  const [requestSent, setRequestSent] = useState(false);
+  const [friendBusy, setFriendBusy] = useState(false);
   const [myFleet, setMyFleet] = useState<Fleet | null>(null);
   const [showChallengeModal, setShowChallengeModal] = useState(false);
   const [challengeDuration, setChallengeDuration] = useState(25);
@@ -215,7 +217,10 @@ export default function UserModal({
       else onClose?.();
     });
     getDoc(doc(db, "users", currentUserId, "friends", userId)).then((snap) => {
-      if (isMounted) setIsFriend(snap.exists());
+      if (!isMounted || !snap.exists()) return;
+      const data = snap.data() as { status?: string };
+      if (data.status === "pending") setRequestSent(true);
+      else setIsFriend(true);
     });
     return () => {
       isMounted = false;
@@ -260,12 +265,13 @@ export default function UserModal({
   };
 
   const handleSendFriendRequest = async () => {
-    if (!userData || !currentUser) return;
+    if (!userData || !currentUser || friendBusy) return;
     if (currentUser.isGuest) {
       showToast("وضع المشاهدة — هذه الإجراءات تتطلب حساباً مسجلاً.", "warning");
       return;
     }
 
+    setFriendBusy(true);
     try {
       if (isFriend) {
         const batch = writeBatch(db);
@@ -276,9 +282,18 @@ export default function UserModal({
         });
         batch.update(doc(db, "users", userId), { friendsCount: increment(-1) });
         await batch.commit();
+        setIsFriend(false);
+        setRequestSent(false);
         showToast("تم إلغاء الصداقة", "info");
-      } else {
-        await addDoc(collection(db, "users", userId, "notifications"), {
+      } else if (!requestSent) {
+        // Pending marker on MY side (so the button stays "sent" across
+        // visits) + the request notification on their side, atomically.
+        const batch = writeBatch(db);
+        batch.set(doc(db, "users", currentUserId, "friends", userId), {
+          status: "pending",
+          timestamp: serverTimestamp(),
+        });
+        batch.set(doc(collection(db, "users", userId, "notifications")), {
           type: "friend_request",
           senderId: currentUserId,
           senderName: currentUser.displayName,
@@ -287,10 +302,14 @@ export default function UserModal({
           read: false,
           timestamp: serverTimestamp(),
         });
+        await batch.commit();
+        setRequestSent(true);
         showToast("تم إرسال طلب الصداقة بنجاح!", "success");
       }
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, "friend_request");
+    } finally {
+      setFriendBusy(false);
     }
   };
 
@@ -317,15 +336,18 @@ export default function UserModal({
             <div className="flex flex-wrap justify-center md:justify-end gap-4">
               <button
                 onClick={handleSendFriendRequest}
+                disabled={friendBusy || (!isFriend && requestSent)}
                 className={cn(
-                  "px-6 py-2 rounded-xl font-bold transition-all text-sm flex items-center gap-2",
+                  "px-6 py-2 rounded-xl font-bold transition-all text-sm flex items-center gap-2 min-h-[44px]",
                   isFriend
                     ? "bg-white/5 border border-white/10 hover:bg-white/10"
-                    : "bg-indigo-500 hover:bg-indigo-700"
+                    : requestSent
+                      ? "bg-white/5 border border-white/10 text-gray-300 cursor-default"
+                      : "bg-indigo-500 hover:bg-indigo-700"
                 )}
               >
-                {isFriend ? <Users size={16} /> : <Plus size={16} />}
-                {isFriend ? "إلغاء الصداقة" : "إرسال طلب صداقة"}
+                {isFriend ? <Users size={16} /> : requestSent ? <CheckCircle size={16} /> : <Plus size={16} />}
+                {isFriend ? "إلغاء الصداقة" : requestSent ? "تم إرسال الطلب" : "إرسال طلب صداقة"}
               </button>
               <button
                 onClick={() => setShowChallengeModal(true)}
