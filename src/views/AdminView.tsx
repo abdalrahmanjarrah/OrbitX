@@ -530,6 +530,11 @@ export default function AdminView({
     </button>
   );
 
+  // Defense in depth: never render the panel for non-admins, however it was
+  // reached (deep link, stale state, future routing changes). Data/actions
+  // are also RLS-gated server-side; this keeps the UI itself clean.
+  if (user.role !== "admin") return null;
+
   const adminCard = "bg-[#080b1a]/70 backdrop-blur-xl border border-white/10 rounded-[2rem] p-6";
   const adminInput =
     "w-full bg-[#0a0f25] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-400 transition-colors";

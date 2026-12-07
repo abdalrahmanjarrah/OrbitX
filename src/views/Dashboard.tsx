@@ -209,7 +209,16 @@ export default function Dashboard({
     | "support"
     | "challenges"
     | "systemmap"
-  >(() => parseRoute(window.location.pathname).tab ?? "home");
+  >(() => {
+    const parsed = parseRoute(window.location.pathname).tab ?? "home";
+    // Deep-link entry guard: never even mount restricted tabs from the URL
+    // (guests, non-admins on /admin, non-owners on /systemmap).
+    if (isGuest && !(guestAllowedTabs as readonly string[]).includes(parsed as string))
+      return "home";
+    if (parsed === "admin" && user.role !== "admin") return "home";
+    if (parsed === "systemmap" && !isMapOwner) return "home";
+    return parsed;
+  });
   const [activeStation, setActiveStation] = useState<string | null>(null);
   // Station opened from a shared /station/<id> link (deep link wins over the
   // recovered-session auto-load below).
@@ -506,14 +515,15 @@ export default function Dashboard({
   useEffect(() => {
     const guestBlocked =
       isGuest && !(guestAllowedTabs as readonly string[]).includes(activeTab as string);
+    const adminBlocked = activeTab === "admin" && user.role !== "admin";
     const mapBlocked = activeTab === "systemmap" && !isMapOwner;
     const disabled =
       (activeTab === "challenges" && !siteSettings.features.challenges) ||
       (activeTab === "fleets" && !siteSettings.features.fleets) ||
       (activeTab === "discussions" && !siteSettings.features.discussions) ||
       (activeTab === "blackholes" && !siteSettings.features.blackholes);
-    if (guestBlocked || mapBlocked || disabled) setActiveTab("home");
-  }, [activeTab, siteSettings.features, isGuest, isMapOwner]);
+    if (guestBlocked || adminBlocked || mapBlocked || disabled) setActiveTab("home");
+  }, [activeTab, siteSettings.features, isGuest, isMapOwner, user.role]);
 
   return (
     <div className="min-h-screen relative flex flex-col font-sans overflow-x-hidden selection:bg-indigo-500/30 selection:text-indigo-200" dir={isAr ? "rtl" : "ltr"}>
