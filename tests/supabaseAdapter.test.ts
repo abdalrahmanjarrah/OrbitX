@@ -20,6 +20,7 @@ import {
   serverTimestamp,
   deleteField,
   runTransaction,
+  bridgedRowPath,
 } from "../src/supabaseAdapter";
 
 const DB_KEY = "orbitx_fallback_db";
@@ -273,5 +274,48 @@ describe("runTransaction", () => {
 
     const finalSnap = await getDoc(ref);
     expect(finalSnap.data().balance).toBe(150);
+  });
+});
+
+describe("bridgedRowPath (delta sweep must not re-home other users' rows)", () => {
+  it("derives the path from the row's own recipient, not the local scope", () => {
+    // Regression: an admin reply creates a notification for the ticket owner.
+    // The 45s sweep used to paste every changed row under the viewer's own
+    // scope (users/<admin>/notifications), so the admin saw their own reply
+    // notification addressed to themselves.
+    const path = bridgedRowPath(
+      "users/admin-uid/notifications",
+      "recipientid",
+      { recipientid: "owner-uid" },
+      "notif1"
+    );
+    expect(path).toBe("users/owner-uid/notifications/notif1");
+  });
+
+  it("keeps the local scope when the row belongs to this user", () => {
+    const path = bridgedRowPath(
+      "users/self-uid/notifications",
+      "recipientid",
+      { recipientid: "self-uid" },
+      "notif2"
+    );
+    expect(path).toBe("users/self-uid/notifications/notif2");
+  });
+
+  it("leaves top-level scopes untouched", () => {
+    expect(bridgedRowPath("rooms", null, {}, "room1")).toBe("rooms/room1");
+    expect(bridgedRowPath("rooms", "parentid", { parentid: "x" }, "room1")).toBe(
+      "rooms/room1"
+    );
+  });
+
+  it("falls back to the local scope when the row has no parent value", () => {
+    const path = bridgedRowPath(
+      "users/self-uid/notifications",
+      "recipientid",
+      {},
+      "notif3"
+    );
+    expect(path).toBe("users/self-uid/notifications/notif3");
   });
 });

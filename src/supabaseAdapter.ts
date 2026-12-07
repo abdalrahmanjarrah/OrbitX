@@ -209,6 +209,27 @@ const isPathInLoadedScopes = (path: string): boolean => {
   return false;
 };
 
+/**
+ * Path a bridged table row truly belongs to, derived from the row's own
+ * parent id (e.g. notifications.recipientid) rather than the locally loaded
+ * scope. The delta sweep fetches changed rows table-wide; pasting them under
+ * the local scope re-homed other users' rows (an admin saw support replies
+ * addressed to ticket owners as if addressed to the admin).
+ */
+export const bridgedRowPath = (
+  scope: string,
+  parentColumn: string | null,
+  row: any,
+  id: string
+): string => {
+  const segs = scope.split("/");
+  if (parentColumn && segs.length >= 3) {
+    const parentId = row?.[parentColumn];
+    if (parentId != null && parentId !== "") segs[1] = String(parentId);
+  }
+  return segs.join("/") + "/" + id;
+};
+
 const loadedCollectionNames = (): string[] =>
   Array.from(new Set(Array.from(loadedScopes).map((s) => s.slice(s.lastIndexOf("/") + 1))));
 
@@ -426,16 +447,29 @@ const refreshFromServer = async () => {
       const keyField = relMap ? relMap.keyField : bridge!.keyField;
       const syncCol = relMap ? "updated_at" : bridge!.syncCol || "updated_at";
       const sweepValue = relMap || !bridge!.syncIsMs ? sinceIso : sinceTsMs;
-      const sweep = await supabase
+      // Subcollection scopes (users/<uid>/notifications, rooms/<id>/messages):
+      // only fetch this parent's rows, and derive each row's path from its own
+      // parent below — never re-home other parents' rows into this scope.
+      const parentId =
+        bridge?.parentIdColumn && scope.includes("/") ? scope.split("/")[1] : null;
+      let sweepQuery = supabase
         .from(table)
         .select("*")
         .gt(syncCol, sweepValue)
         .order(syncCol, { ascending: true })
         .limit(5000);
+      if (parentId) sweepQuery = sweepQuery.eq(bridge!.parentIdColumn!, parentId);
+      const sweep = await sweepQuery;
       if (sweep.error) throw sweep.error;
       (sweep.data || []).forEach((row: any) => {
         if (row?.[keyField] == null) return;
-        const path = scope + "/" + row[keyField];
+        const path = bridgedRowPath(
+          scope,
+          bridge?.parentIdColumn || null,
+          row,
+          String(row[keyField])
+        );
+        if (bridge && !isPathInLoadedScopes(path)) return;
         const prev = memoryDb.get(path);
         const rowStamp = row[syncCol];
         const changedRemote =
