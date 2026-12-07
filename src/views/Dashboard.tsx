@@ -612,7 +612,7 @@ export default function Dashboard({
         continuous
         showSkipButton
         showProgress
-        callback={handleJoyrideCallback}
+        onEvent={handleJoyrideCallback}
         styles={{
            // @ts-ignore
           options: {
