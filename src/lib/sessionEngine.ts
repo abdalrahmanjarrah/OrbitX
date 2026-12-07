@@ -740,6 +740,28 @@ export function useSessionEngine(
         } else {
           lastXpGrantTimestampRef.current = now;
           sessionXpAccumRef.current += xpToGrant;
+          // Credit the same minutes to the documented counters. They used to
+          // only move on completed focus cycles, so they read ~0 for anyone
+          // who leaves early — now they track every credited focus minute.
+          const weekKey = getWeekStartISO();
+          const isSameWeek = userRef.current.weekStart === weekKey;
+          const creditedWeekMinutes =
+            (isSameWeek ? userRef.current.weekFocusMinutes || 0 : 0) + xpToGrant;
+          const creditedTotalMinutes =
+            (userRef.current.totalFocusMinutes || 0) + xpToGrant;
+          updateDoc(doc(db, "users", userRef.current.uid), {
+            weekStart: weekKey,
+            weekFocusMinutes: creditedWeekMinutes,
+            totalFocusMinutes: creditedTotalMinutes,
+          }).catch(() => {});
+          // Mirror the weekly tally to the public profile — the black-hole
+          // collective bar reads profiles, not the private users doc.
+          if (!userRef.current.isGuest) {
+            updateDoc(doc(db, "profiles", userRef.current.uid), {
+              weekStart: weekKey,
+              weekFocusMinutes: creditedWeekMinutes,
+            }).catch(() => {});
+          }
           return xpToGrant;
         }
       }
@@ -929,30 +951,19 @@ export function useSessionEngine(
                   lastStudyDate: new Date().toISOString().split("T")[0],
                 };
 
-                // Weekly duel counters — auto-reset to the current Monday when the week flips
-                // NOTE: room.timerDuration is already in MINUTES (e.g. 25).
-                const minutesEarned = room.timerDuration;
+                // Weekly duel counters — auto-reset to the current Monday when the week flips.
+                // Focus minutes are credited per-minute in grantPendingFocusXp
+                // (the same minutes that earn XP), so a completed cycle only
+                // bumps the session counters here — no double counting.
                 const weekKey = getWeekStartISO();
                 const sameWeek = userRef.current.weekStart === weekKey;
                 updates.weekStart = weekKey;
-                updates.weekFocusMinutes =
-                  (sameWeek ? userRef.current.weekFocusMinutes || 0 : 0) + minutesEarned;
                 updates.weekSessions =
                   (sameWeek ? userRef.current.weekSessions || 0 : 0) + 1;
-                updates.totalFocusMinutes =
-                  (userRef.current.totalFocusMinutes || 0) + minutesEarned;
 
                 updateDoc(doc(db, "users", userRef.current.uid), updates).catch(() => {});
-
-                // Mirror the weekly focus counters to the public profile so the
-                // black hole collective bar & its top contributors work for every
-                // astronaut (profiles are world-readable, users are not).
-                if (!userRef.current.isGuest) {
-                  updateDoc(doc(db, "profiles", userRef.current.uid), {
-                    weekStart: weekKey,
-                    weekFocusMinutes: updates.weekFocusMinutes,
-                  }).catch(() => {});
-                }
+                // The public-profile weekly mirror lives in grantPendingFocusXp
+                // (per credited minute) — nothing to mirror here anymore.
 
                 if (userRef.current.fleetId) {
                   updateDoc(doc(db, "fleets", userRef.current.fleetId), {
