@@ -265,24 +265,24 @@ const MainEventDuel: React.FC<{
       </div>
 
       {/* المقاتلان */}
-      <div className="relative z-10 grid grid-cols-7 gap-2 items-center text-center mb-6">
+      <div className="relative z-10 grid grid-cols-7 gap-1 sm:gap-2 items-center text-center mb-6">
         <div className="col-span-3 flex flex-col items-center">
           {d.myPhoto ? (
             <img
               src={d.myPhoto}
               alt={d.myName}
               referrerPolicy="no-referrer"
-              className="w-16 h-16 md:w-20 md:h-20 rounded-2xl object-cover border-2 border-rose-500/60 shadow-[0_0_30px_rgba(244,63,94,0.3)] group-hover:scale-105 transition-transform"
+              className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-2xl object-cover border-2 border-rose-500/60 shadow-[0_0_30px_rgba(244,63,94,0.3)] group-hover:scale-105 transition-transform"
             />
           ) : (
-            <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-rose-500/20 border-2 border-rose-500/60 flex items-center justify-center text-rose-300 font-black text-2xl shadow-[0_0_30px_rgba(244,63,94,0.25)]">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-2xl bg-rose-500/20 border-2 border-rose-500/60 flex items-center justify-center text-rose-300 font-black text-2xl shadow-[0_0_30px_rgba(244,63,94,0.25)]">
               {d.myInitial}
             </div>
           )}
           <div className="text-xs text-rose-300 font-bold mt-2 truncate max-w-full">
             أنت {d.myLead && <span className="text-emerald-400">· متقدم ↑</span>}
           </div>
-          <div className="text-4xl md:text-5xl font-black text-white mt-1 font-mono tracking-tight drop-shadow-[0_0_20px_rgba(244,63,94,0.4)]">
+          <div className="text-3xl sm:text-4xl md:text-5xl font-black text-white mt-1 font-mono tracking-tight drop-shadow-[0_0_20px_rgba(244,63,94,0.4)]">
             {d.myXp} <span className="text-lg font-bold text-rose-400/80">د</span>
           </div>
         </div>
@@ -300,17 +300,17 @@ const MainEventDuel: React.FC<{
               src={d.oppPhoto}
               alt={d.opponentName}
               referrerPolicy="no-referrer"
-              className="w-16 h-16 md:w-20 md:h-20 rounded-2xl object-cover border-2 border-fuchsia-500/60 shadow-[0_0_30px_rgba(217,70,239,0.3)] group-hover:scale-105 transition-transform"
+              className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-2xl object-cover border-2 border-fuchsia-500/60 shadow-[0_0_30px_rgba(217,70,239,0.3)] group-hover:scale-105 transition-transform"
             />
           ) : (
-            <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-fuchsia-500/20 border-2 border-fuchsia-500/60 flex items-center justify-center text-fuchsia-300 font-black text-2xl shadow-[0_0_30px_rgba(217,70,239,0.25)]">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 md:w-20 md:h-20 rounded-2xl bg-fuchsia-500/20 border-2 border-fuchsia-500/60 flex items-center justify-center text-fuchsia-300 font-black text-2xl shadow-[0_0_30px_rgba(217,70,239,0.25)]">
               {d.oppInitial}
             </div>
           )}
           <div className="text-xs text-fuchsia-300 font-bold mt-2 truncate max-w-full">
             {d.opponentName} {d.oppLead && <span className="text-emerald-400">· متقدم ↑</span>}
           </div>
-          <div className="text-4xl md:text-5xl font-black text-white mt-1 font-mono tracking-tight drop-shadow-[0_0_20px_rgba(217,70,239,0.4)]">
+          <div className="text-3xl sm:text-4xl md:text-5xl font-black text-white mt-1 font-mono tracking-tight drop-shadow-[0_0_20px_rgba(217,70,239,0.4)]">
             {d.oppXp} <span className="text-lg font-bold text-fuchsia-400/80">د</span>
           </div>
         </div>

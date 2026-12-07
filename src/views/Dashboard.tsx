@@ -761,7 +761,7 @@ export default function Dashboard({
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 px-4 lg:px-8 pt-28 pb-32 z-10 transition-all duration-300">
+      <main className="flex-1 px-4 lg:px-8 pt-20 md:pt-28 pb-24 md:pb-32 z-10 transition-all duration-300">
         <AnimatePresence mode="wait">
           <motion.div
              key={activeTab}
@@ -862,8 +862,26 @@ export default function Dashboard({
       </main>
 
       {/* Mobile Contextual Nav Helper */}
-      <div className="tour-step-menu-mobile md:hidden fixed bottom-[90px] left-1/2 -translate-x-1/2 z-40 w-max pointer-events-none">
-          <div className="pointer-events-auto flex gap-2 overflow-x-auto px-4 no-scrollbar">
+      <div className="tour-step-menu-mobile md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-[#0a0b16]/95 backdrop-blur-xl shadow-[0_-8px_30px_rgba(0,0,0,0.45)]" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+          <div className="flex items-stretch">
+            {/* Category switcher — replaces the floating dock on mobile */}
+            <div className="flex shrink-0 items-stretch border-e border-white/10">
+              <button onClick={() => setCategory("focus")} aria-label={t("cat.focus", "التركيز")} className={cn("flex w-12 min-h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-bold transition-colors", currentCategory === "focus" ? "text-indigo-300" : "text-gray-400")}>
+                <Rocket size={20} />
+                {t("cat.focus", "التركيز")}
+              </button>
+              <button onClick={() => setCategory("community")} aria-label={t("cat.community", "المجرة")} className={cn("flex w-12 min-h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-bold transition-colors", currentCategory === "community" ? "text-fuchsia-300" : "text-gray-400")}>
+                <Globe2 size={20} />
+                {t("cat.community", "المجرة")}
+              </button>
+              {!isGuest && (
+                <button onClick={() => setCategory("profile")} aria-label={t("cat.profile", "الهوية")} className={cn("flex w-12 min-h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-bold transition-colors", currentCategory === "profile" ? "text-cyan-300" : "text-gray-400")}>
+                  <UserCircle size={20} />
+                  {t("cat.profile", "الهوية")}
+                </button>
+              )}
+            </div>
+            <div className="flex flex-1 min-w-0 items-stretch gap-2 overflow-x-auto px-2 no-scrollbar">
             {currentCategory === "focus" && (
                 <>
                   <MobileNavPill icon={<LayoutDashboard size={14} />} label={t("nav.home", "المحطات")} active={activeTab === "home"} onClick={() => handleTabChange("home")} />
@@ -891,11 +909,12 @@ export default function Dashboard({
                   )}
                 </>
             )}
+            </div>
           </div>
       </div>
 
-      {/* Floating Bottom Dock */}
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
+      {/* Floating Bottom Dock (desktop only — mobile uses the bottom bar above) */}
+      <div className="hidden md:block fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
         <div className="flex items-center gap-2 bg-space-dark/80 backdrop-blur-xl p-2 rounded-full border border-white/12 shadow-[0_25px_65px_rgba(0,0,0,0.9),0_0_30px_rgba(99,102,241,0.06)] hover:border-white/20 transition-all duration-300 relative isolate before:absolute before:inset-0 before:-z-10 before:rounded-full before:bg-gradient-to-t before:from-white/[0.04] before:to-transparent before:shadow-[inset_y_1px_rgba(255,255,255,0.15)]">
           <DockButton
             icon={<Rocket size={20} />}

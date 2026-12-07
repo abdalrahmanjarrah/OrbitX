@@ -160,18 +160,19 @@ import NavLink from './NavLink';
 import BlackHolesView from './BlackHolesView';
 import FleetsView from './FleetsView';
 
-export default function MobileNavPill({ icon, label, active, onClick }: any) {
+export default function MobileNavPill({ icon, label, active, onClick, className }: any) {
    return (
-      <button 
+      <button
          onClick={onClick}
          className={cn(
-            "flex items-center gap-2.5 px-4.5 py-2.5 rounded-2xl text-xs font-bold transition-all whitespace-nowrap shadow-lg backdrop-blur-md border",
-            active 
-              ? "bg-gradient-to-r from-indigo-600 to-indigo-500 text-white border-indigo-400/50 shadow-[0_4px_15px_rgba(99,102,241,0.35)] scale-100 font-extrabold" 
-              : "bg-space-dark/90 text-gray-300 border-white/5 hover:text-white scale-98 hover:bg-[#0f1122]/90"
+            "flex shrink-0 items-center gap-1.5 px-3.5 min-h-[44px] my-2 rounded-full text-xs font-bold transition-all whitespace-nowrap border [&_svg]:w-4 [&_svg]:h-4",
+            active
+              ? "bg-gradient-to-r from-indigo-600 to-indigo-500 text-white border-indigo-400/50 shadow-[0_4px_15px_rgba(99,102,241,0.35)] font-extrabold"
+              : "bg-white/[0.04] text-gray-300 border-white/[0.07] hover:text-white hover:bg-white/[0.08]",
+            className
          )}
       >
-         {icon} 
+         {icon}
          <span>
             {label}
          </span>

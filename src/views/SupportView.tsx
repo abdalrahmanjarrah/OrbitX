@@ -458,9 +458,9 @@ export default function SupportView({ user }: { user: UserData }) {
           /* ========================================= */
           /* ADMIN DASHBOARD VIEW                      */
           /* ========================================= */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[600px] items-stretch">
-            {/* Left Sidebar: Tickets list */}
-            <div className="lg:col-span-5 bg-space-dark border border-white/10 rounded-3xl p-5 flex flex-col space-y-4 shadow-xl">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-0 lg:min-h-[600px] items-stretch">
+            {/* Left Sidebar: Tickets list (mobile: hidden while a chat is open) */}
+            <div className={cn("lg:col-span-5 bg-space-dark border border-white/10 rounded-3xl p-5 flex flex-col space-y-4 shadow-xl", selectedTicketId && "hidden lg:flex")}>
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
                   <Inbox size={18} className="text-indigo-400" />
@@ -569,12 +569,16 @@ export default function SupportView({ user }: { user: UserData }) {
             </div>
 
             {/* Right Chat panel */}
-            <div className="lg:col-span-7 bg-space-dark border border-white/10 rounded-3xl flex flex-col overflow-hidden shadow-xl">
+            <div className={cn("lg:col-span-7 bg-space-dark border border-white/10 rounded-3xl flex flex-col overflow-hidden shadow-xl", !selectedTicketId && "hidden lg:flex")}>
               {activeTicket ? (
                 <div className="h-full flex flex-col min-h-[500px]">
                   {/* Chat header */}
-                  <div className="border-b border-white/10 p-4 bg-space-dark/40 flex items-center justify-between">
-                    <div>
+                  <div className="border-b border-white/10 p-4 bg-space-dark/40 flex items-center justify-between gap-3">
+                    <button onClick={() => setSelectedTicketId(null)} aria-label={isAr ? "رجوع لقائمة التذاكر" : "Back to ticket list"} className="lg:hidden shrink-0 flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-xs font-bold text-gray-200">
+                      <ArrowRight size={16} className={isAr ? "" : "rotate-180"} />
+                      {isAr ? "القائمة" : "List"}
+                    </button>
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <h3 className="font-bold text-white text-base">{activeTicket.userName}</h3>
                         <span className={cn(

@@ -165,7 +165,7 @@ export function TimeChests({ user }: TimeChestsProps) {
               whileHover={isReady ? { scale: 1.08, y: -3 } : undefined}
               whileTap={isReady ? { scale: 0.94 } : undefined}
               className={cn(
-                "relative flex flex-col items-center justify-center gap-1 rounded-2xl border py-3 transition-all cursor-pointer",
+                "relative flex flex-col items-center justify-center gap-1 rounded-2xl border py-3 min-h-[68px] transition-all cursor-pointer",
                 isClaimed
                   ? "bg-emerald-500/10 border-emerald-500/25 opacity-50"
                   : isReady
@@ -177,10 +177,10 @@ export function TimeChests({ user }: TimeChestsProps) {
               <span className={cn("text-xl leading-none", isClaimed ? "grayscale" : "")}>
                 {isClaimed ? <CheckCircle size={18} className="text-emerald-400" /> : isReady ? <Gift size={18} className="text-amber-300" /> : <Lock size={13} className="text-gray-600" />}
               </span>
-              <span className={cn("text-[9px] font-black", isReady ? "text-white" : "text-gray-500")}>
+              <span className={cn("text-[11px] font-black", isReady ? "text-white" : "text-gray-500")}>
                 +{chest.xp}
               </span>
-              <span className={cn("text-[8px] font-mono", isReady ? "text-white/70" : "text-gray-600")}>
+              <span className={cn("text-[10px] font-mono", isReady ? "text-white/70" : "text-gray-600")}>
                 {st.label}
               </span>
             </motion.button>

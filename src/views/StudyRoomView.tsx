@@ -296,7 +296,7 @@ function StudyRoomContent({
       style={{ direction: "ltr" }}
     >
       <div
-        className="min-h-full relative flex flex-col"
+        className="min-h-full relative flex flex-col pb-24 md:pb-10"
         dir={isAr ? "rtl" : "ltr"}
       >
       <StarBackground />
