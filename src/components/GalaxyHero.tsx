@@ -8,12 +8,13 @@ import { detectGraphicsTier } from "../lib/graphicsTier";
  * GalaxyHero — wraps the procedural WebGL Milky Way as an interactive hero.
  *
  * Load-reduction strategy (the scene itself is unchanged):
- *  - A lightweight poster shows instantly; the heavy iframe (and its image
- *    assets) only mounts once the section approaches the viewport.
+ *  - The heavy iframe (and its image assets) only mounts once the section
+ *    approaches the viewport; a loading indicator shows until it is ready
+ *    (owner preference over a poster image — assets are light enough now).
  *  - A capability probe runs first: with no WebGL (or software-only WebGL,
  *    the usual reason the galaxy never appears on Chrome profiles with
- *    hardware acceleration off) we keep the poster and offer a manual
- *    "launch" instead of silently downloading everything.
+ *    hardware acceleration off) we offer a manual "launch" instead of
+ *    silently downloading everything.
  *  - Weaker devices get ?lite=1 (1x pixels, no bloom) inside the scene.
  *  - When the hero scrolls out of view we postMessage the iframe to pause
  *    its render loop, freeing the GPU for the rest of the page.
@@ -110,18 +111,14 @@ export default function GalaxyHero({
     };
   }, [shouldLoad]);
 
+  const showLoading = !iframeReady && !(tier === "blocked" && !forced);
+
   return (
     <div
       ref={sectionRef}
       className={`relative w-full overflow-hidden select-none bg-[#03040a] ${className}`}
       style={{ height }}
     >
-      <img
-        src={`${BASE_URL}galaxy/poster.jpg`}
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover"
-      />
       {shouldLoad && (
         <iframe
           ref={iframeRef}
@@ -140,8 +137,8 @@ export default function GalaxyHero({
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/45 px-6 text-center">
           <p className="text-sm text-gray-200 max-w-md leading-relaxed">
             {isAr
-              ? "المجرة ثلاثية الأبعاد تحتاج تسريع رسوميات — صورة بانتظارك هنا، أو شغّلها يدويًا إن رغبت."
-              : "The 3D galaxy needs graphics acceleration — the poster is here for you, or launch it manually if you wish."}
+              ? "المجرة ثلاثية الأبعاد تحتاج تسريع رسوميات — يمكنك تشغيلها يدويًا إن رغبت."
+              : "The 3D galaxy needs graphics acceleration — you can launch it manually if you wish."}
           </p>
           <button
             type="button"
@@ -153,11 +150,11 @@ export default function GalaxyHero({
           </button>
         </div>
       )}
-      {!shouldLoad && tier !== "blocked" && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2" role="status" aria-live="polite">
-          <div className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/10">
-            <span aria-hidden="true" className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
-            <span className="text-[11px] text-gray-200 font-mono tracking-widest uppercase whitespace-nowrap">
+      {showLoading && (
+        <div className="absolute inset-0 flex items-center justify-center" role="status" aria-live="polite">
+          <div className="text-center">
+            <div aria-hidden="true" className="w-10 h-10 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+            <span className="text-xs text-gray-400 font-mono tracking-widest uppercase">
               {isAr ? "جارٍ تجهيز المجرة…" : "Initializing galaxy…"}
             </span>
           </div>
