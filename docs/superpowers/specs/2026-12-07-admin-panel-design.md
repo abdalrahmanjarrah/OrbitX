@@ -21,7 +21,10 @@ the site's basics.
 2. At-a-glance overview (KPIs) so the state of the platform is visible in
    seconds without scrolling.
 3. All existing admin powers reachable in ≤2 clicks from the panel, in their
-   natural sections: users, broadcast, support, system.
+   natural sections: users, broadcast, system/content. Support is explicitly
+   NOT moved into the panel (owner decision): it already has its own working
+   page (`SupportView`, admin mode by role) — the panel only surfaces counts
+   + a shortcut to it.
 4. Site-basics control (Phase B): maintenance mode, a persistent global
    banner, and feature on/off toggles that the app actually respects.
 5. RTL Arabic-first, dense dashboard density, keyboard-focusable nav with
@@ -95,12 +98,14 @@ Sections:
 3. **البث (Broadcast)** — announcement form, emergency alert form, publish
    update form (existing handlers, one shared broadcast textarea as today),
    each labeled with what users will see.
-4. **الدعم (Support)** — support tickets + suggestions restored into the
-   panel. NOTE: the commented-out block renders tickets via stale fields
-   (`s.text`/`s.userEmail`); current tickets carry `messages`/`lastMessage`
-   (`SupportView.tsx:125-133`), so it cannot be revived verbatim. Integration
-   approach (embed `SupportView` vs lite rebuild) is an owner decision —
-   see "Open decisions" below. Suggestions reply reuses the existing handler.
+4. **الدعم — خارج اللوحة عمدًا (Support stays its own page).** Owner
+   decision: tickets and suggestions keep living in `SupportView` (admin
+   mode by role, already working). The panel does NOT embed or rebuild them;
+   Overview only shows their counts (open tickets / unreplied suggestions
+   from the existing fetches) plus a shortcut button that switches to the
+   support tab (new optional `onOpenSupport` prop from Dashboard). The
+   commented-out Signals block in today's AdminView stays dead and is
+   removed during the restructure (it also used stale ticket fields).
 5. **النظام (System)** — Error Queue filter, Error Log + clear, Session
    Tape (honest label: this browser's recorded session events from
    `sessionRecorder`, NOT per-user capture — per-user capture would need new
@@ -183,12 +188,10 @@ reduced-motion via existing global handling. No new fonts or dependencies.
 
 ## Open decisions (owner)
 
-1. **Support integration:** (a) embed the full `SupportView` inside the
-   Support section — fastest, complete chat features, but a full page nested
-   inside the panel (double headers); or (b) lite rebuild inside Admin —
-   ticket list from already-fetched data + thread + reply box + open/close,
-   native to the panel's look, moderate extra work. Builder recommendation:
-   (b) lite, keeping delete via existing `handleDeleteDoc`.
+1. **Support integration — RESOLVED (owner):** neither embed nor rebuild.
+   Support already has its own page and stays there; the panel keeps only
+   counts + a shortcut. (My earlier "one place for everything" assumption
+   was wrong — duplicating a working page would split administration.)
 2. **Feature-toggle keys:** confirm the proposed set (challenges, fleets,
    discussions, blackholes) or add/remove keys (e.g. schedule, leaderboard).
    Keys are settings-driven, so changing the list later is cheap.
