@@ -356,7 +356,7 @@ export default function LeaderboardView({
 
                 <div className="col-span-2 flex justify-center">
                   <div className="px-2 md:px-3 py-1 bg-space-dark/80 shadow-lg shadow-indigo-900/10 rounded-lg font-mono font-bold text-indigo-500 text-[10px] md:text-sm">
-                    {leader.level}
+                    {getLevelFromXp(leader.xp ?? 0)}
                   </div>
                 </div>
 
