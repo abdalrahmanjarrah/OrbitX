@@ -179,6 +179,7 @@ import NavLink from './NavLink';
 import BlackHolesView from './BlackHolesView';
 import FleetsView from './FleetsView';
 import { useLanguage } from "../context/LanguageContext";
+import { flushUserPrefs, queueUserPrefs } from "../lib/userPrefs";
 
 const bentoContainer: any = {
   hidden: { opacity: 0 },
@@ -204,16 +205,21 @@ export default function HomeView({
   user,
   onEnterStation,
   onSelectUser,
+  onOpenTab,
 }: {
   user: UserData;
   onEnterStation: (id: string) => void;
   onSelectUser: (id: string) => void;
+  onOpenTab?: (tab: string) => void;
 }) {
   const { isAr, t, lang } = useLanguage();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [advice, setAdvice] = useState<string>("");
   const [activeUsers, setActiveUsers] = useState<UserData[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(
+    () => localStorage.getItem("orbitx_onboarding_dismissed") === "true",
+  );
   const [newRoomName, setNewRoomName] = useState("");
   const [newRoomTask, setNewRoomTask] = useState("");
   const [newRoomImageUrl, setNewRoomImageUrl] = useState("");
@@ -457,6 +463,46 @@ export default function HomeView({
     });
   }, [rooms, searchTerm, stationFilter]);
 
+  // First-run start card: three concrete first steps for brand-new users.
+  // Visibility + completion derive from real account fields; dismiss is
+  // persisted server-side (user prefs) so it survives refresh/device.
+  const startSteps = [
+    {
+      key: "focus",
+      done: (user.totalFocusMinutes || 0) > 0,
+      labelAr: "ادخل محطة وأكمل أول تركيز",
+      labelEn: "Enter a station and focus",
+      action: () => {
+        if (filteredRooms[0]) onEnterStation(filteredRooms[0].id);
+        else setShowCreateModal(true);
+      },
+    },
+    {
+      key: "fleet",
+      done: !!user.fleetId,
+      labelAr: "انضم إلى أسطول",
+      labelEn: "Join a fleet",
+      action: () => onOpenTab?.("fleets"),
+    },
+    {
+      key: "duel",
+      done: (user.challengeWins || 0) > 0,
+      labelAr: "جرّب أول نزال",
+      labelEn: "Try your first duel",
+      action: () => onOpenTab?.("challenges"),
+    },
+  ];
+  const showStartCard =
+    !user.isGuest && !onboardingDismissed && !startSteps.every((s) => s.done);
+  const dismissStartCard = () => {
+    setOnboardingDismissed(true);
+    localStorage.setItem("orbitx_onboarding_dismissed", "true");
+    if (!user.isGuest) {
+      queueUserPrefs(user.uid, { onboardingDismissed: true });
+      flushUserPrefs();
+    }
+  };
+
   return (
     <div className="w-full relative min-h-screen pb-32">
       {/* Background Ambient Glows */}
@@ -544,6 +590,46 @@ export default function HomeView({
              <DailyHabitCard user={user} />
           </div>
         </motion.div>
+
+        {showStartCard && (
+          <motion.div variants={bentoItem} className="relative rounded-3xl bg-[#1a1b32]/80 backdrop-blur-xl border border-indigo-500/30 p-5 shadow-[0_0_20px_rgba(99,102,241,0.15)]">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <h3 className="flex items-center gap-2 font-black text-white">
+                <Rocket size={18} className="text-indigo-300" />
+                {isAr ? "ابدأ هنا" : "Start here"}
+              </h3>
+              <button
+                type="button"
+                onClick={dismissStartCard}
+                aria-label={isAr ? "إخفاء" : "Dismiss"}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition-all hover:scale-110 active:scale-90"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="flex flex-col gap-2">
+              {startSteps.map((step) => (
+                <div key={step.key} className="flex items-center gap-3 rounded-2xl bg-white/[0.03] border border-white/5 px-4 py-3">
+                  <span className={cn("w-6 h-6 rounded-full border flex items-center justify-center shrink-0", step.done ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-300" : "border-white/15 text-gray-500")}>
+                    {step.done && <CheckCircle size={14} />}
+                  </span>
+                  <span className={cn("flex-1 text-sm font-bold", step.done ? "text-gray-400 line-through" : "text-gray-100")}>
+                    {isAr ? step.labelAr : step.labelEn}
+                  </span>
+                  {!step.done && (
+                    <button
+                      type="button"
+                      onClick={step.action}
+                      className="shrink-0 px-3.5 py-2 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-xs font-black transition-all hover:scale-105 active:scale-95 min-h-[44px]"
+                    >
+                      {isAr ? "ابدأ" : "Go"}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
 
         {/* Primary Content: Active Stations */}
         <div className="flex flex-col gap-5">

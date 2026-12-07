@@ -105,7 +105,7 @@ import {
   consumePendingStationId,
   stationIdFromPath,
 } from "../lib/stationLink";
-import { queueUserPrefs } from "../lib/userPrefs";
+import { flushUserPrefs, queueUserPrefs } from "../lib/userPrefs";
 import { useAuthState } from "react-firebase-hooks/auth";
 import {
   collection,
@@ -293,6 +293,7 @@ export default function Dashboard({
     return id ? { id } : null;
   });
   const [runTour, setRunTour] = useState(false);
+  const tourAutoStartedRef = useRef(false);
   const [scrolled, setScrolled] = useState(false);
   const activityTimeoutRef = useRef<any>(null);
 
@@ -316,26 +317,29 @@ export default function Dashboard({
   // Optional button in top bar triggers tour manually.
 
   const handleJoyrideCallback = (data: any) => {
-    const { status, index } = data;
+    const { status, step } = data;
     if (["finished", "skipped"].includes(status)) {
       setRunTour(false);
       localStorage.setItem("hasSeenTour_v3", "true");
       if (user?.uid && !user.isGuest) {
+        // Persist server-side NOW (not debounced) so a refresh right after
+        // finishing never resurrects the tour on any device.
         queueUserPrefs(user.uid, { hasSeenTour: true });
+        flushUserPrefs();
       }
       return;
     }
-    // Sub-nav pills are grouped by category, so switch the active tab to the
-    // category that contains the upcoming step's target element.
-    if (typeof index === "number") {
-      const tabForStep: Record<number, string> = {
-        2: "discussions",
-        3: "schedule",
-        4: "leaderboard",
-      };
-      const tab = tabForStep[index];
-      if (tab && tab !== activeTab) handleTabChange(tab as typeof activeTab);
-    }
+    // Switch to the tab that owns the upcoming step's target. Derived from
+    // the step target itself (not array index): mobile/desktop step lists
+    // differ in length, and index maps silently pointed at wrong tabs.
+    const tabByTarget: Record<string, string> = {
+      ".tour-step-home": "home",
+      ".tour-step-discussions": "discussions",
+      ".tour-step-schedule": "schedule",
+      ".tour-step-leaderboard": "leaderboard",
+    };
+    const tab = step?.target ? tabByTarget[step.target] : undefined;
+    if (tab && tab !== activeTab) handleTabChange(tab as typeof activeTab);
   };
 
   const focusTabs = isGuest
@@ -493,6 +497,24 @@ export default function Dashboard({
     if (guestBlocked || adminBlocked || disabled) setActiveTab("home");
   }, [activeTab, siteSettings.features, isGuest, user?.role]);
 
+  // Auto-start the guided tour once for brand-new accounts that have not
+  // seen it (local flag OR server prefs). Veterans who never took it can
+  // still launch it manually from the header button.
+  useEffect(() => {
+    if (!user || user.isGuest || runTour || tourAutoStartedRef.current) return;
+    if (localStorage.getItem("hasSeenTour_v3") === "true") return;
+    if ((user as any).hasSeenTour) return;
+    const isNewUser = !(user.totalFocusMinutes || 0) && !user.fleetId;
+    if (!isNewUser) return;
+    tourAutoStartedRef.current = true;
+    const t = setTimeout(() => {
+      handleTabChange("home");
+      setRunTour(true);
+    }, 1200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid]);
+
   // Early returns live BELOW every hook (rules of hooks): returning before
   // the effects above crashed the app on station entry ("Rendered fewer
   // hooks than expected") because the hook count changed between renders.
@@ -581,7 +603,11 @@ export default function Dashboard({
 
       <React.Suspense fallback={null}>
         <Joyride
-        steps={getTourSteps(window.innerWidth < 1024)}
+        steps={getTourSteps(window.innerWidth < 1024).filter(
+          (s: any) =>
+            !isGuest ||
+            (s.target !== ".tour-step-schedule" && s.target !== ".tour-step-notifications"),
+        )}
         run={runTour}
         continuous
         showSkipButton
@@ -696,7 +722,8 @@ export default function Dashboard({
           {/* Manual Tour Trigger (Lightweight guidance) */}
           <button
             onClick={() => {
-              setRunTour(true);
+              if (activeTab !== "home") handleTabChange("home");
+              window.setTimeout(() => setRunTour(true), 350);
               playSound("timer");
             }}
             className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-all hover:scale-110 active:scale-90 flex items-center justify-center relative group"
@@ -823,7 +850,7 @@ export default function Dashboard({
             }>
               {activeTab === "home" && (
                 <FeatureBoundary name="home">
-                  <HomeView user={user} onEnterStation={(id) => { pendingPopCorrectionRef.current = false; setActiveStation(id); }} onSelectUser={setSelectedUserId} />
+                  <HomeView user={user} onEnterStation={(id) => { pendingPopCorrectionRef.current = false; setActiveStation(id); }} onSelectUser={setSelectedUserId} onOpenTab={(t) => handleTabChange(t as typeof activeTab)} />
                 </FeatureBoundary>
               )}
               {activeTab === "search" && (

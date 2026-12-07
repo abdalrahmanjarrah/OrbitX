@@ -22,6 +22,7 @@ export interface UserPrefs {
   lang?: string;
   theme?: string;
   hasSeenTour?: boolean;
+  onboardingDismissed?: boolean;
   whatsNewVersion?: string;
   readGlobalNotifs?: string[];
   seenAdminAlerts?: string[];
@@ -33,6 +34,7 @@ const PREF_KEYS: (keyof UserPrefs)[] = [
   "lang",
   "theme",
   "hasSeenTour",
+  "onboardingDismissed",
   "whatsNewVersion",
   "readGlobalNotifs",
   "seenAdminAlerts",
@@ -59,7 +61,15 @@ function flushPendingPrefs() {
   pendingUid = null;
   pendingPatch = {};
   if (Object.keys(patch).length === 0) return;
-  updateDoc(doc(db, "users", uid), patch).catch(() => {});
+  updateDoc(doc(db, "users", uid), patch).catch((e) => {
+    // Keep the patch queued: a failed flush must not silently lose prefs
+    // (the adapter's local fallback alone never reaches other devices).
+    console.warn("[userPrefs] flush failed; patch kept for next flush", e);
+    if (!pendingUid || pendingUid === uid) {
+      pendingUid = uid;
+      pendingPatch = { ...patch, ...pendingPatch };
+    }
+  });
 }
 
 /** Queue a preferences patch for the signed-in user (debounced, coalesced). */
@@ -71,4 +81,16 @@ export function queueUserPrefs(uid: string | undefined | null, patch: Partial<Us
   pendingPatch = { ...pendingPatch, ...patch };
   if (flushTimer) clearTimeout(flushTimer);
   flushTimer = setTimeout(flushPendingPrefs, 700);
+}
+
+/** Flush any queued prefs immediately (tour seen, onboarding dismiss). */
+export function flushUserPrefs() {
+  if (flushTimer) clearTimeout(flushTimer);
+  flushPendingPrefs();
+}
+
+// Last-chance flush when the tab goes away (debounced writes otherwise
+// die with the tab and never reach the server).
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => flushPendingPrefs());
 }

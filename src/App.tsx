@@ -304,6 +304,7 @@ function App() {
         );
       }
       if (prefs.hasSeenTour) localStorage.setItem("hasSeenTour_v3", "true");
+      if (prefs.onboardingDismissed) localStorage.setItem("orbitx_onboarding_dismissed", "true");
     } catch {}
     if (prefs.whatsNewVersion === APP_VERSION) markWhatsNewSeen();
     // Hydration intentionally runs once per uid with the values loaded then.
