@@ -179,6 +179,7 @@ const LevelUpEffects = lazy(() => import("./components/LevelUpEffects"));
 
 import { useLanguage } from "./context/LanguageContext";
 import { capturePendingStationFromUrl } from "./lib/stationLink";
+import { parseRoute } from "./lib/routes";
 
 function App() {
   // Remember a /station/<id> deep link before Dashboard mounts, so it
@@ -192,6 +193,12 @@ function App() {
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [view, setView] = useState<"landing" | "dashboard">("landing");
+  const [routePath, setRoutePath] = useState(() => window.location.pathname);
+  useEffect(() => {
+    const onPop = () => setRoutePath(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const [loginError, setLoginError] = useState<{
     code: string;
     message: string;
@@ -759,6 +766,26 @@ function App() {
       <div className="min-h-screen bg-space-dark flex items-center justify-center">
         <Rocket className="w-12 h-12 text-indigo-400 animate-bounce" />
       </div>
+    );
+  }
+
+  // /landing always shows the public landing page (shareable preview link),
+  // even for signed-in users; its login actions route back to the app.
+  if (parseRoute(routePath).landing) {
+    return (
+      <LandingPage
+        onLogin={() => {
+          window.history.pushState({}, "", "/");
+          setRoutePath("/");
+          setView("dashboard");
+        }}
+        onGuest={user ? undefined : handleGuestLogin}
+        inviterName={
+          inviteInfo && inviteInfo.inviterId !== userData?.uid
+            ? inviteInfo.inviterName
+            : undefined
+        }
+      />
     );
   }
 

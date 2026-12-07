@@ -1,0 +1,75 @@
+import { describe, it, expect } from "vitest";
+import { parseRoute, pathForTab, pathForDiscussion } from "../src/lib/routes";
+
+describe("pathForTab", () => {
+  it("maps every dashboard tab to its own path", () => {
+    expect(pathForTab("home")).toBe("/");
+    expect(pathForTab("leaderboard")).toBe("/leaderboard");
+    expect(pathForTab("challenges")).toBe("/challenges");
+    expect(pathForTab("fleets")).toBe("/fleets");
+    expect(pathForTab("discussions")).toBe("/discussions");
+    expect(pathForTab("schedule")).toBe("/schedule");
+    expect(pathForTab("blackholes")).toBe("/blackholes");
+    expect(pathForTab("awareness")).toBe("/awareness");
+    expect(pathForTab("support")).toBe("/support");
+    expect(pathForTab("admin")).toBe("/admin");
+    expect(pathForTab("search")).toBe("/search");
+    expect(pathForTab("profile")).toBe("/profile");
+    expect(pathForTab("systemmap")).toBe("/systemmap");
+  });
+});
+
+describe("parseRoute", () => {
+  it("parses tab paths (with or without trailing slash)", () => {
+    expect(parseRoute("/leaderboard")).toEqual({ tab: "leaderboard" });
+    expect(parseRoute("/leaderboard/")).toEqual({ tab: "leaderboard" });
+    expect(parseRoute("/admin")).toEqual({ tab: "admin" });
+    expect(parseRoute("/")).toEqual({ tab: "home" });
+    expect(parseRoute("")).toEqual({ tab: "home" });
+  });
+
+  it("parses the landing route", () => {
+    expect(parseRoute("/landing")).toEqual({ landing: true, tab: undefined, userId: undefined, stationId: undefined, discussionId: undefined });
+  });
+
+  it("parses user profile deep links", () => {
+    expect(parseRoute("/u/user-123")).toEqual({
+      tab: undefined,
+      userId: "user-123",
+      stationId: undefined,
+      discussionId: undefined,
+      landing: undefined,
+    });
+  });
+
+  it("parses discussion deep links", () => {
+    const parsed = parseRoute("/discussions/disc-42");
+    expect(parsed.tab).toBe("discussions");
+    expect(parsed.discussionId).toBe("disc-42");
+  });
+
+  it("keeps station deep links intact", () => {
+    const parsed = parseRoute("/station/station-9");
+    expect(parsed.stationId).toBe("station-9");
+    expect(parsed.tab).toBeUndefined();
+  });
+
+  it("returns empty for unknown paths", () => {
+    expect(parseRoute("/no-such-page")).toEqual({
+      tab: undefined,
+      userId: undefined,
+      stationId: undefined,
+      discussionId: undefined,
+      landing: undefined,
+    });
+  });
+});
+
+describe("pathForDiscussion", () => {
+  it("builds discussion paths and falls back to the tab path", () => {
+    expect(pathForDiscussion("disc-42")).toBe("/discussions/disc-42");
+    expect(pathForDiscussion(null)).toBe("/discussions");
+    expect(pathForDiscussion(undefined)).toBe("/discussions");
+    expect(pathForDiscussion("")).toBe("/discussions");
+  });
+});

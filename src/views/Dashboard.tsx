@@ -3,6 +3,7 @@ const Joyride = React.lazy(() =>
 );
 import { playSound } from "../lib/sound";
 import { useSiteSettings } from "../lib/siteSettings";
+import { parseRoute, pathForTab, pathForDiscussion } from "../lib/routes";
 import { useRenderLog } from "../firebaseDebug";
 /**
  * @license
@@ -203,7 +204,7 @@ export default function Dashboard({
     | "support"
     | "challenges"
     | "systemmap"
-  >("home");
+  >(() => parseRoute(window.location.pathname).tab ?? "home");
   const [activeStation, setActiveStation] = useState<string | null>(null);
   // Station opened from a shared /station/<id> link (deep link wins over the
   // recovered-session auto-load below).
@@ -265,7 +266,12 @@ export default function Dashboard({
     }
   }, [user?.uid, enteredViaLinkId]);
 
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(
+    () => parseRoute(window.location.pathname).userId ?? null
+  );
+  const [discussionId, setDiscussionId] = useState<string | null>(
+    () => parseRoute(window.location.pathname).discussionId ?? null
+  );
   const [runTour, setRunTour] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const activityTimeoutRef = useRef<any>(null);
@@ -438,6 +444,40 @@ export default function Dashboard({
       updateDoc(doc(db, "users", user.uid), { currentActivity: activity }).catch(() => {});
     }, 4000);
   };
+
+  // Keep the URL in sync with the open view so every place has a shareable
+  // link (/leaderboard, /u/<id>, /discussions/<id>, /station/<id>).
+  useEffect(() => {
+    if (!activeStation && window.location.pathname.startsWith("/station/")) return;
+    const desired = activeStation
+      ? `/station/${activeStation}`
+      : selectedUserId
+        ? `/u/${selectedUserId}`
+        : discussionId
+          ? pathForDiscussion(discussionId)
+          : pathForTab(activeTab);
+    if (window.location.pathname !== desired) {
+      window.history.pushState({}, "", desired);
+    }
+  }, [activeTab, activeStation, selectedUserId, discussionId]);
+
+  // Back/forward: restore the view encoded in the URL.
+  useEffect(() => {
+    const onPop = () => {
+      const parsed = parseRoute(window.location.pathname);
+      if (parsed.stationId) {
+        setActiveStation(parsed.stationId);
+        return;
+      }
+      setActiveStation(null);
+      setSelectedUserId(parsed.userId ?? null);
+      setDiscussionId(parsed.discussionId ?? null);
+      if (parsed.tab && parsed.tab !== activeTab) handleTabChange(parsed.tab);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   // If the active tab's feature was turned off in site settings, fall back home.
   useEffect(() => {
@@ -720,7 +760,11 @@ export default function Dashboard({
               )}
               {activeTab === "discussions" && (
                 <FeatureBoundary name="discussions">
-                  <DiscussionsView user={user} />
+                  <DiscussionsView
+                    user={user}
+                    initialDiscussionId={discussionId ?? undefined}
+                    onDiscussionChange={setDiscussionId}
+                  />
                 </FeatureBoundary>
               )}
               {activeTab === "schedule" && (

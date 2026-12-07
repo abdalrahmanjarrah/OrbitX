@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   MessageCircle,
   Plus,
@@ -34,7 +34,15 @@ import { Discussion, Reply, UserData } from "../shared";
 import { cn } from "../lib/utils";
 import { useLanguage } from "../context/LanguageContext";
 
-export default function DiscussionsView({ user }: { user: UserData }) {
+export default function DiscussionsView({
+  user,
+  initialDiscussionId,
+  onDiscussionChange,
+}: {
+  user: UserData;
+  initialDiscussionId?: string;
+  onDiscussionChange?: (id: string | null) => void;
+}) {
   const { isAr, t } = useLanguage();
   const [discussions, setDiscussions] = useState<Discussion[]>([]);
   const [selectedDiscussion, setSelectedDiscussion] =
@@ -92,6 +100,32 @@ export default function DiscussionsView({ user }: { user: UserData }) {
       isMounted = false;
     };
   }, [limitCount, sortBy]);
+
+  // Deep link: open the discussion named by the URL once the list loaded.
+  const appliedDiscussionLinkRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialDiscussionId) {
+      appliedDiscussionLinkRef.current = null;
+      return;
+    }
+    if (loading || appliedDiscussionLinkRef.current === initialDiscussionId) return;
+    const found = discussions.find((d) => d.id === initialDiscussionId);
+    if (found) {
+      setSelectedDiscussion(found);
+      appliedDiscussionLinkRef.current = initialDiscussionId;
+    } else if (discussions.length > 0) {
+      appliedDiscussionLinkRef.current = initialDiscussionId;
+    }
+  }, [initialDiscussionId, discussions, loading]);
+
+  // Report selection changes upward for URL sync (/discussions/<id>).
+  const prevSelectedIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = selectedDiscussion?.id ?? null;
+    if (id === prevSelectedIdRef.current) return;
+    prevSelectedIdRef.current = id;
+    onDiscussionChange?.(id);
+  }, [selectedDiscussion, onDiscussionChange]);
 
   useEffect(() => {
     let isMounted = true;
