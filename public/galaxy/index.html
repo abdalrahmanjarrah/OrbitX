@@ -4653,7 +4653,7 @@
       solarPerfNextCheck = now + 10000;
       if (solarPerfEMA > 40 && solarPerf.stage < 3) {
       applySolarPerformanceTier(solarPerf.stage + 1);
-      setMsg('low frame rate — Solar System detail reduced');
+      if (!liteMode) setMsg('low frame rate — Solar System detail reduced');
       setTimeout(function () { var el = document.getElementById('msg'); if (el && el.textContent.indexOf('Solar System detail') !== -1) setMsg(''); }, 2500);
       }
     }
@@ -4755,7 +4755,7 @@
       if (perfEMA > 40 && perfScale > 0.26) { // sustained < ~25fps → shed decorative dust
         perfScale *= 0.5;
         buildDust(dustFor());
-        setMsg('low frame rate — dust density reduced');
+        if (!liteMode) setMsg('low frame rate — dust density reduced');
         setTimeout(function () { var el = document.getElementById('msg'); if (el && el.textContent.indexOf('dust density') !== -1) setMsg(''); }, 2500);
       } else if (perfEMA > 40 && renderer.getPixelRatio() > 1) { // still fill-rate bound → drop to 1x resolution (4x fewer pixels on hidpi)
         renderer.setPixelRatio(1);
@@ -4763,11 +4763,11 @@
         if (composer) composer.setSize(window.innerWidth, window.innerHeight);
         if (skyComposer) skyComposer.setSize(window.innerWidth, window.innerHeight);
         if (solarComposer) solarComposer.setSize(window.innerWidth, window.innerHeight);
-        setMsg('low frame rate — resolution reduced');
+        if (!liteMode) setMsg('low frame rate — resolution reduced');
         setTimeout(function () { var el = document.getElementById('msg'); if (el && el.textContent.indexOf('resolution') !== -1) setMsg(''); }, 2500);
       } else if (perfEMA > 40 && composer) { // last resort: drop the bloom pass, render() falls back to plain
         composer = null;
-        setMsg('low frame rate — glow disabled');
+        if (!liteMode) setMsg('low frame rate — glow disabled');
         setTimeout(function () { var el = document.getElementById('msg'); if (el && el.textContent.indexOf('glow') !== -1) setMsg(''); }, 2500);
       }
     }

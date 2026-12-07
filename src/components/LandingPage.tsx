@@ -29,6 +29,7 @@ import {
   Menu,
 } from "lucide-react";
 import StarBackground from "./StarBackground";
+import { isSoftwareOnlyRendering } from "../lib/graphicsTier";
 import GalaxyHero from "./GalaxyHero";
 import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../context/ThemeContext";
@@ -496,8 +497,9 @@ export default function LandingPage({
       <a href="#main-content" className="lx-skip-link">
         {isAr ? "تجاوز إلى المحتوى" : "Skip to content"}
       </a>
-      {/* Star Field Background Rendering Layer */}
-      <StarBackground />
+      {/* Star field background — skipped on software-rendered devices where
+          the WebGL galaxy already saturates the GPU/CPU budget. */}
+      {!isSoftwareOnlyRendering() && <StarBackground />}
 
       <style>{`
         @keyframes subtle-float {
@@ -551,7 +553,7 @@ export default function LandingPage({
               <a
                 key={idx}
                 href={link.href}
-                className="text-xs font-bold text-lx-muted hover:text-lx-text transition-colors tracking-wide"
+                className="inline-flex items-center min-h-[44px] text-sm font-bold text-lx-muted hover:text-lx-text transition-colors tracking-wide"
               >
                 {link.label}
               </a>
@@ -563,7 +565,7 @@ export default function LandingPage({
             <button
               onClick={toggleTheme}
               aria-label={isAr ? "تبديل الثيم" : "Switch theme"}
-              className="p-2.5 rounded-xl border bg-white/[0.04] border-lx-border text-lx-muted hover:text-lx-brand hover:border-lx-border-strong transition-all flex items-center justify-center"
+              className="p-2.5 min-w-[44px] min-h-[44px] rounded-xl border bg-white/[0.04] border-lx-border text-lx-muted hover:text-lx-brand hover:border-lx-border-strong transition-all flex items-center justify-center"
               title={theme === "default" ? (isAr ? "التبديل للثيم الثاني" : "Switch theme") : (isAr ? "التبديل للثيم الأساسي" : "Switch theme")}
             >
               <Palette className="w-4 h-4" />
@@ -572,11 +574,11 @@ export default function LandingPage({
             <button
               onClick={toggleLanguage}
               aria-label={isAr ? "Switch to English" : "التحويل للعربية"}
-              className="p-2.5 rounded-xl border bg-white/[0.04] border-lx-border text-lx-muted hover:text-lx-text hover:border-lx-border-strong transition-all flex items-center justify-center gap-1.5"
+              className="p-2.5 min-w-[44px] min-h-[44px] rounded-xl border bg-white/[0.04] border-lx-border text-lx-muted hover:text-lx-text hover:border-lx-border-strong transition-all flex items-center justify-center gap-1.5"
               title={isAr ? "Switch to English" : "التحويل للعربية"}
             >
               <Globe className="w-4 h-4" />
-              <span className="text-[10px] font-mono font-bold leading-none hidden sm:inline">
+              <span className="text-[11px] font-mono font-bold leading-none hidden sm:inline">
                 {lang === "ar" ? "EN" : "AR"}
               </span>
             </button>
@@ -586,7 +588,7 @@ export default function LandingPage({
               aria-pressed={isSoundOn}
               aria-label={isAr ? "مولد الترددات الكونية" : "Cosmic ambient sound"}
               className={cn(
-                "p-2.5 rounded-xl border transition-all",
+                "hidden sm:flex p-2.5 min-w-[44px] min-h-[44px] items-center justify-center rounded-xl border transition-all",
                 isSoundOn
                   ? "bg-lx-brand/10 border-lx-brand/40 text-lx-brand shadow-[0_0_18px_rgba(129,140,248,0.18)]"
                   : "bg-white/[0.04] border-lx-border text-lx-muted hover:text-lx-text hover:border-lx-border-strong",
@@ -623,7 +625,7 @@ export default function LandingPage({
               }
               aria-expanded={mobileNavOpen}
               aria-controls="mobile-nav-panel"
-              className="lg:hidden p-2.5 rounded-xl border bg-white/[0.04] border-lx-border text-lx-muted hover:text-lx-text transition-all"
+              className="lg:hidden p-2.5 min-w-[44px] min-h-[44px] rounded-xl border bg-white/[0.04] border-lx-border text-lx-muted hover:text-lx-text transition-all"
             >
               {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -673,7 +675,7 @@ export default function LandingPage({
       {inviterName && (
         <div className="fixed top-20 left-0 right-0 z-[60] flex justify-center px-4">
           <div className="w-full max-w-3xl bg-gradient-to-r from-lx-brand/85 via-lx-brand-2/85 to-lx-brand/85 backdrop-blur-md border border-lx-border-strong text-lx-text text-xs md:text-sm py-3 px-4 text-center font-semibold shadow-lg rounded-2xl">
-            🚀 <strong>{inviterName}</strong>{" "}
+            <Rocket className="inline-block w-4 h-4 -mt-0.5 mx-1" aria-hidden="true" /> <strong>{inviterName}</strong>{" "}
             {isAr
               ? "دعاك إلى مجرة OrbitX — أنشئ حسابك، تبارزا في نزالات التركيز، ويحصل صاحب الدعوة على 100 XP."
               : "invited you to OrbitX — create your account, duel in focus battles, and your inviter earns 100 XP."}
@@ -685,81 +687,75 @@ export default function LandingPage({
       {/* =============================================================
           HERO — Interactive Milky Way Galaxy (lazy-loaded)
          ============================================================= */}
-      <GalaxyHero
-        className="w-full"
-        height="100vh"
-      />
-
-      {/* =============================================================
-          HERO MESSAGE — value proposition below the galaxy
-         ============================================================= */}
-      <section className="relative flex items-center justify-center p-6 pt-20 pb-24 z-10 border-t border-lx-border bg-lx-bg">
-        <div className="absolute inset-0 lx-grid-glow opacity-40 pointer-events-none" />
-        <div className="relative z-10 max-w-5xl mx-auto flex flex-col items-center text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-lx-border bg-white/[0.03] px-4 py-1.5 text-[10px] font-mono uppercase tracking-[0.18em] text-lx-muted mb-8">
-            <span className="w-1.5 h-1.5 rounded-full bg-lx-green animate-pulse" />
-            {isAr ? "نظام تشغيل التركيز العميق" : "The deep-focus operating system"}
-          </div>
-          <h1 className="text-[clamp(36px,6.5vw,80px)] font-black leading-[1.12] tracking-tight mb-8">
-            <span className="block text-lx-text mb-3">
-              {isAr ? "ليست مجرّد منصة دراسة..." : "Not Just Another Focus App..."}
-            </span>
-            <span className="block lx-gradient-text">
-              {isAr ? "نظام تشغيل متكامل للتركيز العميق." : "An Immersive OS for Deep Focus."}
-            </span>
-          </h1>
-
-          <p
-            className="text-base md:text-xl text-lx-muted max-w-4xl leading-relaxed mb-12"
-            dir={isAr ? "rtl" : "ltr"}
-          >
-            {isAr
-              ? "OrbitX يحوّل ساعات التزامك الفعلي إلى وقود يحرّك مجرتك: غرف دراسة حية، نزالات تركيز، أساطيل متحالفة، مستويات وشارات، ورادار حضور يمنع التشتت — كل ذلك في بيئة خالية تماماً من الإعلانات."
-              : "OrbitX turns your real commitment hours into celestial fuel: live study rooms, focus duels, allied fleets, levels and badges, plus a presence radar that blocks distraction — all inside an ad-free environment."}
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center gap-4 justify-center w-full sm:w-auto relative z-10">
-            <button
-              onClick={() => setShowLoginModal(true)}
-              className="group relative w-full sm:w-auto overflow-hidden bg-gradient-to-r from-lx-brand via-lx-brand-2 to-lx-cyan rounded-2xl px-12 py-4.5 text-sm font-black text-white shadow-[0_0_50px_rgba(129,140,248,0.35)] hover:shadow-[0_0_70px_rgba(129,140,248,0.5)] transition-all hover:scale-[1.02]"
-            >
-              <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />
-              <span className="relative z-10 flex items-center justify-center gap-3">
-                <Rocket className="w-5 h-5 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
-                {isAr ? "أطلق المركبة وابدأ الآن" : "Ignite Engine & Focus Now"}
+      <div className="relative">
+        <GalaxyHero className="w-full" height="100svh" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-lx-bg via-lx-bg/55 to-transparent" />
+        <section className="absolute inset-x-0 bottom-0 z-10 px-6 pb-12 md:pb-16">
+          <div className="max-w-5xl mx-auto flex flex-col items-center text-center">
+            <div className="inline-flex items-center gap-2 rounded-full border border-lx-border bg-black/40 backdrop-blur-md px-4 py-1.5 text-[11px] font-mono uppercase tracking-[0.18em] text-lx-muted mb-6">
+              <span className="w-1.5 h-1.5 rounded-full bg-lx-green animate-pulse" />
+              {isAr ? "نظام تشغيل التركيز العميق" : "The deep-focus operating system"}
+            </div>
+            <h1 className="text-[clamp(34px,5.4vw,64px)] font-black leading-[1.15] tracking-tight mb-5">
+              <span className="block text-lx-text mb-2">
+                {isAr ? "ليست مجرّد منصة دراسة..." : "Not Just Another Focus App..."}
               </span>
-            </button>
-
-            <button
-              onClick={() =>
-                document.getElementById("features")?.scrollIntoView({ behavior: "smooth" })
-              }
-              className="w-full sm:w-auto bg-white/[0.04] backdrop-blur-xl border border-lx-border hover:border-lx-border-strong rounded-2xl px-10 py-4.5 text-sm font-bold text-lx-muted hover:text-lx-text transition-all flex items-center justify-center gap-2"
-            >
-              <ChevronDown className="w-4 h-4 text-lx-cyan" />
-              <span>{isAr ? "استكشف الميزات" : "Explore features"}</span>
-            </button>
+              <span className="block lx-gradient-text">
+                {isAr ? "نظام تشغيل متكامل للتركيز العميق." : "An Immersive OS for Deep Focus."}
+              </span>
+            </h1>
+            <p className="text-base md:text-lg text-lx-muted max-w-3xl leading-relaxed mb-8" dir={isAr ? "rtl" : "ltr"}>
+              {isAr
+                ? "OrbitX يحوّل ساعات التزامك الفعلي إلى وقود يحرّك مجرتك: غرف دراسة حية، نزالات تركيز، أساطيل متحالفة، مستويات وشارات، ورادار حضور يمنع التشتت — كل ذلك في بيئة خالية تماماً من الإعلانات."
+                : "OrbitX turns your real commitment hours into celestial fuel: live study rooms, focus duels, allied fleets, levels and badges, plus a presence radar that blocks distraction — all inside an ad-free environment."}
+            </p>
+            <div className="flex flex-col sm:flex-row items-center gap-4 justify-center w-full sm:w-auto relative z-10">
+              <button
+                onClick={() => setShowLoginModal(true)}
+                className="group relative w-full sm:w-auto overflow-hidden bg-gradient-to-r from-lx-brand via-lx-brand-2 to-lx-cyan rounded-2xl px-12 py-4 text-sm font-black text-white shadow-[0_0_50px_rgba(129,140,248,0.35)] hover:shadow-[0_0_70px_rgba(129,140,248,0.5)] transition-all hover:scale-[1.02]"
+              >
+                <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />
+                <span className="relative z-10 flex items-center justify-center gap-3">
+                  <Rocket className="w-5 h-5 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
+                  {isAr ? "أطلق المركبة وابدأ الآن" : "Ignite Engine & Focus Now"}
+                </span>
+              </button>
+              <button
+                onClick={() => document.getElementById("features")?.scrollIntoView({ behavior: "smooth" })}
+                className="w-full sm:w-auto bg-white/[0.04] backdrop-blur-xl border border-lx-border hover:border-lx-border-strong rounded-2xl px-10 py-4 text-sm font-bold text-lx-muted hover:text-lx-text transition-all flex items-center justify-center gap-2"
+              >
+                <ChevronDown className="w-4 h-4 text-lx-cyan" />
+                <span>{isAr ? "استكشف الميزات" : "Explore features"}</span>
+              </button>
+            </div>
+            {onGuest && (
+              <button
+                onClick={onGuest}
+                className="mt-6 text-lx-muted hover:text-lx-text transition-colors text-sm font-medium flex items-center gap-2 group"
+              >
+                <Eye className="w-4 h-4 text-lx-brand group-hover:scale-110 transition-transform" />
+                {isAr ? "جرّب كمشاهد بدون حساب" : "Try as a guest — no account needed"}
+              </button>
+            )}
+            <div className="mt-9 text-[11px] md:text-xs font-mono tracking-[0.18em] text-lx-muted/80 uppercase flex items-center gap-4 flex-wrap justify-center">
+              <span className="inline-flex items-center gap-1.5">
+                <Shield className="w-3.5 h-3.5 text-lx-green" />
+                {isAr ? "بدون إعلانات" : "NO ADS"}
+              </span>
+              <span aria-hidden="true" className="w-1 h-1 bg-lx-border-strong rounded-full" />
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-lx-cyan" />
+                {isAr ? "مجتمع لحظي" : "REALTIME MULTIPLAYER"}
+              </span>
+              <span aria-hidden="true" className="w-1 h-1 bg-lx-border-strong rounded-full" />
+              <span className="inline-flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5 text-lx-brand" />
+                {isAr ? "رادار حضور" : "PRESENCE RADAR"}
+              </span>
+            </div>
           </div>
-
-          {onGuest && (
-            <button
-              onClick={onGuest}
-              className="mt-6 text-lx-muted hover:text-lx-text transition-colors text-sm font-medium flex items-center gap-2 group"
-            >
-              <Eye className="w-4 h-4 text-lx-brand group-hover:scale-110 transition-transform" />
-              {isAr ? "جرّب كمشاهد بدون حساب" : "Try as a guest — no account needed"}
-            </button>
-          )}
-
-          <div className="mt-14 text-[10px] md:text-xs font-mono tracking-[0.18em] text-lx-muted/80 uppercase flex items-center gap-4 flex-wrap justify-center">
-            <span>🛡️ {isAr ? "بدون إعلانات" : "NO ADS"}</span>
-            <span className="w-1 h-1 bg-lx-border-strong rounded-full" />
-            <span>🌌 {isAr ? "مجتمع لحظي" : "REALTIME MULTIPLAYER"}</span>
-            <span className="w-1 h-1 bg-lx-border-strong rounded-full" />
-            <span>🛸 {isAr ? "رادار حضور" : "PRESENCE RADAR"}</span>
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       {/* =============================================================
           STATS STRIP
@@ -775,13 +771,13 @@ export default function LandingPage({
                 <div className="text-4xl font-mono font-black text-lx-text leading-none tracking-tight">
                   <CountUp target={s.value} suffix={s.suffix} />
                 </div>
-                <span className="text-[10px] text-lx-muted font-mono tracking-[0.16em] mt-2 block uppercase">
+                <span className="text-[11px] text-lx-muted font-mono tracking-[0.16em] mt-2 block uppercase">
                   {s.label}
                 </span>
               </div>
             ))}
           </div>
-          <p className="mt-5 text-center text-[11px] font-mono text-lx-muted/80" dir={isAr ? "rtl" : "ltr"}>
+          <p className="mt-5 text-center text-xs font-mono text-lx-muted/80" dir={isAr ? "rtl" : "ltr"}>
             {isAr
               ? "أرقام حقيقية من داخل المنصة — بدون أرقام تسويقية."
               : "Real numbers from inside the platform — no marketing figures."}
@@ -792,7 +788,7 @@ export default function LandingPage({
       {/* =============================================================
           WHAT IS ORBITX (3 pillars)
          ============================================================= */}
-      <section className="py-20 md:py-28 px-6 relative z-10 bg-lx-bg">
+      <section className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg">
         <div className="max-w-7xl mx-auto">
           <SectionHead
             kicker={isAr ? "ما هو OrbitX؟" : "What is OrbitX?"}
@@ -826,7 +822,7 @@ export default function LandingPage({
       {/* =============================================================
           FEATURES
          ============================================================= */}
-      <section id="features" className="py-20 md:py-28 px-6 relative z-10 bg-lx-bg-soft border-t border-lx-border">
+      <section id="features" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg-soft border-t border-lx-border">
         <div className="max-w-7xl mx-auto">
           <SectionHead
             kicker={isAr ? "الميزات" : "Features"}
@@ -860,7 +856,7 @@ export default function LandingPage({
       {/* =============================================================
           HOW IT WORKS
          ============================================================= */}
-      <section id="how-it-works" className="py-20 md:py-28 px-6 relative z-10 bg-lx-bg border-t border-lx-border">
+      <section id="how-it-works" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg border-t border-lx-border">
         <div className="max-w-6xl mx-auto">
           <SectionHead
             kicker={isAr ? "كيف نعمل" : "How it works"}
@@ -895,7 +891,7 @@ export default function LandingPage({
       {/* =============================================================
           ANTI-CHEAT SHIELD
          ============================================================= */}
-      <section id="anti-cheat" className="py-20 md:py-28 px-6 relative z-10 bg-lx-bg-soft border-t border-lx-border scroll-mt-20">
+      <section id="anti-cheat" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg-soft border-t border-lx-border scroll-mt-20">
         <div className="max-w-6xl mx-auto">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
             <div className="lg:col-span-6" dir={isAr ? "rtl" : "ltr"}>
@@ -903,13 +899,13 @@ export default function LandingPage({
                 <span className="w-6 h-px bg-lx-rose/50" />
                 {isAr ? "درع الحماية من التشتت" : "Anti-Distraction Shield"}
               </div>
-              <h3 className="text-[clamp(28px,4vw,44px)] font-black leading-tight mb-6 text-lx-text">
+              <h2 className="text-[clamp(28px,4vw,44px)] font-black leading-tight mb-6 text-lx-text">
                 {isAr ? "إنفاذ حقيقي لوجودك" : "Real enforcement of your presence"}
                 <br />
                 <span className="text-transparent bg-clip-text bg-gradient-to-l from-lx-rose to-lx-gold">
                   {isAr ? "لا تايمر زائف ولا تحايل." : "No fake timers, no cheating."}
                 </span>
-              </h3>
+              </h2>
               <p className="text-lx-muted text-sm leading-relaxed mb-8">
                 {isAr
                   ? "في OrbitX لا يوجد تايمر تتركه وتذهب. النظام يتحقق من حضورك لحظياً، ويحسب فقط الدقائق التي كنت فيها فعلاً أمام الشاشة:"
@@ -923,23 +919,23 @@ export default function LandingPage({
                     </div>
                     <div>
                       <h4 className="text-xs font-black text-lx-text">{sh.title}</h4>
-                      <p className="text-[11px] text-lx-muted leading-relaxed mt-0.5">{sh.desc}</p>
+                      <p className="text-xs text-lx-muted leading-relaxed mt-0.5">{sh.desc}</p>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="lg:col-span-6 lx-card rounded-[2rem] p-6 md:p-8 relative overflow-hidden flex flex-col justify-between border-lx-rose/25 min-h-[400px]">
+            <div aria-hidden="true" className="lg:col-span-6 lx-card rounded-[2rem] p-6 md:p-8 relative overflow-hidden flex flex-col justify-between border-lx-rose/25 min-h-[400px]">
               <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-lx-rose to-transparent animate-pulse" />
               <div className="flex items-center justify-between border-b border-lx-rose/15 pb-4 mb-5" dir="ltr">
                 <div className="flex items-center gap-2">
                   <ShieldAlert className="w-5 h-5 text-lx-rose" />
-                  <span className="font-mono text-[10px] text-lx-rose font-bold tracking-widest uppercase">
+                  <span className="font-mono text-[11px] text-lx-rose font-bold tracking-widest uppercase">
                     FOCUS_INTEGRITY_SHIELD
                   </span>
                 </div>
-                <span className="text-[10px] text-lx-muted font-mono">STATUS: ARMED</span>
+                <span className="text-[11px] text-lx-muted font-mono">STATUS: ARMED</span>
               </div>
 
               <div className="space-y-3" dir="ltr">
@@ -950,7 +946,7 @@ export default function LandingPage({
                   { label: "GHOST / HOST HANDOVER", value: "AUTO", color: "text-lx-cyan", status: "ARMED" },
                 ].map((guard, idx) => (
                   <div key={idx} className="bg-black/30 border border-lx-border p-3.5 rounded-xl flex items-center justify-between gap-3">
-                    <span className={cn("px-2 py-0.5 rounded border border-lx-border inline-block font-mono text-[10px] uppercase shrink-0", guard.color)}>
+                    <span className={cn("px-2 py-0.5 rounded border border-lx-border inline-block font-mono text-[11px] uppercase shrink-0", guard.color)}>
                       {guard.status}
                     </span>
                     <div className="flex items-center gap-3 min-w-0">
@@ -961,7 +957,7 @@ export default function LandingPage({
                 ))}
               </div>
 
-              <div className="mt-6 text-center bg-lx-rose/10 border border-lx-rose/20 rounded-xl p-3 text-[10px] text-lx-rose font-mono tracking-wide uppercase">
+              <div className="mt-6 text-center bg-lx-rose/10 border border-lx-rose/20 rounded-xl p-3 text-[11px] text-lx-rose font-mono tracking-wide uppercase">
                 {isAr ? "⚠️ تسريب 1 XP لكل دقيقة غياب · الخروج من المحطة مجاني" : "⚠️ 1 XP LEAK PER MINUTE AWAY · LEAVING IS FREE"}
               </div>
             </div>
@@ -972,7 +968,7 @@ export default function LandingPage({
       {/* =============================================================
           BLACK HOLE
          ============================================================= */}
-      <section className="py-20 md:py-28 px-6 relative z-10 overflow-hidden bg-lx-bg border-t border-lx-border">
+      <section className="py-16 md:py-24 px-6 relative z-10 overflow-hidden bg-lx-bg border-t border-lx-border">
         <div className="absolute inset-0 z-0 pointer-events-none w-full h-full flex items-center justify-center">
           <div className="absolute w-[600px] h-[600px] rounded-full border border-lx-rose/10 bg-gradient-to-tr from-lx-rose/10 via-transparent to-lx-brand/10 filter blur-[80px] animate-cosmic-pulse" />
           <div className="absolute w-[420px] h-[420px] rounded-full border-[10px] border-lx-gold/10 border-t-lx-gold/50 border-b-lx-brand/40" style={{ filter: "blur(18px)", animation: "aura-rotate 16s linear infinite" }} />
@@ -981,18 +977,18 @@ export default function LandingPage({
         </div>
 
         <div className="relative z-10 max-w-3xl mx-auto text-center py-10 px-4">
-          <div className="inline-flex items-center gap-2 bg-lx-rose/10 border border-lx-rose/30 rounded-full px-4 py-1.5 text-[10px] text-lx-rose font-bold tracking-widest mb-8">
+          <div className="inline-flex items-center gap-2 bg-lx-rose/10 border border-lx-rose/30 rounded-full px-4 py-1.5 text-[11px] text-lx-rose font-bold tracking-widest mb-8">
             <Flame className="w-3.5 h-3.5 text-lx-rose animate-bounce" />
             {isAr ? "بروتوكول التركيز الجماعي الأسبوعي" : "Weekly Collective Focus Protocol"}
           </div>
 
-          <h3 className="text-[clamp(32px,5vw,60px)] font-black leading-tight mb-8 text-lx-text">
+          <h2 className="text-[clamp(32px,5vw,60px)] font-black leading-tight mb-8 text-lx-text">
             {isAr ? "تحدي الثقب الأسود" : "The Black Hole Challenge"}
             <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-lx-rose via-lx-gold to-lx-brand">
               {isAr ? "ساعات جماعية وجوائز أسبوعية!" : "Pooled hours & weekly bounties!"}
             </span>
-          </h3>
+          </h2>
 
           <p className="text-lx-muted text-sm md:text-base leading-relaxed mb-12 max-w-2xl mx-auto" dir={isAr ? "rtl" : "ltr"}>
             {isAr
@@ -1004,7 +1000,7 @@ export default function LandingPage({
             onClick={() => setShowLoginModal(true)}
             className="group relative overflow-hidden bg-lx-rose/10 hover:bg-lx-rose/15 border border-lx-rose/50 rounded-2xl px-12 py-4.5 text-xs font-black text-lx-rose shadow-[0_0_35px_rgba(251,113,133,0.18)] hover:shadow-[0_0_55px_rgba(251,113,133,0.32)] transition-all"
           >
-            <span className="relative z-10">{isAr ? "انضم للتحدي الآن" : "Join the challenge now"}</span>
+            <span className="relative z-10">{isAr ? "أطلق المركبة وابدأ الآن" : "Ignite Engine & Focus Now"}</span>
           </button>
         </div>
       </section>
@@ -1012,7 +1008,7 @@ export default function LandingPage({
       {/* =============================================================
           FAQ
          ============================================================= */}
-      <section id="faq" className="py-20 md:py-28 px-6 relative z-10 bg-lx-bg border-t border-lx-border scroll-mt-20">
+      <section id="faq" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg border-t border-lx-border scroll-mt-20">
         <div className="max-w-4xl mx-auto">
           <SectionHead
             kicker={isAr ? "الأسئلة الشائعة" : "FAQ"}
@@ -1044,7 +1040,7 @@ export default function LandingPage({
       {/* =============================================================
           FINAL CTA
          ============================================================= */}
-      <section className="py-20 md:py-28 px-6 relative z-10 bg-lx-bg-soft border-t border-lx-border overflow-hidden">
+      <section className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg-soft border-t border-lx-border overflow-hidden">
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute left-1/2 -translate-x-1/2 top-0 w-[700px] h-[400px] bg-lx-brand/10 rounded-full blur-[120px]" />
         </div>
@@ -1072,7 +1068,7 @@ export default function LandingPage({
           >
             <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />
             <Rocket className="w-5 h-5 relative z-10 group-hover:-translate-y-1 transition-transform" />
-            <span className="relative z-10">{isAr ? "أنشئ حسابك وابدأ الآن" : "Create your account & start now"}</span>
+            <span className="relative z-10">{isAr ? "أطلق المركبة وابدأ الآن" : "Ignite Engine & Focus Now"}</span>
           </button>
         </div>
       </section>
@@ -1125,7 +1121,7 @@ export default function LandingPage({
                 ? "للاستشارات أو الإبلاغ عن اختلالات، تواصل مع القيادة:"
                 : "For questions, troubleshooting, or anomalies, contact base camp:"}
             </p>
-            <div className="bg-black/30 border border-lx-border p-4 rounded-xl text-left font-mono text-[10px]" dir="ltr">
+            <div className="bg-black/30 border border-lx-border p-4 rounded-xl text-left font-mono text-[11px]" dir="ltr">
               <span className="text-lx-brand block font-bold mb-1">PROPRIETARY OS TERMINAL</span>
               <span className="text-lx-muted">{isAr ? "البريد:" : "Email:"} abdalrahmanjarrah1@gmail.com</span>
               <span className="text-lx-muted/80 block mt-1">{isAr ? "المصمم:" : "Creator:"} abdalrahman nabeel Al jarrah</span>
@@ -1133,7 +1129,7 @@ export default function LandingPage({
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto pt-8 border-t border-lx-border flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] text-lx-muted font-mono" dir={isAr ? "rtl" : "ltr"}>
+        <div className="max-w-7xl mx-auto pt-8 border-t border-lx-border flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-lx-muted font-mono" dir={isAr ? "rtl" : "ltr"}>
           <div>
             {isAr
               ? "بروتوكول الفضاء أوربت إكس © 2026. تصميم وتطوير"
@@ -1208,7 +1204,7 @@ export default function LandingPage({
                   <Rocket className="w-7 h-7 text-lx-brand animate-pulse" />
                 </div>
                 <div className="flex-1 text-start">
-                  <div className="text-[10px] text-lx-brand font-mono tracking-widest leading-none mb-1 uppercase">PILOT REGISTER STATUS</div>
+                  <div className="text-[11px] text-lx-brand font-mono tracking-widest leading-none mb-1 uppercase">PILOT REGISTER STATUS</div>
                   <div className="text-sm font-bold text-lx-text">{isAr ? "رائد فضاء مستكشف" : "Exploring Astronaut"}</div>
                   <div className="text-xs text-lx-muted mt-1">{isAr ? "المدار: بانتظار الترشيح الشخصي" : "Orbit: Awaiting deployment status"}</div>
                 </div>
@@ -1241,7 +1237,7 @@ export default function LandingPage({
                 <span>{isAr ? "التحليق الفوري الآمن باستخدام Google" : "Fly securely using Google"}</span>
               </button>
 
-              <div className="text-center text-[10px] text-lx-muted/80 font-mono tracking-wide mt-5 uppercase">
+              <div className="text-center text-[11px] text-lx-muted/80 font-mono tracking-wide mt-5 uppercase">
                 SECURITY CLEARED BY ORBITX SPACE COMMAND PROTOCOL
               </div>
             </motion.div>
