@@ -1,215 +1,190 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useRef } from "react";
 
-interface Star {
-  id: number;
-  top: string;
-  left: string;
-  size: string;
-  duration: string;
-  delay: string;
+/**
+ * StarBackground — full-page night sky behind the landing page.
+ *
+ * Canvas-rendered (not DOM nodes): two depth layers of twinkling stars plus
+ * occasional shooting stars with fading trails, over soft nebula glows.
+ * The section backgrounds are translucent, so this sky reads through the
+ * whole page like the galaxy hero's own sky. Honors prefers-reduced-motion
+ * (static field, no meteors), caps DPR at 1.5, and pauses when the tab is
+ * hidden. The parent (LandingPage) skips this entirely on software-only
+ * rendering devices via isSoftwareOnlyRendering().
+ */
+
+interface StarDot {
+  x: number; // normalized 0..1
+  y: number;
+  r: number;
+  phase: number;
+  speed: number;
   color: string;
+  baseAlpha: number;
 }
 
+interface Meteor {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  life: number;
+  len: number;
+}
+
+const STAR_COLORS = ["255,255,255", "199,210,254", "165,180,252", "251,207,232"];
+
 export default function StarBackground() {
-  const [stars, setStars] = useState<Star[]>([]);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const starColors = ['#ffffff', '#c7d2fe', '#fbcfe8', '#a78bfa'];
-    const generatedStars: Star[] = Array.from({ length: 55 }).map((_, i) => ({
-      id: i,
-      top: `${Math.random() * 100}%`,
-      left: `${Math.random() * 100}%`,
-      size: `${Math.random() * 2 + 0.5}px`,
-      duration: `${Math.random() * 4 + 2}s`,
-      delay: `${Math.random() * 5}s`,
-      color: starColors[Math.floor(Math.random() * starColors.length)],
-    }));
-    setStars(generatedStars);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let stars: StarDot[] = [];
+    let meteors: Meteor[] = [];
+    let rafId = 0;
+    let nextMeteorAt = performance.now() + 3500 + Math.random() * 4000;
+
+    const buildStars = () => {
+      const count = Math.min(230, Math.max(90, Math.floor((width * height) / 8500)));
+      stars = Array.from({ length: count }, () => {
+        const depth = Math.random();
+        return {
+          x: Math.random(),
+          y: Math.random(),
+          r: 0.4 + depth * 1.3,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.4 + Math.random() * 1.4,
+          color: STAR_COLORS[Math.floor(Math.random() * STAR_COLORS.length)],
+          baseAlpha: 0.35 + depth * 0.6,
+        };
+      });
+    };
+
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * DPR);
+      canvas.height = Math.round(height * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      buildStars();
+      if (reducedMotion) drawStars(0);
+    };
+
+    const drawStars = (t: number) => {
+      ctx.clearRect(0, 0, width, height);
+      for (const s of stars) {
+        const tw = reducedMotion ? 0.85 : 0.7 + 0.3 * Math.sin(t * s.speed + s.phase);
+        ctx.globalAlpha = Math.max(0.08, Math.min(1, s.baseAlpha * tw));
+        ctx.fillStyle = `rgb(${s.color})`;
+        ctx.beginPath();
+        ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const spawnMeteor = (now: number) => {
+      const fromTop = Math.random() < 0.7;
+      const meteor: Meteor = {
+        x: width * (0.35 + Math.random() * 0.65),
+        y: fromTop ? Math.random() * height * 0.35 : Math.random() * height * 0.5,
+        vx: -(380 + Math.random() * 180),
+        vy: 170 + Math.random() * 80,
+        age: 0,
+        life: 900 + Math.random() * 500,
+        len: 120 + Math.random() * 80,
+      };
+      meteors.push(meteor);
+      nextMeteorAt = now + 4200 + Math.random() * 6500;
+    };
+
+    const drawMeteors = (dt: number, now: number) => {
+      meteors = meteors.filter((m) => m.age < m.life);
+      if (!reducedMotion && now >= nextMeteorAt && meteors.length < 2) {
+        spawnMeteor(now);
+      }
+      for (const m of meteors) {
+        m.age += dt;
+        m.x += (m.vx * dt) / 1000;
+        m.y += (m.vy * dt) / 1000;
+        const p = m.age / m.life;
+        const fade = p < 0.12 ? p / 0.12 : Math.max(0, 1 - (p - 0.12) / 0.88);
+        const speed = Math.hypot(m.vx, m.vy) || 1;
+        const tx = m.x - (m.vx / speed) * m.len;
+        const ty = m.y - (m.vy / speed) * m.len;
+        const grad = ctx.createLinearGradient(m.x, m.y, tx, ty);
+        grad.addColorStop(0, `rgba(255,255,255,${0.9 * fade})`);
+        grad.addColorStop(0.4, `rgba(199,210,254,${0.45 * fade})`);
+        grad.addColorStop(1, "rgba(199,210,254,0)");
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255,255,255,${fade})`;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    let lastTs = 0;
+    const frame = (ts: number) => {
+      const dt = lastTs ? Math.min(ts - lastTs, 50) : 16;
+      lastTs = ts;
+      if (!document.hidden) {
+        drawStars(ts / 1000);
+        drawMeteors(dt, ts);
+      }
+      rafId = requestAnimationFrame(frame);
+    };
+
+    resize();
+    if (!reducedMotion) {
+      rafId = requestAnimationFrame(frame);
+    }
+    window.addEventListener("resize", resize);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize);
+    };
   }, []);
 
   return (
-    <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none bg-[#05050A]">
-      {/* Dynamic Nebulas (radial gradients — no blur filter, no blend mode,
-          so they animate purely on the GPU compositor) */}
+    <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none" aria-hidden="true">
+      {/* Soft nebula glows (radial gradients — GPU-cheap, no filter) */}
       <div
         className="absolute top-[-20%] left-[-10%] w-[50vw] h-[50vw] rounded-full opacity-50 animate-[pulse_8s_ease-in-out_infinite]"
         style={{
           background:
-            "radial-gradient(circle, rgba(139,92,246,0.35) 0%, rgba(139,92,246,0.12) 40%, rgba(139,92,246,0) 70%)"
+            "radial-gradient(circle, rgba(99,102,241,0.28) 0%, rgba(99,102,241,0.09) 40%, rgba(99,102,241,0) 70%)",
         }}
       />
       <div
         className="absolute bottom-[-10%] right-[-10%] w-[60vw] h-[60vw] rounded-full opacity-50 animate-[pulse_10s_ease-in-out_infinite_reverse]"
         style={{
           background:
-            "radial-gradient(circle, rgba(217,70,239,0.25) 0%, rgba(217,70,239,0.08) 45%, rgba(217,70,239,0) 70%)"
+            "radial-gradient(circle, rgba(217,70,239,0.18) 0%, rgba(217,70,239,0.06) 45%, rgba(217,70,239,0) 70%)",
         }}
       />
       <div
         className="absolute top-[30%] left-[60%] w-[40vw] h-[40vw] rounded-full opacity-40 animate-[pulse_12s_ease-in-out_infinite]"
         style={{
           background:
-            "radial-gradient(circle, rgba(59,130,246,0.25) 0%, rgba(59,130,246,0.08) 45%, rgba(59,130,246,0) 70%)"
+            "radial-gradient(circle, rgba(56,189,248,0.20) 0%, rgba(56,189,248,0.06) 45%, rgba(56,189,248,0) 70%)",
         }}
       />
-
-      {/* Twinkling Stars */}
-      <div className="absolute inset-0">
-        {stars.map((star) => (
-          <div
-            key={star.id}
-            className="absolute rounded-full animate-[twinkle_var(--duration)_ease-in-out_infinite] opacity-80"
-            style={{
-              top: star.top,
-              left: star.left,
-              width: star.size,
-              height: star.size,
-              backgroundColor: star.color,
-              // @ts-ignore
-              '--duration': star.duration,
-              animationDelay: star.delay,
-              boxShadow: `0 0 ${parseFloat(star.size) * 2}px ${star.color}`
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Highly Realistic Thin Shooting Stars (no full-screen color-dodge flash
-          layers — those forced a full-screen blend every second and hurt perf) */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {/* Meteor 1 */}
-        <div className="meteor-container meteor-1">
-          <div className="meteor-body">
-            <div className="meteor-nucleus" />
-            <div className="meteor-trail" />
-          </div>
-        </div>
-
-        {/* Meteor 2 */}
-        <div className="meteor-container meteor-2">
-          <div className="meteor-body">
-            <div className="meteor-nucleus" />
-            <div className="meteor-trail" />
-          </div>
-        </div>
-
-        {/* Meteor 3 */}
-        <div className="meteor-container meteor-3">
-          <div className="meteor-body">
-            <div className="meteor-nucleus" />
-            <div className="meteor-trail" />
-          </div>
-        </div>
-
-        {/* Meteor 4 */}
-        <div className="meteor-container meteor-4">
-          <div className="meteor-body">
-            <div className="meteor-nucleus" />
-            <div className="meteor-trail" />
-          </div>
-        </div>
-      </div>
-
-      <style>{`
-        @keyframes twinkle {
-          0%, 100% { opacity: 0.2; transform: scale(0.8); }
-          50% { opacity: 1; transform: scale(1.2); }
-        }
-
-        .meteor-container {
-          position: absolute;
-          pointer-events: none;
-          opacity: 0;
-          z-index: 1;
-        }
-
-        .meteor-body {
-          position: relative;
-          display: flex;
-          flex-direction: row;
-          direction: ltr;
-          align-items: center;
-          transform: rotate(-25deg);
-          transform-origin: center left;
-        }
-
-        /* Thicker nucleus with stronger, richer light diffusion aura */
-        .meteor-nucleus {
-          width: 6.8px;
-          height: 6.8px;
-          background-color: #ffffff;
-          border-radius: 50%;
-          box-shadow: 
-            0 0 22px 10px rgba(255, 255, 255, 1),
-            0 0 40px 18px rgba(199, 210, 254, 0.85),
-            0 0 65px 28px rgba(147, 197, 253, 0.6);
-          z-index: 2;
-        }
-
-        /* Thicker, longer, and more visible trail - properly oriented from brightest at head (left) to transparent at tail (right) */
-        .meteor-trail {
-          height: 3.2px;
-          width: 280px;
-          background: linear-gradient(to right, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.55) 45%, rgba(255, 255, 255, 0) 100%);
-          margin-left: -1px;
-        }
-
-        /* Meteor 1 Configuration */
-        .meteor-1 {
-          top: 15%;
-          left: 95%;
-          animation: meteor-flow-1 24s linear infinite;
-        }
-
-        @keyframes meteor-flow-1 {
-          0%, 0.5% { transform: translate(0, 0); opacity: 0; }
-          1% { opacity: 1; }
-          14% { transform: translate(-650px, 303px); opacity: 0; }
-          100% { transform: translate(-650px, 303px); opacity: 0; }
-        }
-
-        /* Meteor 2 Configuration */
-        .meteor-2 {
-          top: 40%;
-          left: 100%;
-          animation: meteor-flow-2 28s linear infinite 8s;
-        }
-
-        @keyframes meteor-flow-2 {
-          0%, 0.5% { transform: translate(0, 0); opacity: 0; }
-          1% { opacity: 1; }
-          13% { transform: translate(-700px, 326px); opacity: 0; }
-          100% { transform: translate(-700px, 326px); opacity: 0; }
-        }
-
-        /* Meteor 3 Configuration */
-        .meteor-3 {
-          top: 25%;
-          left: 90%;
-          animation: meteor-flow-3 32s linear infinite 16s;
-        }
-
-        @keyframes meteor-flow-3 {
-          0%, 0.4% { transform: translate(0, 0); opacity: 0; }
-          1% { opacity: 1; }
-          12% { transform: translate(-600px, 280px); opacity: 0; }
-          100% { transform: translate(-600px, 280px); opacity: 0; }
-        }
-
-        /* Meteor 4 Configuration */
-        .meteor-4 {
-          top: 60%;
-          left: 100%;
-          animation: meteor-flow-4 36s linear infinite 24s;
-        }
-
-        @keyframes meteor-flow-4 {
-          0%, 0.4% { transform: translate(0, 0); opacity: 0; }
-          1% { opacity: 1; }
-          12% { transform: translate(-680px, 317px); opacity: 0; }
-          100% { transform: translate(-680px, 317px); opacity: 0; }
-        }
-      `}</style>
+      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
     </div>
   );
 }
