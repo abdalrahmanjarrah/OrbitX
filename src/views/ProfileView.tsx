@@ -46,7 +46,7 @@ import { cn } from "../lib/utils";
 import { showToast } from "../lib/cosmicUI";
 import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../context/ThemeContext";
-import { getLevelFromXp, getLevelProgress, getLevelColor, getXpForLevel, getXpToNextLevel, getLevelRankName, getLevelUpReward, MILESTONE_LEVELS } from "../lib/levelConfig";
+import { getLevelFromXp, getLevelProgress, getLevelColor, getXpForLevel, getRemainingXpToNextLevel, getLevelRankName, getLevelUpReward, MILESTONE_LEVELS } from "../lib/levelConfig";
 
 export default function ProfileView({
   user,
@@ -695,8 +695,8 @@ export default function ProfileView({
                 <div className="flex items-end justify-between mb-2">
                   <p className="text-[12px] text-gray-400">
                     {isAr
-                      ? `${getXpToNextLevel(userLevel)} XP متبقية للمستوى ${userLevel + 1}`
-                      : `${getXpToNextLevel(userLevel)} XP left to Level ${userLevel + 1}`}
+                      ? `${getRemainingXpToNextLevel(user.xp || 0)} XP متبقية للمستوى ${userLevel + 1}`
+                      : `${getRemainingXpToNextLevel(user.xp || 0)} XP left to Level ${userLevel + 1}`}
                   </p>
                   <p className="text-sm font-mono font-bold text-amber-400">
                     {Math.round(levelProgress)}%
@@ -771,7 +771,7 @@ export default function ProfileView({
                       border: "border-orange-500/20",
                     },
                     {
-                      label: "جلسات التركيز",
+                      label: "دورات تركيز مكتملة",
                       value: `${user.focusSessions || user.totalFocusSessions || 0}`,
                       icon: <Clock size={16} />,
                       color: "text-blue-400",

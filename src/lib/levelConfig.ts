@@ -144,6 +144,17 @@ export function getXpToNextLevel(currentLevel: number): number {
 }
 
 /**
+ * XP actually remaining to reach the next level from a given balance.
+ * (Unlike getXpToNextLevel, which is the full span of the current level.)
+ */
+export function getRemainingXpToNextLevel(xp: number): number {
+  const safeXp = Number.isFinite(xp) && xp > 0 ? xp : 0;
+  const level = getLevelFromXp(safeXp);
+  if (level >= MAX_LEVEL) return 0;
+  return Math.max(0, getXpForLevel(level + 1) - safeXp);
+}
+
+/**
  * Get the user's XP progress within the current level (0–100 percentage).
  */
 export function getLevelProgress(xp: number, currentLevel: number): number {
