@@ -63,11 +63,6 @@ export interface StudyRoomDialogsProps {
   setShowExitDialog: (val: boolean) => void;
 
   // Next Mission
-  showNextMissionModal: boolean;
-  setShowNextMissionModal: (val: boolean) => void;
-  nextMissionInput: string;
-  setNextMissionInput: (val: string) => void;
-  handleNextMissionSubmit: () => void;
 
   // Study Link
   showStudyLinkModal: boolean;
@@ -111,11 +106,6 @@ function StudyRoomDialogsComponent({
   showExitDialog,
   setShowExitDialog,
 
-  showNextMissionModal,
-  setShowNextMissionModal,
-  nextMissionInput,
-  setNextMissionInput,
-  handleNextMissionSubmit,
 
   showStudyLinkModal,
   setShowStudyLinkModal,
@@ -139,7 +129,6 @@ function StudyRoomDialogsComponent({
     showAlert,
     showDeleteDialog,
     showExitDialog,
-    showNextMissionModal,
     showStudyLinkModal,
   });
   return (
@@ -514,56 +503,6 @@ function StudyRoomDialogsComponent({
                   className="px-4 py-3 bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white border border-white/10 rounded-xl font-bold transition-all text-sm whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isExiting ? "جاري المغادرة..." : "مغادرة الآن"}
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Next Mission Modal */}
-      <AnimatePresence>
-        {showNextMissionModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[150] flex items-center justify-center p-4 shadow-2xl shadow-indigo-900/20 backdrop-blur-lg bg-space-dark/60"
-          >
-            <div className="bg-space-dark border border-orange-500/30 rounded-3xl p-8 w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl shadow-orange-900/20 text-center">
-              <h2 className="text-2xl font-black mb-4 text-orange-400">
-                مهمتك القادمة 🚀
-              </h2>
-              <p className="text-gray-300 text-sm mb-6">
-                تبقى دقيقة واحدة! حدد مهمتك المعلقة للجلسة القادمة لتبدأ بقوة.
-              </p>
-
-              <input
-                type="text"
-                maxLength={60}
-                placeholder="اكتب جملة واحدة عن مهمتك..."
-                value={nextMissionInput}
-                onChange={(e) => setNextMissionInput(e.target.value)}
-                autoFocus
-                className="w-full bg-space-dark shadow-lg shadow-indigo-900/10 border border-white/10 rounded-2xl p-4 text-white placeholder-gray-500 mb-6 focus:outline-none focus:border-orange-500 transition-colors"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleNextMissionSubmit();
-                }}
-              />
-
-              <div className="flex gap-4">
-                <button
-                  onClick={handleNextMissionSubmit}
-                  disabled={!nextMissionInput.trim()}
-                  className="flex-1 px-4 py-3 bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl text-white font-bold transition-all text-sm shadow-sm shadow-orange-600/30"
-                >
-                  تعيين المهمة
-                </button>
-                <button
-                  onClick={() => setShowNextMissionModal(false)}
-                  className="px-6 py-3 bg-space-dark shadow-lg shadow-indigo-900/10 hover:bg-white/5 border border-white/5 rounded-xl text-white font-bold transition-all text-sm"
-                >
-                  تخطي
                 </button>
               </div>
             </div>

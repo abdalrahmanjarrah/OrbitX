@@ -57,10 +57,7 @@ export function useSessionEngine(
   // Dialogs and Modals
   const [showExitDialog, setShowExitDialog] = useState(false);
   const [showBetModal, setShowBetModal] = useState(false);
-  const [showNextMissionModal, setShowNextMissionModal] = useState(false);
   const [showStudyLinkModal, setShowStudyLinkModal] = useState(false);
-  const [nextMissionInput, setNextMissionInput] = useState("");
-  const [pendingMission, setPendingMission] = useState<string | null>(null);
   const [betError, setBetError] = useState("");
   const [shieldPercent, setShieldPercent] = useState<number>(0);
 
@@ -163,7 +160,6 @@ export function useSessionEngine(
         ""
       : ""
   );
-  const nextMissionDismissedRef = useRef(false);
   const roomStatusRef = useRef<string | null>(null);
   const roomSnapshotRef = useRef<Room | null>(null);
   const isTransitioningRef = useRef(false);
@@ -667,7 +663,6 @@ export function useSessionEngine(
         afkFailCountRef.current = 0;
         afkTriggeredRef.current = new Set();
         afkScheduleRef.current = generateAfkSchedule((room?.timerDuration || 25) * 60);
-        nextMissionDismissedRef.current = false;
       }
     }
   }
@@ -1073,44 +1068,6 @@ export function useSessionEngine(
     }
   }, [safeUpdateRoom, sharedNotes]);
 
-  const handleNextMissionSubmit = () => {
-    if (nextMissionInput.trim()) {
-      localStorage.setItem("pendingMission", nextMissionInput.trim());
-    }
-    nextMissionDismissedRef.current = true;
-    setShowNextMissionModal(false);
-    setNextMissionInput("");
-  };
-
-  useEffect(() => {
-    if (isFocusRound(room?.timerStatus)) {
-      const stored = localStorage.getItem("pendingMission");
-      if (stored) {
-        setPendingMission(stored);
-        localStorage.removeItem("pendingMission");
-      } else {
-        setPendingMission(null);
-      }
-    } else {
-      setPendingMission(null);
-    }
-  }, [room?.timerStatus]);
-
-  useEffect(() => {
-    if (
-      isJoined &&
-      !isSpectator &&
-      !nextMissionDismissedRef.current &&
-      isFocusRound(room?.timerStatus) &&
-      timeLeft <= 60 &&
-      timeLeft > 0 &&
-      !isTransitioningRef.current &&
-      room.timerDuration > 1
-    ) {
-      setShowNextMissionModal(true);
-    }
-  }, [timeLeft, room?.timerStatus, room?.timerDuration, isJoined, isSpectator]);
-
   // Private fields helper functions
   const incrementField = (amount: number) => increment(amount);
 
@@ -1128,13 +1085,8 @@ export function useSessionEngine(
     setShowExitDialog,
     showBetModal,
     setShowBetModal,
-    showNextMissionModal,
-    setShowNextMissionModal,
     showStudyLinkModal,
     setShowStudyLinkModal,
-    nextMissionInput,
-    setNextMissionInput,
-    pendingMission,
     betError,
     setBetError,
     shieldPercent,
@@ -1169,7 +1121,6 @@ export function useSessionEngine(
     triggerRedAlert,
     handleSendMessage,
     saveNotes,
-    handleNextMissionSubmit,
     isHost,
     hasJoinedStation,
     setHasJoinedStation,

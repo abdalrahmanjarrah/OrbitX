@@ -230,13 +230,8 @@ function StudyRoomContent({
     setShowExitDialog,
     showBetModal,
     setShowBetModal,
-    showNextMissionModal,
-    setShowNextMissionModal,
     showStudyLinkModal,
     setShowStudyLinkModal,
-    nextMissionInput,
-    setNextMissionInput,
-    pendingMission,
     betError,
     setBetError,
     shieldPercent,
@@ -270,7 +265,6 @@ function StudyRoomContent({
     triggerRedAlert,
     handleSendMessage,
     saveNotes,
-    handleNextMissionSubmit,
     isHost,
     hasJoinedStation,
   } = useSessionEngine(stationId, user, isSpectator, onExit);
@@ -403,11 +397,6 @@ function StudyRoomContent({
         setShowDeleteDialog={setShowDeleteDialog}
         showExitDialog={showExitDialog}
         setShowExitDialog={setShowExitDialog}
-        showNextMissionModal={showNextMissionModal}
-        setShowNextMissionModal={setShowNextMissionModal}
-        nextMissionInput={nextMissionInput}
-        setNextMissionInput={setNextMissionInput}
-        handleNextMissionSubmit={handleNextMissionSubmit}
         showStudyLinkModal={showStudyLinkModal}
         setShowStudyLinkModal={setShowStudyLinkModal}
         studyLink={studyLink}
@@ -583,29 +572,6 @@ function StudyRoomContent({
                 </button>
               </motion.div>
             ))}
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* Pending-mission banner (only rendered while a mission is queued) */}
-      <AnimatePresence>
-        {room.timerStatus === "focus" && pendingMission && (
-          <div className="relative z-30 px-8 py-2 max-w-5xl mx-auto -mt-2 w-full">
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="w-full bg-orange-500/10 backdrop-blur-xl border border-orange-500/30 rounded-full px-6 py-3 flex items-center justify-center shadow-[0_4px_30px_rgba(249,115,22,0.2)]"
-            >
-              <div className="flex flex-col items-center gap-1 text-orange-400">
-                <span className="text-[10px] uppercase tracking-widest font-bold opacity-80">
-                  مهمتك المعلقة في المدار
-                </span>
-                <span className="text-sm font-black text-white">
-                  {pendingMission}
-                </span>
-              </div>
-            </motion.div>
           </div>
         )}
       </AnimatePresence>
