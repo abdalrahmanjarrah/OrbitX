@@ -190,7 +190,7 @@ export default function FleetsView({
 }: {
   user: UserData;
   initialFleetId?: string;
-  onFleetChange?: (id: string | null) => void;
+  onFleetChange?: (fleet: { id: string; name?: string } | null) => void;
 }) {
   const { isAr, t } = useLanguage();
   const [isConfirmingDisband, setIsConfirmingDisband] = useState(false);
@@ -271,13 +271,14 @@ export default function FleetsView({
     };
   }, [initialFleetId, allFleets, invitedFleets, user.fleetId, activeFleet?.id]);
 
-  // Report the open fleet upward for URL sync (/fleets/<id>).
+  // Report the open fleet upward for URL sync (/fleets/<slug>-<id>).
   const prevReportedFleetIdRef = useRef<string | null>(null);
   useEffect(() => {
-    const id = fleetToJoin?.id ?? activeFleet?.id ?? null;
+    const open = fleetToJoin ?? activeFleet;
+    const id = open?.id ?? null;
     if (id === prevReportedFleetIdRef.current) return;
     prevReportedFleetIdRef.current = id;
-    onFleetChange?.(id);
+    onFleetChange?.(open ? { id: open.id, name: (open as any).name } : null);
   }, [fleetToJoin, activeFleet, onFleetChange]);
 
   const handleAcceptInvite = async (fleetId: string) => {

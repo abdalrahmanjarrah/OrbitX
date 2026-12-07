@@ -277,9 +277,13 @@ export default function Dashboard({
   const [discussionId, setDiscussionId] = useState<string | null>(
     () => parseRoute(window.location.pathname).discussionId ?? null
   );
-  const [fleetId, setFleetId] = useState<string | null>(
-    () => parseRoute(window.location.pathname).fleetId ?? null
-  );
+  const [fleetLink, setFleetLink] = useState<{
+    id: string;
+    name?: string;
+  } | null>(() => {
+    const id = parseRoute(window.location.pathname).fleetId;
+    return id ? { id } : null;
+  });
   const [runTour, setRunTour] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const activityTimeoutRef = useRef<any>(null);
@@ -463,13 +467,19 @@ export default function Dashboard({
         ? `/u/${selectedUserId}`
         : discussionId
           ? pathForDiscussion(discussionId)
-          : fleetId
-            ? pathForFleet(fleetId)
+          : fleetLink
+            ? pathForFleet(fleetLink)
             : pathForTab(activeTab);
     if (window.location.pathname !== desired) {
-      window.history.pushState({}, "", desired);
+      // Same fleet, prettier slug arrived: swap URL without a new history
+      // entry so Back doesn't land on the unslugged twin link.
+      const sameFleet =
+        !!fleetLink &&
+        parseRoute(window.location.pathname).fleetId === fleetLink.id;
+      if (sameFleet) window.history.replaceState({}, "", desired);
+      else window.history.pushState({}, "", desired);
     }
-  }, [activeTab, activeStation, selectedUserId, discussionId, fleetId]);
+  }, [activeTab, activeStation, selectedUserId, discussionId, fleetLink]);
 
   // Back/forward: restore the view encoded in the URL.
   useEffect(() => {
@@ -482,7 +492,7 @@ export default function Dashboard({
       setActiveStation(null);
       setSelectedUserId(parsed.userId ?? null);
       setDiscussionId(parsed.discussionId ?? null);
-      setFleetId(parsed.fleetId ?? null);
+      setFleetLink(parsed.fleetId ? { id: parsed.fleetId } : null);
       if (parsed.tab && parsed.tab !== activeTab) handleTabChange(parsed.tab);
     };
     window.addEventListener("popstate", onPop);
@@ -826,8 +836,8 @@ export default function Dashboard({
                 <FeatureBoundary name="fleets">
                   <FleetsView
                     user={user}
-                    initialFleetId={fleetId ?? undefined}
-                    onFleetChange={setFleetId}
+                    initialFleetId={fleetLink?.id}
+                    onFleetChange={setFleetLink}
                   />
                 </FeatureBoundary>
               )}

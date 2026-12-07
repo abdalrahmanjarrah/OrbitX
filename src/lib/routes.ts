@@ -55,8 +55,34 @@ export function pathForDiscussion(discussionId: string | null | undefined): stri
   return discussionId ? `/discussions/${discussionId}` : "/discussions";
 }
 
-export function pathForFleet(fleetId: string | null | undefined): string {
-  return fleetId ? `/fleets/${fleetId}` : "/fleets";
+/** URL-safe slug from a fleet name (Arabic letters kept, spaces/punct -> '-'). */
+export function slugifyFleetName(name: unknown): string {
+  if (typeof name !== "string") return "fleet";
+  const slug = name
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/[\u064B-\u0652]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/g, "");
+  return slug || "fleet";
+}
+
+/**
+ * Fleet path: with a fleet object it carries the human-readable slug plus
+ * the real id (`/fleets/<slug>-<id>`) — the id makes it unique and keeps
+ * old links working even after a rename. A bare id string keeps the plain
+ * form for backward compatibility.
+ */
+export function pathForFleet(
+  fleet: { id: string; name?: unknown } | string | null | undefined
+): string {
+  if (!fleet) return "/fleets";
+  if (typeof fleet === "string") return fleet ? `/fleets/${fleet}` : "/fleets";
+  if (!fleet.id) return "/fleets";
+  return `/fleets/${slugifyFleetName(fleet.name)}-${fleet.id}`;
 }
 
 export interface ParsedRoute {
@@ -86,7 +112,11 @@ export function parseRoute(pathname: string): ParsedRoute {
     return { ...empty, tab: "discussions", discussionId: seg[1] };
   }
   if (seg[0] === "fleets" && seg[1]) {
-    return { ...empty, tab: "fleets", fleetId: seg[1] };
+    // Named form "<slug>-<id>": resolve by the real id suffix (ids contain
+    // no '-', slugs never contain '_', so "-id_" marks the true id start).
+    const marker = seg[1].indexOf("-id_");
+    const fleetId = marker >= 0 ? seg[1].slice(marker + 1) : seg[1];
+    return { ...empty, tab: "fleets", fleetId };
   }
   const tab = PATH_TO_TAB.get(clean);
   return tab ? { ...empty, tab } : empty;

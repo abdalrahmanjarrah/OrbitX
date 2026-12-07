@@ -4,6 +4,7 @@ import {
   pathForTab,
   pathForDiscussion,
   pathForFleet,
+  slugifyFleetName,
 } from "../src/lib/routes";
 
 describe("pathForTab", () => {
@@ -84,6 +85,29 @@ describe("fleet deep links", () => {
     expect(pathForFleet(null)).toBe("/fleets");
     expect(pathForFleet(undefined)).toBe("/fleets");
     expect(pathForFleet("")).toBe("/fleets");
+  });
+
+  it("builds named fleet paths (slug + id) and parses them back", () => {
+    expect(pathForFleet({ id: "id_3vsscydut", name: "الشعب" })).toBe(
+      "/fleets/الشعب-id_3vsscydut"
+    );
+    expect(pathForFleet({ id: "id_abc", name: "My Fleet!" })).toBe(
+      "/fleets/my-fleet-id_abc"
+    );
+    const parsed = parseRoute("/fleets/الشعب-id_3vsscydut");
+    expect(parsed.tab).toBe("fleets");
+    expect(parsed.fleetId).toBe("id_3vsscydut");
+    // Plain-id links from before slugs existed keep working.
+    expect(parseRoute("/fleets/id_3vsscydut").fleetId).toBe("id_3vsscydut");
+  });
+
+  it("slugifies fleet names safely", () => {
+    expect(slugifyFleetName("أسطول الشعب")).toBe("أسطول-الشعب");
+    expect(slugifyFleetName("  My   Fleet!! ")).toBe("my-fleet");
+    expect(slugifyFleetName("")).toBe("fleet");
+    expect(slugifyFleetName(undefined)).toBe("fleet");
+    expect(slugifyFleetName("!!!")).toBe("fleet");
+    expect(slugifyFleetName("الشَّعْب")).toBe("الشعب");
   });
 });
 
