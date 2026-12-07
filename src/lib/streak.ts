@@ -13,7 +13,7 @@
 import { db, updateDoc } from "../firebase";
 import { doc } from "firebase/firestore";
 import { requestXpGrant } from "./xpSystem";
-import { callRpc, isRpcUnavailable } from "../supabaseAdapter";
+import { callRpc } from "../supabaseAdapter";
 import { todayDateString, computeStreak } from "./streakCore";
 
 export { todayDateString } from "./streakCore";
@@ -67,27 +67,18 @@ export async function claimDailyReward(user: StreakUser): Promise<boolean> {
   const grantDailyXp = () =>
     requestXpGrant(user.uid, user.fleetId, null, false, DAILY_REWARD_XP, "daily_reward", true);
 
-  // Preferred path: atomic server-side once-per-day mark. The marker write
-  // through rel_register_user silently drops lastdailyreward (see migration
-  // 20261205000004), so the client-side marker alone cannot be trusted.
+  // Atomic server-side once-per-day mark is the ONLY path now: the RPC is
+  // deployed and verified live. Fail closed on any mark error — the legacy
+  // grant-first fallback allowed a second same-day payout whenever the
+  // mark call hiccuped, because it never checked the server marker.
   const mark = await callRpc("mark_daily_reward", { p_day: today });
-  if (mark.success) {
-    if (!mark.data?.claimed) return false; // already claimed today, server-side
-    const granted = await grantDailyXp();
-    if (granted > 0) return true;
-    // XP failed after marking: clear the marker so the user can retry today.
-    await callRpc("mark_daily_reward", { p_day: "" }).catch(() => {});
+  if (!mark.success) {
     return false;
   }
-  if (!isRpcUnavailable(mark.error)) {
-    return false;
-  }
-
-  // Fallback (mark_daily_reward not deployed yet): legacy grant-first flow.
+  if (!mark.data?.claimed) return false; // already claimed today, server-side
   const granted = await grantDailyXp();
-  if (!granted) return false;
-  await updateDoc(doc(db, "users", user.uid), {
-    lastDailyReward: today,
-  }).catch(() => {});
-  return true;
+  if (granted > 0) return true;
+  // XP failed after marking: clear the marker so the user can retry today.
+  await callRpc("mark_daily_reward", { p_day: "" }).catch(() => {});
+  return false;
 }

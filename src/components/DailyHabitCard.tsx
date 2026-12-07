@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Flame, Gift } from "lucide-react";
 import { cn } from "../lib/utils";
 import { showToast } from "../lib/cosmicUI";
@@ -15,6 +15,7 @@ export function DailyHabitCard({ user }: { user: UserData }) {
     rewardDue: boolean;
   } | null>(null);
   const [claiming, setClaiming] = useState(false);
+  const mountedRef = useRef(true);
 
   const streak = info?.streak ?? user.streak ?? 0;
   const rewardDue =
@@ -22,12 +23,14 @@ export function DailyHabitCard({ user }: { user: UserData }) {
 
   useEffect(() => {
     let mounted = true;
+    mountedRef.current = true;
     applyDailyStreak(user).then((r) => {
       if (!mounted) return;
       setInfo({ streak: r.streak, rewardDue: r.rewardDue });
     });
     return () => {
       mounted = false;
+      mountedRef.current = false;
     };
   }, [user.uid, user.lastActiveDate, user.lastDailyReward, user.streak]);
 
@@ -40,6 +43,14 @@ export function DailyHabitCard({ user }: { user: UserData }) {
       setInfo((s) => (s ? { ...s, rewardDue: false } : s));
       showToast("🎁 مكافأة اليوم: +15 XP وصلت لحسابك!", "success");
     } else {
+      // The server may have refused because today was already claimed
+      // (e.g. from another tab/device). Refresh from the server snapshot so
+      // the button flips to the claimed state instead of staying stale.
+      applyDailyStreak(user).then((r) => {
+        if (mountedRef.current) {
+          setInfo({ streak: r.streak, rewardDue: r.rewardDue });
+        }
+      }).catch(() => {});
       showToast("ما انصرفت المكافأة — جرب بعد شوية", "error");
     }
   };
