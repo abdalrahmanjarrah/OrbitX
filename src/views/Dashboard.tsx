@@ -648,7 +648,7 @@ export default function Dashboard({
               toggleLanguage();
               playSound("timer");
             }}
-            className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-colors flex items-center justify-center relative group"
+            className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-all active:scale-90 flex items-center justify-center relative group"
             title={lang === "ar" ? "Switch to English" : "العربية"}
           >
             <Globe2 size={18} className={cn(lang === "en" ? "text-indigo-400 animate-pulse" : "text-gray-400")} />
@@ -663,7 +663,7 @@ export default function Dashboard({
               setRunTour(true);
               playSound("timer");
             }}
-            className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-colors flex items-center justify-center relative group"
+            className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-all active:scale-90 flex items-center justify-center relative group"
             title={t("top.tour", "بدء الجولة الإرشادية")}
           >
             <Info size={18} />
@@ -684,7 +684,7 @@ export default function Dashboard({
           {!isGuest && (
             <button
               onClick={handleInviteCopy}
-              className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-fuchsia-400 rounded-full transition-colors flex items-center justify-center relative group"
+              className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-fuchsia-400 rounded-full transition-all active:scale-90 flex items-center justify-center relative group"
               title={isAr ? "ادعُ صديقاً إلى المجرة" : "Invite a friend to the galaxy"}
             >
               <UserPlus size={18} className="group-hover:scale-110 transition-transform" />
@@ -872,16 +872,16 @@ export default function Dashboard({
           <div className="flex items-stretch">
             {/* Category switcher — replaces the floating dock on mobile */}
             <div className="flex shrink-0 items-stretch border-e border-white/10">
-              <button onClick={() => setCategory("focus")} aria-label={t("cat.focus", "التركيز")} className={cn("flex w-12 min-h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-bold transition-colors", currentCategory === "focus" ? "text-indigo-300" : "text-gray-400")}>
+              <button onClick={() => setCategory("focus")} aria-label={t("cat.focus", "التركيز")} className={cn("flex w-12 min-h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-bold transition-all active:scale-95", currentCategory === "focus" ? "text-indigo-300" : "text-gray-400")}>
                 <Rocket size={20} />
                 {t("cat.focus", "التركيز")}
               </button>
-              <button onClick={() => setCategory("community")} aria-label={t("cat.community", "المجرة")} className={cn("flex w-12 min-h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-bold transition-colors", currentCategory === "community" ? "text-fuchsia-300" : "text-gray-400")}>
+              <button onClick={() => setCategory("community")} aria-label={t("cat.community", "المجرة")} className={cn("flex w-12 min-h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-bold transition-all active:scale-95", currentCategory === "community" ? "text-fuchsia-300" : "text-gray-400")}>
                 <Globe2 size={20} />
                 {t("cat.community", "المجرة")}
               </button>
               {!isGuest && (
-                <button onClick={() => setCategory("profile")} aria-label={t("cat.profile", "الهوية")} className={cn("flex w-12 min-h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-bold transition-colors", currentCategory === "profile" ? "text-cyan-300" : "text-gray-400")}>
+                <button onClick={() => setCategory("profile")} aria-label={t("cat.profile", "الهوية")} className={cn("flex w-12 min-h-[60px] flex-col items-center justify-center gap-1 text-[10px] font-bold transition-all active:scale-95", currentCategory === "profile" ? "text-cyan-300" : "text-gray-400")}>
                   <UserCircle size={20} />
                   {t("cat.profile", "الهوية")}
                 </button>

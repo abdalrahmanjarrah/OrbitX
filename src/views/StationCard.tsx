@@ -221,7 +221,7 @@ export default function StationCard({
   if (listMode) {
     return (
       <motion.div
-        variants={bentoItem}
+        variants={bentoItem} whileTap={{ scale: 0.97 }}
         onClick={onEnter}
         role="button"
         tabIndex={0}
@@ -287,7 +287,7 @@ export default function StationCard({
 
   return (
     <motion.div
-      variants={bentoItem}
+      variants={bentoItem} whileTap={{ scale: 0.97 }}
       onClick={onEnter}
       role="button"
       tabIndex={0}
@@ -328,7 +328,7 @@ export default function StationCard({
          {isAdmin && (
             <button
                onClick={async (e) => { e.stopPropagation(); if(await confirmDialog(isAr ? 'حذف المحطة؟' : 'Delete station?', { title: isAr ? 'حذف المحطة' : 'Delete station', danger: true })) await deleteStation(room.id).catch(()=>{}); }}
-               className="p-1.5 bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white rounded-full transition-colors backdrop-blur-md"
+               className="p-1.5 bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white rounded-full transition-all active:scale-90 backdrop-blur-md"
             >
                <Trash2 size={13} />
             </button>

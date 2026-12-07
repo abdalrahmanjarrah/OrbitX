@@ -63,7 +63,7 @@ function StudyRoomHeaderComponent({
             <button
               type="button"
               onClick={onShowStationInfo}
-              className="min-h-[44px] px-3 flex items-center gap-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="min-h-[44px] px-3 flex items-center gap-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition-all active:scale-95 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               title="معلومات المحطة"
               aria-haspopup="dialog"
             >
@@ -74,7 +74,7 @@ function StudyRoomHeaderComponent({
           {onCopyStationLink && (
             <button
               onClick={onCopyStationLink}
-              className="p-2 text-gray-500 hover:text-indigo-300 transition-colors hover:bg-indigo-500/10 rounded-xl"
+              className="p-2 text-gray-500 hover:text-indigo-300 transition-all active:scale-90 hover:bg-indigo-500/10 rounded-xl"
               title="نسخ رابط المحطة"
               aria-label="نسخ رابط المحطة"
             >
@@ -84,7 +84,7 @@ function StudyRoomHeaderComponent({
           {isHost && (
             <button
               onClick={() => setShowDeleteDialog(true)}
-              className="p-2 text-gray-500 hover:text-red-500 transition-colors hover:bg-red-500/10 rounded-xl"
+              className="p-2 text-gray-500 hover:text-red-500 transition-all active:scale-90 hover:bg-red-500/10 rounded-xl"
               title="حذف المحطة"
             >
               <Trash2 size={20} />
@@ -93,7 +93,7 @@ function StudyRoomHeaderComponent({
           <button
             onClick={() => setIsFocusMode(!isFocusMode)}
             className={cn(
-              "p-2 rounded-xl transition-all flex items-center gap-2 group",
+              "p-2 rounded-xl transition-all active:scale-95 flex items-center gap-2 group",
               isFocusMode
                 ? "bg-indigo-500 text-white"
                 : "text-gray-500 hover:text-white hover:bg-white/5",
@@ -113,7 +113,7 @@ function StudyRoomHeaderComponent({
               setShowExitDialog(true);
             }}
             disabled={isExiting}
-            className="p-2 text-gray-500 hover:text-white hover:bg-white/5 rounded-xl transition-all flex items-center gap-2 group disabled:opacity-50 disabled:cursor-not-allowed"
+            className="p-2 text-gray-500 hover:text-white hover:bg-white/5 rounded-xl transition-all active:scale-95 flex items-center gap-2 group disabled:opacity-50 disabled:cursor-not-allowed"
             title="خروج"
           >
             <span className="text-xs font-bold hidden sm:block">خروج</span>

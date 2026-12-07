@@ -165,7 +165,7 @@ export default function MobileNavPill({ icon, label, active, onClick, className 
       <button
          onClick={onClick}
          className={cn(
-            "flex shrink-0 items-center gap-1.5 px-3.5 min-h-[44px] my-2 rounded-full text-xs font-bold transition-all whitespace-nowrap border [&_svg]:w-4 [&_svg]:h-4",
+            "flex shrink-0 items-center gap-1.5 px-3.5 min-h-[44px] my-2 rounded-full text-xs font-bold transition-all whitespace-nowrap border [&_svg]:w-4 [&_svg]:h-4 active:scale-95",
             active
               ? "bg-gradient-to-r from-indigo-600 to-indigo-500 text-white border-indigo-400/50 shadow-[0_4px_15px_rgba(99,102,241,0.35)] font-extrabold"
               : "bg-white/[0.04] text-gray-300 border-white/[0.07] hover:text-white hover:bg-white/[0.08]",

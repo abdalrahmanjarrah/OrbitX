@@ -359,7 +359,7 @@ function StudyRoomChatComponent({
                         onClick={onSend}
                         disabled={isLockedForMe}
                         className={cn(
-                          "absolute top-1.5 bottom-1.5 px-3 rounded-lg transition-colors flex items-center justify-center",
+                          "absolute top-1.5 bottom-1.5 px-3 rounded-lg transition-all active:scale-90 flex items-center justify-center",
                           isAr ? "left-1.5" : "right-1.5",
                           isLockedForMe
                             ? "bg-red-500/10 text-red-400/50 cursor-not-allowed"
