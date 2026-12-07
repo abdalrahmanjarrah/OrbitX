@@ -428,7 +428,7 @@ export default function SupportView({ user }: { user: UserData }) {
             <button
               onClick={() => setTab("support")}
               className={cn(
-                "flex-1 lg:flex-none px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all text-xs md:text-sm",
+                "flex-1 lg:flex-none px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-95 text-xs md:text-sm",
                 tab === "support"
                   ? "bg-indigo-600 text-white shadow-xl"
                   : "text-gray-400 hover:text-white hover:bg-white/5",
@@ -440,7 +440,7 @@ export default function SupportView({ user }: { user: UserData }) {
             <button
               onClick={() => setTab("suggestions")}
               className={cn(
-                "flex-1 lg:flex-none px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all text-xs md:text-sm",
+                "flex-1 lg:flex-none px-6 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-95 text-xs md:text-sm",
                 tab === "suggestions"
                   ? "bg-fuchsia-600 text-white shadow-xl"
                   : "text-gray-400 hover:text-white hover:bg-white/5",
@@ -473,7 +473,7 @@ export default function SupportView({ user }: { user: UserData }) {
                   <button 
                     onClick={() => setStatusFilter("all")}
                     className={cn(
-                      "px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all",
+                      "px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all active:scale-95",
                       statusFilter === "all" ? "bg-white/10 text-white border border-white/20" : "text-gray-500 hover:text-white"
                     )}
                   >
@@ -482,7 +482,7 @@ export default function SupportView({ user }: { user: UserData }) {
                   <button 
                     onClick={() => setStatusFilter("open")}
                     className={cn(
-                      "px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all",
+                      "px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all active:scale-95",
                       statusFilter === "open" ? "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20" : "text-gray-500 hover:text-white"
                     )}
                   >
@@ -491,7 +491,7 @@ export default function SupportView({ user }: { user: UserData }) {
                   <button 
                     onClick={() => setStatusFilter("closed")}
                     className={cn(
-                      "px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all",
+                      "px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all active:scale-95",
                       statusFilter === "closed" ? "bg-white/5 text-gray-400 border border-white/5" : "text-gray-500 hover:text-white"
                     )}
                   >
@@ -508,7 +508,7 @@ export default function SupportView({ user }: { user: UserData }) {
                   placeholder={isAr ? "ابحث باسم المستخدم أو نص الرسالة..." : "Search tickets, message content..."}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-space-dark border border-white/10 rounded-xl ps-10 pe-4 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 transition-all"
+                  className="w-full bg-space-dark border border-white/10 rounded-xl ps-10 pe-4 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 transition-all active:scale-95"
                 />
               </div>
 
@@ -526,7 +526,7 @@ export default function SupportView({ user }: { user: UserData }) {
                         key={t.id}
                         onClick={() => setSelectedTicketId(t.id)}
                         className={cn(
-                          "p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group",
+                          "p-4 rounded-2xl border transition-all active:scale-95 cursor-pointer relative overflow-hidden group",
                           isSelected
                             ? "bg-indigo-600/10 border-indigo-500/40 shadow-inner shadow-indigo-950/50"
                             : "bg-space-dark/60 border-white/5 hover:border-white/15"
@@ -538,7 +538,7 @@ export default function SupportView({ user }: { user: UserData }) {
                         <div className="flex justify-between items-start mb-1">
                           <div className="flex items-center gap-1.5">
                             <User size={13} className="text-gray-400" />
-                            <span className="text-sm font-bold text-white group-hover:text-indigo-300 transition-colors">
+                            <span className="text-sm font-bold text-white group-hover:text-indigo-300 transition-all active:scale-95">
                               {t.userName}
                             </span>
                           </div>
@@ -557,7 +557,7 @@ export default function SupportView({ user }: { user: UserData }) {
                           )}>
                             {t.status === "open" ? (isAr ? "مفتوحة" : "OPEN") : (isAr ? "مغلقة" : "CLOSED")}
                           </span>
-                          <span className="text-gray-500 group-hover:text-amber-400 transition-colors flex items-center gap-1">
+                          <span className="text-gray-500 group-hover:text-amber-400 transition-all active:scale-95 flex items-center gap-1">
                             {t.messages.length} {isAr ? "رسائل" : "messages"}
                           </span>
                         </div>
@@ -595,7 +595,7 @@ export default function SupportView({ user }: { user: UserData }) {
                       <button
                         onClick={() => handleToggleTicketStatus(activeTicket)}
                         className={cn(
-                          "p-2.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5",
+                          "p-2.5 rounded-xl border text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5",
                           activeTicket.status === "open" 
                             ? "bg-amber-600/10 border-amber-500/30 text-amber-400 hover:bg-amber-600/20"
                             : "bg-emerald-600/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-600/20"
@@ -617,7 +617,7 @@ export default function SupportView({ user }: { user: UserData }) {
                       
                       <button
                         onClick={() => handleDeleteTicket(activeTicket.id)}
-                        className="p-2.5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-all"
+                        className="p-2.5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-all active:scale-95"
                         title={isAr ? "حذف التذكرة" : "Delete Ticket"}
                       >
                         <Trash size={14} />
@@ -660,7 +660,7 @@ export default function SupportView({ user }: { user: UserData }) {
                               {/* Option to delete specific message */}
                               <button
                                 onClick={() => handleDeleteMessage(activeTicket, msg)}
-                                className="opacity-60 lg:opacity-0 lg:group-hover/msg:opacity-100 hover:text-red-400 text-gray-500 transition-all rounded p-1 hover:bg-white/5"
+                                className="opacity-60 lg:opacity-0 lg:group-hover/msg:opacity-100 hover:text-red-400 text-gray-500 transition-all active:scale-95 rounded p-1 hover:bg-white/5"
                                 title={isAr ? "حذف الرسالة" : "Delete message"}
                               >
                                 <Trash size={12} />
@@ -679,7 +679,7 @@ export default function SupportView({ user }: { user: UserData }) {
                       value={adminReplyText}
                       onChange={(e) => setAdminReplyText(e.target.value)}
                       placeholder={isAr ? "اكتب الرد الرسمي للإدارة هنا..." : "Compose official administration response..."}
-                      className="flex-1 bg-space-dark border border-white/10 rounded-xl px-4 py-3 text-white text-xs md:text-sm focus:outline-none focus:border-indigo-500 transition-all resize-none h-12"
+                      className="flex-1 bg-space-dark border border-white/10 rounded-xl px-4 py-3 text-white text-xs md:text-sm focus:outline-none focus:border-indigo-500 transition-all active:scale-95 resize-none h-12"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
                           e.preventDefault();
@@ -690,7 +690,7 @@ export default function SupportView({ user }: { user: UserData }) {
                     <button
                       onClick={() => handleAdminSendReply(activeTicket)}
                       disabled={!adminReplyText.trim()}
-                      className="px-5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl transition-all flex items-center justify-center gap-1"
+                      className="px-5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl transition-all active:scale-95 flex items-center justify-center gap-1"
                     >
                       <Send size={15} />
                     </button>
@@ -725,7 +725,7 @@ export default function SupportView({ user }: { user: UserData }) {
                   <button
                     onClick={() => setActiveTicketTab("new")}
                     className={cn(
-                      "flex-1 px-3 py-2 rounded-lg text-xs font-bold transition-all",
+                      "flex-1 px-3 py-2 rounded-lg text-xs font-bold transition-all active:scale-95",
                       activeTicketTab === "new" ? "bg-indigo-600 text-white" : "text-gray-400 hover:text-white"
                     )}
                   >
@@ -734,7 +734,7 @@ export default function SupportView({ user }: { user: UserData }) {
                   <button
                     onClick={() => setActiveTicketTab("history")}
                     className={cn(
-                      "flex-1 px-3 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5",
+                      "flex-1 px-3 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 flex items-center justify-center gap-1.5",
                       activeTicketTab === "history" ? "bg-indigo-600 text-white" : "text-gray-400 hover:text-white"
                     )}
                   >
@@ -762,7 +762,7 @@ export default function SupportView({ user }: { user: UserData }) {
                             setSelectedTicketId(t.id);
                           }}
                           className={cn(
-                            "p-3 rounded-xl border text-right cursor-pointer transition-all",
+                            "p-3 rounded-xl border text-right cursor-pointer transition-all active:scale-95",
                             t.id === selectedTicketId
                               ? "bg-indigo-600/10 border-indigo-500/40 text-white"
                               : "bg-space-dark/40 border-white/5 text-gray-400 hover:border-white/10"
@@ -824,12 +824,12 @@ export default function SupportView({ user }: { user: UserData }) {
                       value={ticketText}
                       onChange={(e) => setTicketText(e.target.value)}
                       placeholder={isAr ? "مثال: واجهت مشكلة في زيادة XP عند الانتهاء من الدراسة..." : "E.g., Having issues syncing XP updates upon study completion..."}
-                      className="w-full bg-space-dark border border-white/10 rounded-2xl p-5 text-white text-xs md:text-sm focus:outline-none focus:border-indigo-500 transition-all h-36 resize-none shadow-inner"
+                      className="w-full bg-space-dark border border-white/10 rounded-2xl p-5 text-white text-xs md:text-sm focus:outline-none focus:border-indigo-500 transition-all active:scale-95 h-36 resize-none shadow-inner"
                     />
                     <button
                       onClick={handleCreateTicket}
                       disabled={isSubmitting || !ticketText.trim()}
-                      className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl transition-all shadow-[0_0_20px_rgba(79,70,229,0.3)] hover:shadow-[0_0_30px_rgba(79,70,229,0.5)] flex items-center justify-center gap-2"
+                      className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl transition-all active:scale-95 shadow-[0_0_20px_rgba(79,70,229,0.3)] hover:shadow-[0_0_30px_rgba(79,70,229,0.5)] flex items-center justify-center gap-2"
                     >
                       {isSubmitting ? (
                         <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -864,7 +864,7 @@ export default function SupportView({ user }: { user: UserData }) {
                         {activeTicket.status === "open" && (
                           <button
                             onClick={() => handleToggleTicketStatus(activeTicket)}
-                            className="px-3 py-1 flex items-center gap-1 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-gray-300 font-bold transition-all"
+                            className="px-3 py-1 flex items-center gap-1 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-gray-300 font-bold transition-all active:scale-95"
                           >
                             <XCircle size={11} />
                             {isAr ? "إغلاق كـ منتهي" : "Mark resolved"}
@@ -914,7 +914,7 @@ export default function SupportView({ user }: { user: UserData }) {
                               ? (isAr ? "المحادثاة مغلقة. اكتب رسالة لفتحها مجدداً..." : "Ticket is closed. Write to reopen...")
                               : (isAr ? "اكتب تفاصيل إضافية ليقرأها الدعم الفني..." : "Type clear details for dispatch staff...")
                           }
-                          className="flex-1 bg-space-dark border border-white/10 rounded-xl px-4 py-3 text-white text-xs md:text-sm focus:outline-none focus:border-indigo-500 transition-all h-11"
+                          className="flex-1 bg-space-dark border border-white/10 rounded-xl px-4 py-3 text-white text-xs md:text-sm focus:outline-none focus:border-indigo-500 transition-all active:scale-95 h-11"
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();
@@ -925,7 +925,7 @@ export default function SupportView({ user }: { user: UserData }) {
                         <button
                           onClick={() => handleUserSendMessage(activeTicket)}
                           disabled={!userReplyText.trim()}
-                          className="px-5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl transition-all flex items-center justify-center gap-1"
+                          className="px-5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl transition-all active:scale-95 flex items-center justify-center gap-1"
                         >
                           <Send size={14} />
                         </button>
@@ -978,12 +978,12 @@ export default function SupportView({ user }: { user: UserData }) {
                 value={suggestionText}
                 onChange={(e) => setSuggestionText(e.target.value)}
                 placeholder={isAr ? "اقتراحي لتطوير المحطة هو... (اكتب بحرية، فريق الإدارة يقرأ كل المقترحات ويناقشها)" : "Describe your suggestion with detail... (we evaluate every payload, admin crew reads everything)"}
-                className="w-full bg-space-dark border border-white/10 rounded-2xl p-6 text-white text-xs md:text-sm focus:outline-none focus:border-fuchsia-500 focus:ring-1 focus:ring-fuchsia-500 min-h-[180px] transition-all resize-none shadow-inner"
+                className="w-full bg-space-dark border border-white/10 rounded-2xl p-6 text-white text-xs md:text-sm focus:outline-none focus:border-fuchsia-500 focus:ring-1 focus:ring-fuchsia-500 min-h-[180px] transition-all active:scale-95 resize-none shadow-inner"
               />
               <button
                 onClick={handleSubmitSuggestion}
                 disabled={isSubmitting || !suggestionText.trim()}
-                className="w-full bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl transition-all shadow-[0_0_20px_rgba(192,38,211,0.3)] hover:shadow-[0_0_30px_rgba(192,38,211,0.5)] flex items-center justify-center gap-2 text-xs md:text-sm"
+                className="w-full bg-fuchsia-600 hover:bg-fuchsia-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-4 rounded-xl transition-all active:scale-95 shadow-[0_0_20px_rgba(192,38,211,0.3)] hover:shadow-[0_0_30px_rgba(192,38,211,0.5)] flex items-center justify-center gap-2 text-xs md:text-sm"
               >
                 {isSubmitting ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

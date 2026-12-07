@@ -351,7 +351,7 @@ export default function ProfileView({
           <div className="absolute top-8 left-8 flex gap-3 z-20">
             <button
               onClick={() => setIsEditing(!isEditing)}
-              className="p-3 bg-white/5 hover:bg-indigo-500/20 border border-white/10 hover:border-indigo-500/50 rounded-2xl transition-all group/edit shadow-lg"
+              className="p-3 bg-white/5 hover:bg-indigo-500/20 border border-white/10 hover:border-indigo-500/50 rounded-2xl transition-all active:scale-95 group/edit shadow-lg"
             >
               <Edit3 className="w-5 h-5 text-indigo-300 group-hover/edit:text-indigo-200" />
             </button>
@@ -364,16 +364,16 @@ export default function ProfileView({
                 }
                 window.location.href = "/";
               }}
-              className="p-3 bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/50 rounded-2xl transition-all group/logout shadow-lg"
+              className="p-3 bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/50 rounded-2xl transition-all active:scale-95 group/logout shadow-lg"
             >
               <LogOut className="w-5 h-5 text-red-300 group-hover/logout:text-red-200" />
             </button>
             <button
               onClick={toggleTheme}
               title={theme === "amber" ? (isAr ? "الوضع الأصلي" : "Default theme") : (isAr ? "الوضع الذهبي" : "Amber theme")}
-              className="p-3 bg-white/5 hover:bg-amber-500/20 border border-white/10 hover:border-amber-500/50 rounded-2xl transition-all group/theme shadow-lg"
+              className="p-3 bg-white/5 hover:bg-amber-500/20 border border-white/10 hover:border-amber-500/50 rounded-2xl transition-all active:scale-95 group/theme shadow-lg"
             >
-              <Palette className={cn("w-5 h-5 transition-colors", theme === "amber" ? "text-amber-400 group-hover/theme:text-amber-300" : "text-gray-400 group-hover/theme:text-amber-400")} />
+              <Palette className={cn("w-5 h-5 transition-all active:scale-95", theme === "amber" ? "text-amber-400 group-hover/theme:text-amber-300" : "text-gray-400 group-hover/theme:text-amber-400")} />
             </button>
           </div>
           )}
@@ -534,7 +534,7 @@ export default function ProfileView({
                   />
                   <button
                     onClick={handleUpdateBio}
-                    className="px-8 py-3 bg-gradient-to-r from-indigo-500 to-fuchsia-500 rounded-xl font-bold text-sm shadow-[0_0_20px_rgba(99,102,241,0.4)] hover:shadow-[0_0_30px_rgba(99,102,241,0.6)] transition-all flex items-center justify-center gap-2 w-full sm:w-auto ml-0"
+                    className="px-8 py-3 bg-gradient-to-r from-indigo-500 to-fuchsia-500 rounded-xl font-bold text-sm shadow-[0_0_20px_rgba(99,102,241,0.4)] hover:shadow-[0_0_30px_rgba(99,102,241,0.6)] transition-all active:scale-95 flex items-center justify-center gap-2 w-full sm:w-auto ml-0"
                   >
                     <CheckCircle size={16} /> حفظ الهوية
                   </button>
@@ -636,7 +636,7 @@ export default function ProfileView({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.1 }}
                 key={i}
-                className={`p-5 rounded-3xl bg-[#080b1a]/40 backdrop-blur-md border ${stat.border} hover:bg-[#080b1a]/80 transition-colors group relative overflow-hidden`}
+                className={`p-5 rounded-3xl bg-[#080b1a]/40 backdrop-blur-md border ${stat.border} hover:bg-[#080b1a]/80 transition-all active:scale-95 group relative overflow-hidden`}
               >
                 <div
                   className={`absolute top-0 right-0 w-24 h-24 rounded-bl-full ${stat.bg} -translate-y-8 translate-x-8 group-hover:scale-150 transition-transform duration-700 ease-out`}
@@ -727,7 +727,7 @@ export default function ProfileView({
                           initial={{ opacity: 0, y: 10 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: 0.2 + i * 0.08 }}
-                          className="flex items-center gap-3 p-3 rounded-2xl bg-black/30 border border-white/5 backdrop-blur-sm hover:border-white/15 transition-colors"
+                          className="flex items-center gap-3 p-3 rounded-2xl bg-black/30 border border-white/5 backdrop-blur-sm hover:border-white/15 transition-all active:scale-95"
                         >
                           <div
                             className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black text-white shrink-0 shadow-md ${ms.colors.bg}`}
@@ -845,7 +845,7 @@ export default function ProfileView({
                     return (
                       <div
                         key={task.id}
-                        className="flex items-center gap-3 p-3.5 rounded-2xl bg-black/30 border border-white/5 backdrop-blur-sm hover:border-white/10 transition-colors"
+                        className="flex items-center gap-3 p-3.5 rounded-2xl bg-black/30 border border-white/5 backdrop-blur-sm hover:border-white/10 transition-all active:scale-95"
                       >
                         <div
                           className={`w-1.5 self-stretch rounded-full ${
@@ -916,7 +916,7 @@ export default function ProfileView({
                 <>
                   <button
                     onClick={() => fileInputExhibitionRef.current?.click()}
-                    className="w-10 h-10 bg-indigo-500/20 hover:bg-indigo-500 text-indigo-300 hover:text-white rounded-full transition-all flex items-center justify-center shadow-lg hover:shadow-[0_0_20px_theme(colors.indigo.500/50)] group/plus"
+                    className="w-10 h-10 bg-indigo-500/20 hover:bg-indigo-500 text-indigo-300 hover:text-white rounded-full transition-all active:scale-95 flex items-center justify-center shadow-lg hover:shadow-[0_0_20px_theme(colors.indigo.500/50)] group/plus"
                   >
                     <Plus
                       size={18}
@@ -1003,7 +1003,7 @@ export default function ProfileView({
                               e.stopPropagation();
                               setDeletingExhibitionId(ex.id);
                             }}
-                            className="absolute top-2 left-2 p-1.5 bg-red-500/80 hover:bg-red-500 rounded-full text-white backdrop-blur-md opacity-0 group-hover/ex:opacity-100 transition-all -translate-y-2 group-hover/ex:translate-y-0"
+                            className="absolute top-2 left-2 p-1.5 bg-red-500/80 hover:bg-red-500 rounded-full text-white backdrop-blur-md opacity-0 group-hover/ex:opacity-100 transition-all active:scale-95 -translate-y-2 group-hover/ex:translate-y-0"
                           >
                             <Trash2 size={12} />
                           </button>
@@ -1023,10 +1023,10 @@ export default function ProfileView({
                     if (!readOnly) fileInputExhibitionRef.current?.click();
                   }}
                 >
-                  <div className="absolute inset-0 border-2 border-dashed border-white/20 rounded-2xl group-hover:border-indigo-500/50 transition-colors" />
+                  <div className="absolute inset-0 border-2 border-dashed border-white/20 rounded-2xl group-hover:border-indigo-500/50 transition-all active:scale-95" />
                   <ImageIcon
                     size={32}
-                    className="text-gray-500 mb-3 group-hover:text-indigo-400 group-hover:scale-110 transition-all duration-500"
+                    className="text-gray-500 mb-3 group-hover:text-indigo-400 group-hover:scale-110 transition-all active:scale-95 duration-500"
                   />
                   <p className="text-xs font-mono text-gray-400">
                     NO MEDIA DETECTED

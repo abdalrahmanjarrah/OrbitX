@@ -409,13 +409,13 @@ export default function DiscussionsView({
               placeholder={isAr ? "ابحث في النقاشات..." : "Search discussions..."}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className={cn("bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400 w-full md:w-64 transition-all", isAr ? "text-right" : "text-left")}
+              className={cn("bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400 w-full md:w-64 transition-all active:scale-95", isAr ? "text-right" : "text-left")}
               dir={isAr ? "rtl" : "ltr"}
             />
             {!user.isGuest && (
               <button
                 onClick={() => setIsCreating(!isCreating)}
-                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold flex items-center gap-2 transition-all shadow-lg shadow-indigo-900/20 whitespace-nowrap"
+                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-xl font-bold flex items-center gap-2 transition-all active:scale-95 shadow-lg shadow-indigo-900/20 whitespace-nowrap"
               >
                 {isCreating ? <X size={18} /> : <Plus size={18} />}
                 <span className="hidden sm:inline">
@@ -433,7 +433,7 @@ export default function DiscussionsView({
           <button
             onClick={() => setSortBy("newest")}
             className={cn(
-              "px-4 py-1.5 rounded-full transition-all border",
+              "px-4 py-1.5 rounded-full transition-all active:scale-95 border",
               sortBy === "newest"
                 ? "bg-white/10 border-white/20 text-white"
                 : "border-transparent text-gray-500 hover:text-gray-300",
@@ -444,7 +444,7 @@ export default function DiscussionsView({
           <button
             onClick={() => setSortBy("trending")}
             className={cn(
-              "px-4 py-1.5 rounded-full flex items-center gap-1.5 transition-all border",
+              "px-4 py-1.5 rounded-full flex items-center gap-1.5 transition-all active:scale-95 border",
               sortBy === "trending"
                 ? "bg-red-500/10 border-red-500/20 text-red-400"
                 : "border-transparent text-gray-500 hover:text-gray-300",
@@ -474,7 +474,7 @@ export default function DiscussionsView({
                 placeholder={isAr ? "عنوان الموضوع..." : "Discussion subject..."}
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                className={cn("flex-1 bg-black/40 border border-indigo-500/30 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-400 transition-all font-bold placeholder:font-normal placeholder:text-gray-600", isAr ? "text-right" : "text-left")}
+                className={cn("flex-1 bg-black/40 border border-indigo-500/30 rounded-xl px-4 py-3 focus:outline-none focus:ring-1 focus:ring-indigo-400 transition-all active:scale-95 font-bold placeholder:font-normal placeholder:text-gray-600", isAr ? "text-right" : "text-left")}
                 dir={isAr ? "rtl" : "ltr"}
               />
               <select
@@ -494,7 +494,7 @@ export default function DiscussionsView({
               placeholder={isAr ? "اكتب ما يدور في ذهنك هنا..." : "Write down what's on your mind here..."}
               value={newContent}
               onChange={(e) => setNewContent(e.target.value)}
-              className={cn("w-full bg-black/40 border border-white/10 rounded-xl px-4 py-4 min-h-[140px] focus:outline-none focus:ring-1 focus:ring-indigo-400 transition-all resize-y", isAr ? "text-right" : "text-left")}
+              className={cn("w-full bg-black/40 border border-white/10 rounded-xl px-4 py-4 min-h-[140px] focus:outline-none focus:ring-1 focus:ring-indigo-400 transition-all active:scale-95 resize-y", isAr ? "text-right" : "text-left")}
               dir={isAr ? "rtl" : "ltr"}
             />
 
@@ -502,7 +502,7 @@ export default function DiscussionsView({
               <button
                 onClick={handleCreateDiscussion}
                 disabled={!newTitle.trim() || !newContent.trim()}
-                className="px-8 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-xl font-bold hover:scale-105 active:scale-95 transition-all text-white disabled:opacity-50 disabled:hover:scale-100 flex items-center gap-2"
+                className="px-8 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-xl font-bold hover:scale-105 active:scale-95 transition-all active:scale-95 text-white disabled:opacity-50 disabled:hover:scale-100 flex items-center gap-2"
               >
                 <Rocket size={18} />
                 {isAr ? "نشر الان" : "Publish Now"}
@@ -522,7 +522,7 @@ export default function DiscussionsView({
           >
             <button
               onClick={() => setSelectedDiscussion(null)}
-              className={cn("text-gray-400 hover:text-white font-bold flex items-center gap-2 transition-colors bg-space-dark px-4 py-2 rounded-xl border border-white/5 w-max", isAr ? "flex-row" : "flex-row-reverse")}
+              className={cn("text-gray-400 hover:text-white font-bold flex items-center gap-2 transition-all active:scale-95 bg-space-dark px-4 py-2 rounded-xl border border-white/5 w-max", isAr ? "flex-row" : "flex-row-reverse")}
             >
               {isAr ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
               {isAr ? "العودة للساحة" : "Back to Forum"}
@@ -592,7 +592,7 @@ export default function DiscussionsView({
                     <button
                       onClick={() => handleLike(selectedDiscussion.id)}
                       className={cn(
-                        "flex items-center gap-1.5 transition-colors cursor-pointer",
+                        "flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer",
                         ((selectedDiscussion as any).likedBy || []).includes(
                           user.uid,
                         )
@@ -632,7 +632,7 @@ export default function DiscussionsView({
                         selectedDiscussion.userId,
                       );
                     }}
-                    className="text-red-500/70 hover:text-red-400 transition-colors flex items-center gap-1"
+                    className="text-red-500/70 hover:text-red-400 transition-all active:scale-95 flex items-center gap-1"
                   >
                     <Trash2 size={16} />
                     <span className="hidden sm:inline">{isAr ? "حذف" : "Delete"}</span>
@@ -686,7 +686,7 @@ export default function DiscussionsView({
                           reply.userId === user.uid) && (
                           <button
                             onClick={() => handleDeleteReply(reply.id)}
-                            className="text-gray-600 hover:text-red-500 transition-colors cursor-pointer"
+                            className="text-gray-600 hover:text-red-500 transition-all active:scale-95 cursor-pointer"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -733,7 +733,7 @@ export default function DiscussionsView({
                   <button
                     onClick={handleSendReply}
                     disabled={!newReply.trim()}
-                    className="px-6 bg-indigo-500 hover:bg-indigo-600 rounded-2xl font-bold transition-all disabled:opacity-50 disabled:hover:bg-indigo-500 flex items-center justify-center flex-shrink-0"
+                    className="px-6 bg-indigo-500 hover:bg-indigo-600 rounded-2xl font-bold transition-all active:scale-95 disabled:opacity-50 disabled:hover:bg-indigo-500 flex items-center justify-center flex-shrink-0"
                   >
                     {isAr ? "إرسال" : "Send"}
                   </button>
@@ -764,7 +764,7 @@ export default function DiscussionsView({
                 {!user.isGuest && (
                   <button
                     onClick={() => setIsCreating(true)}
-                    className="mt-4 px-6 py-2 bg-indigo-500/20 text-indigo-400 rounded-xl hover:bg-indigo-500/30 transition-all font-bold"
+                    className="mt-4 px-6 py-2 bg-indigo-500/20 text-indigo-400 rounded-xl hover:bg-indigo-500/30 transition-all active:scale-95 font-bold"
                   >
                     {isAr ? "إبدأ نقاشاً" : "Start a discussion"}
                   </button>
@@ -778,7 +778,7 @@ export default function DiscussionsView({
                   transition={{ delay: index * 0.05 }}
                   key={disc.id}
                   onClick={() => setSelectedDiscussion(disc)}
-                  className="p-5 md:p-6 rounded-3xl bg-[#0e1021] border border-white/5 hover:border-indigo-500/30 hover:bg-[#121528] transition-all cursor-pointer group shadow-sm hover:shadow-xl hover:shadow-indigo-900/20 relative"
+                  className="p-5 md:p-6 rounded-3xl bg-[#0e1021] border border-white/5 hover:border-indigo-500/30 hover:bg-[#121528] transition-all active:scale-95 cursor-pointer group shadow-sm hover:shadow-xl hover:shadow-indigo-900/20 relative"
                 >
                   <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-indigo-500 to-purple-500 rounded-l-3xl opacity-0 group-hover:opacity-100 transition-opacity" />
 
@@ -821,7 +821,7 @@ export default function DiscussionsView({
 
                     {/* Title & Stats */}
                     <div className={cn("flex-1 flex flex-col", isAr ? "text-right items-end" : "text-left items-start")}>
-                      <h3 className="text-lg md:text-xl font-bold text-white group-hover:text-indigo-300 transition-colors line-clamp-1 mb-2">
+                      <h3 className="text-lg md:text-xl font-bold text-white group-hover:text-indigo-300 transition-all active:scale-95 line-clamp-1 mb-2">
                         {disc.title}
                       </h3>
                       <p
@@ -846,7 +846,7 @@ export default function DiscussionsView({
                               handleLike(disc.id);
                             }}
                             className={cn(
-                              "flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-lg transition-all duration-300 h-8",
+                              "flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-lg transition-all active:scale-95 duration-300 h-8",
                               ((disc as any).likedBy || []).includes(user.uid)
                                 ? "text-pink-400 bg-pink-500/10 border border-pink-500/20"
                                 : "text-gray-400 hover:text-pink-400 hover:bg-white/5 border border-transparent"
@@ -875,7 +875,7 @@ export default function DiscussionsView({
                               e.stopPropagation();
                               handleDeleteDiscussion(disc.id, disc.userId);
                             }}
-                            className="p-1.5 rounded-lg text-gray-400 sm:text-gray-600 hover:text-red-400 hover:bg-red-400/10 transition-all opacity-100 sm:opacity-0 group-hover:opacity-100 cursor-pointer"
+                            className="p-1.5 rounded-lg text-gray-400 sm:text-gray-600 hover:text-red-400 hover:bg-red-400/10 transition-all active:scale-95 opacity-100 sm:opacity-0 group-hover:opacity-100 cursor-pointer"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -891,7 +891,7 @@ export default function DiscussionsView({
               <div className="flex justify-center pt-4 pb-10">
                 <button
                   onClick={() => setLimitCount((prev) => prev + 20)}
-                  className="px-6 py-2 rounded-full border border-white/10 text-gray-400 hover:text-white hover:bg-white/5 transition-all text-sm font-bold"
+                  className="px-6 py-2 rounded-full border border-white/10 text-gray-400 hover:text-white hover:bg-white/5 transition-all active:scale-95 text-sm font-bold"
                 >
                   {isAr ? "تحميل المزيد" : "Load More"}
                 </button>

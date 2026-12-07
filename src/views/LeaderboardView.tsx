@@ -323,7 +323,7 @@ export default function LeaderboardView({
                 <div className={cn("col-span-5 md:col-span-6 flex items-center gap-3", isAr ? "flex-row" : "flex-row-reverse justify-end")}>
                   <button
                     onClick={() => onSelectUser(leader.uid)}
-                    className="relative group shrink-0"
+                    className="relative group shrink-0 transition-transform active:scale-90"
                   >
                     <img
                       src={leader.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${leader.uid}`}
@@ -339,7 +339,7 @@ export default function LeaderboardView({
                   <div className={cn("flex flex-col overflow-hidden", isAr ? "text-right" : "text-left")}>
                     <button
                       onClick={() => onSelectUser(leader.uid)}
-                      className={cn("font-bold hover:text-indigo-500 transition-colors truncate", isAr ? "text-right" : "text-left")}
+                      className={cn("font-bold hover:text-indigo-500 transition-all active:scale-95 truncate", isAr ? "text-right" : "text-left")}
                     >
                       {leader.displayName}
                     </button>

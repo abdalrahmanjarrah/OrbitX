@@ -607,7 +607,7 @@ export default function FleetsView({
               <button
                 onClick={() => confirmJoinFleet(fleetToJoin.id)}
                 disabled={joiningFleetId !== null}
-                className="flex-1 py-2.5 rounded-xl bg-gradient-to-l from-fuchsia-500 to-indigo-600 text-white font-bold hover:brightness-110 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-l from-fuchsia-500 to-indigo-600 text-white font-bold hover:brightness-110 transition-all active:scale-95 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
               >
                 {joiningFleetId !== null
                   ? isAr
@@ -619,7 +619,7 @@ export default function FleetsView({
               </button>
               <button
                 onClick={() => setFleetToJoin(null)}
-                className="flex-1 py-2.5 rounded-xl bg-white/10 text-gray-300 font-bold hover:bg-white/20 transition-all cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl bg-white/10 text-gray-300 font-bold hover:bg-white/20 transition-all active:scale-95 cursor-pointer"
               >
                 {isAr ? "تراجع" : "Cancel"}
               </button>
@@ -746,7 +746,7 @@ export default function FleetsView({
             <button
               onClick={() => setIsCreating(true)}
               className={cn(
-                "w-full lg:w-auto font-black px-8 py-4 rounded-full transition-all duration-300 flex items-center justify-center gap-3 text-base shadow-lg cursor-pointer",
+                "w-full lg:w-auto font-black px-8 py-4 rounded-full transition-all active:scale-95 duration-300 flex items-center justify-center gap-3 text-base shadow-lg cursor-pointer",
                 "bg-gradient-to-l from-indigo-500 via-indigo-600 to-fuchsia-600 text-white hover:scale-105 hover:shadow-[0_0_30px_rgba(99,102,241,0.5)] border border-indigo-400/30",
               )}
             >
@@ -777,7 +777,7 @@ export default function FleetsView({
                   value={newFleetName}
                   onChange={(e) => setNewFleetName(e.target.value)}
                   maxLength={25}
-                  className="w-full bg-[#05060d] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-indigo-500 transition-colors"
+                  className="w-full bg-[#05060d] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-indigo-500 transition-all active:scale-95"
                   placeholder="مثال: رواد التميز..."
                 />
               </div>
@@ -790,21 +790,21 @@ export default function FleetsView({
                   value={newFleetDesc}
                   onChange={(e) => setNewFleetDesc(e.target.value)}
                   maxLength={150}
-                  className="w-full bg-[#05060d] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-indigo-500 h-24 transition-colors resize-none"
+                  className="w-full bg-[#05060d] border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-indigo-500 h-24 transition-all active:scale-95 resize-none"
                   placeholder="نطمح لأن نكون الأسطول الأول في المجرة..."
                 />
               </div>
               <div className="flex gap-4 pt-2">
                 <button
                   type="submit"
-                  className="flex-1 bg-indigo-500 text-white font-bold py-3 rounded-xl hover:bg-indigo-400 transition-colors"
+                  className="flex-1 bg-indigo-500 text-white font-bold py-3 rounded-xl hover:bg-indigo-400 transition-all active:scale-95"
                 >
                   تأسيس الان
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsCreating(false)}
-                  className="px-6 bg-white/5 text-gray-400 font-bold rounded-xl hover:bg-white/10 transition-colors"
+                  className="px-6 bg-white/5 text-gray-400 font-bold rounded-xl hover:bg-white/10 transition-all active:scale-95"
                 >
                   إلغاء
                 </button>
@@ -822,7 +822,7 @@ export default function FleetsView({
               {invitedFleets.map((fleet) => (
                 <div
                   key={fleet.id}
-                  className="bg-fuchsia-900/10 backdrop-blur-md rounded-3xl p-6 border border-fuchsia-500/20 shadow-lg relative overflow-hidden group hover:border-fuchsia-500/40 transition-all duration-300"
+                  className="bg-fuchsia-900/10 backdrop-blur-md rounded-3xl p-6 border border-fuchsia-500/20 shadow-lg relative overflow-hidden group hover:border-fuchsia-500/40 transition-all active:scale-95 duration-300"
                 >
                   <div className="flex justify-between items-start mb-4">
                     <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-600 to-fuchsia-600 flex items-center justify-center text-white font-black text-2xl shadow-[0_0_15px_rgba(217,70,239,0.3)]">
@@ -843,13 +843,13 @@ export default function FleetsView({
                     <button
                       onClick={() => handleAcceptInvite(fleet.id)}
                       disabled={fleet.members?.length >= 10}
-                      className="flex-1 py-2 rounded-xl font-bold text-sm bg-fuchsia-500 hover:bg-fuchsia-600 text-white transition-colors disabled:opacity-50"
+                      className="flex-1 py-2 rounded-xl font-bold text-sm bg-fuchsia-500 hover:bg-fuchsia-600 text-white transition-all active:scale-95 disabled:opacity-50"
                     >
                       قبول
                     </button>
                     <button
                       onClick={() => handleRejectInvite(fleet.id)}
-                      className="px-4 py-2 rounded-xl font-bold text-sm bg-white/5 hover:bg-white/10 text-gray-400 transition-colors"
+                      className="px-4 py-2 rounded-xl font-bold text-sm bg-white/5 hover:bg-white/10 text-gray-400 transition-all active:scale-95"
                     >
                       رفض
                     </button>
@@ -867,7 +867,7 @@ export default function FleetsView({
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.05 }}
-              className="bg-space-dark/85 backdrop-blur-xl rounded-3xl p-6 border border-white/10 hover:border-indigo-500/40 hover:shadow-[0_15px_30px_rgba(99,102,241,0.15)] transition-all duration-300 relative overflow-hidden group shadow-md hover:-translate-y-1"
+              className="bg-space-dark/85 backdrop-blur-xl rounded-3xl p-6 border border-white/10 hover:border-indigo-500/40 hover:shadow-[0_15px_30px_rgba(99,102,241,0.15)] transition-all active:scale-95 duration-300 relative overflow-hidden group shadow-md hover:-translate-y-1"
             >
               <div className="absolute top-0 right-0 w-full h-1 bg-gradient-to-l from-indigo-500 via-fuchsia-500 to-transparent opacity-50 group-hover:opacity-100 transition-opacity" />
 
@@ -887,7 +887,7 @@ export default function FleetsView({
               </p>
 
               <div className="grid grid-cols-2 gap-4 mb-6 relative z-10">
-                <div className="flex flex-col items-center bg-white/[0.03] border border-white/5 rounded-xl py-2 px-1 hover:bg-white/[0.06] transition-colors">
+                <div className="flex flex-col items-center bg-white/[0.03] border border-white/5 rounded-xl py-2 px-1 hover:bg-white/[0.06] transition-all active:scale-95">
                   <span className="text-yellow-400 font-black text-lg flex items-center gap-1">
                     <Star size={14} /> {fleet.xp}
                   </span>
@@ -895,7 +895,7 @@ export default function FleetsView({
                     نقاط الخبرة
                   </span>
                 </div>
-                <div className="flex flex-col items-center bg-white/[0.03] border border-white/5 rounded-xl py-2 px-1 hover:bg-white/[0.06] transition-colors">
+                <div className="flex flex-col items-center bg-white/[0.03] border border-white/5 rounded-xl py-2 px-1 hover:bg-white/[0.06] transition-all active:scale-95">
                   <span className="text-sky-400 font-black text-lg flex items-center gap-1">
                     <Timer size={14} />{" "}
                     {Math.floor((fleet.totalFocusHours || 0) * 10) / 10}
@@ -909,7 +909,7 @@ export default function FleetsView({
               <button
                 onClick={() => handleJoinFleet(fleet.id)}
                 disabled={fleet.members?.length >= 10}
-                className="w-full relative z-10 py-3 rounded-xl bg-space-dark hover:bg-indigo-500 hover:text-white border border-indigo-500/20 hover:border-indigo-500 transition-all font-bold duration-300 disabled:bg-space-dark/50 disabled:text-gray-500 disabled:border-transparent disabled:cursor-not-allowed"
+                className="w-full relative z-10 py-3 rounded-xl bg-space-dark hover:bg-indigo-500 hover:text-white border border-indigo-500/20 hover:border-indigo-500 transition-all active:scale-95 font-bold duration-300 disabled:bg-space-dark/50 disabled:text-gray-500 disabled:border-transparent disabled:cursor-not-allowed"
               >
                 {fleet.members?.length >= 10 ? "الأسطول ممتلئ" : "انضم للأسطول"}
               </button>
@@ -934,7 +934,7 @@ export default function FleetsView({
                 </p>
                 <button
                   onClick={() => setIsCreating(true)}
-                  className="px-6 py-3 bg-space-dark hover:bg-indigo-600 hover:text-white text-indigo-400 border border-indigo-500/20 hover:border-indigo-500 font-bold rounded-xl transition-all duration-300"
+                  className="px-6 py-3 bg-space-dark hover:bg-indigo-600 hover:text-white text-indigo-400 border border-indigo-500/20 hover:border-indigo-500 font-bold rounded-xl transition-all active:scale-95 duration-300"
                 >
                   تأسيس الأسطول الأول 🚀
                 </button>
@@ -977,7 +977,7 @@ export default function FleetsView({
             </div>
           </div>
           <div className="flex flex-col items-end gap-3 shrink-0">
-            <div className="flex items-center gap-6 bg-white/[0.03] rounded-2xl p-4 border border-white/5 hover:border-white/10 transition-colors duration-300">
+            <div className="flex items-center gap-6 bg-white/[0.03] rounded-2xl p-4 border border-white/5 hover:border-white/10 transition-all active:scale-95 duration-300">
               <div className="text-center">
                 <div className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-t from-yellow-500 to-yellow-200">
                   {activeFleet.xp}
@@ -1010,7 +1010,7 @@ export default function FleetsView({
                 {!isConfirmingDisband ? (
                   <button
                     onClick={() => setIsConfirmingDisband(true)}
-                    className="text-xs bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white border border-red-500/30 hover:border-red-500 transition-all font-bold flex items-center gap-2 px-4 py-2 rounded-xl shadow-sm"
+                    className="text-xs bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white border border-red-500/30 hover:border-red-500 transition-all active:scale-95 font-bold flex items-center gap-2 px-4 py-2 rounded-xl shadow-sm"
                   >
                     <Trash2 size={14} /> تفكيك الأسطول
                   </button>
@@ -1022,13 +1022,13 @@ export default function FleetsView({
                     <div className="flex gap-2">
                       <button
                         onClick={handleDisbandFleet}
-                        className="flex-1 text-xs bg-red-500 text-white hover:bg-red-600 transition-all font-bold py-1.5 rounded-lg"
+                        className="flex-1 text-xs bg-red-500 text-white hover:bg-red-600 transition-all active:scale-95 font-bold py-1.5 rounded-lg"
                       >
                         نعم، فكك
                       </button>
                       <button
                         onClick={() => setIsConfirmingDisband(false)}
-                        className="flex-1 text-xs bg-white/10 text-gray-300 hover:bg-white/20 transition-all font-bold py-1.5 rounded-lg"
+                        className="flex-1 text-xs bg-white/10 text-gray-300 hover:bg-white/20 transition-all active:scale-95 font-bold py-1.5 rounded-lg"
                       >
                         تراجع
                       </button>
@@ -1041,7 +1041,7 @@ export default function FleetsView({
                 {!isConfirmingLeave ? (
                   <button
                     onClick={() => setIsConfirmingLeave(true)}
-                    className="text-xs bg-white/5 hover:bg-red-500/10 text-red-500 transition-all font-bold flex items-center gap-2 px-4 py-2 rounded-xl shadow-sm border border-transparent hover:border-red-500/30"
+                    className="text-xs bg-white/5 hover:bg-red-500/10 text-red-500 transition-all active:scale-95 font-bold flex items-center gap-2 px-4 py-2 rounded-xl shadow-sm border border-transparent hover:border-red-500/30"
                   >
                     <LogOut size={14} /> مغادرة الأسطول
                   </button>
@@ -1053,13 +1053,13 @@ export default function FleetsView({
                     <div className="flex gap-2">
                       <button
                         onClick={handleLeaveFleet}
-                        className="flex-1 text-xs bg-red-500 text-white hover:bg-red-600 transition-all font-bold py-1.5 rounded-lg"
+                        className="flex-1 text-xs bg-red-500 text-white hover:bg-red-600 transition-all active:scale-95 font-bold py-1.5 rounded-lg"
                       >
                         نعم، غادر
                       </button>
                       <button
                         onClick={() => setIsConfirmingLeave(false)}
-                        className="flex-1 text-xs bg-white/10 text-gray-300 hover:bg-white/20 transition-all font-bold py-1.5 rounded-lg"
+                        className="flex-1 text-xs bg-white/10 text-gray-300 hover:bg-white/20 transition-all active:scale-95 font-bold py-1.5 rounded-lg"
                       >
                         تراجع
                       </button>
@@ -1128,12 +1128,12 @@ export default function FleetsView({
                 value={newMsg}
                 onChange={(e) => setNewMsg(e.target.value)}
                 placeholder="أرسل رسالة لطاقم الأسطول..."
-                className="flex-1 bg-white/5 border border-white/10 rounded-2xl px-5 py-3.5 text-white focus:outline-none focus:border-indigo-500 focus:bg-white/10 transition-all text-sm"
+                className="flex-1 bg-white/5 border border-white/10 rounded-2xl px-5 py-3.5 text-white focus:outline-none focus:border-indigo-500 focus:bg-white/10 transition-all active:scale-95 text-sm"
               />
               <button
                 type="submit"
                 disabled={!newMsg.trim()}
-                className="bg-gradient-to-br from-indigo-500 to-fuchsia-500 hover:from-indigo-400 hover:to-fuchsia-400 disabled:from-white/10 disabled:to-white/10 disabled:text-gray-500 text-white px-5 rounded-2xl transition-all shrink-0 flex items-center justify-center shadow-lg"
+                className="bg-gradient-to-br from-indigo-500 to-fuchsia-500 hover:from-indigo-400 hover:to-fuchsia-400 disabled:from-white/10 disabled:to-white/10 disabled:text-gray-500 text-white px-5 rounded-2xl transition-all active:scale-95 shrink-0 flex items-center justify-center shadow-lg"
               >
                 <Send size={20} className="-translate-x-0.5" />
               </button>
@@ -1155,7 +1155,7 @@ export default function FleetsView({
             {fleetMembers.map((m) => (
               <div
                 key={m.uid}
-                className="flex items-center gap-3 p-3 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-indigo-500/30 hover:bg-indigo-500/5 transition-all group"
+                className="flex items-center gap-3 p-3 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-indigo-500/30 hover:bg-indigo-500/5 transition-all active:scale-95 group"
               >
                 <img
                   src={
@@ -1163,7 +1163,7 @@ export default function FleetsView({
                     `https://api.dicebear.com/7.x/bottts/svg?seed=${m.uid}`
                   }
                   alt=""
-                  className="w-11 h-11 rounded-full border-2 border-white/10 group-hover:border-indigo-400 transition-colors shadow-sm"
+                  className="w-11 h-11 rounded-full border-2 border-white/10 group-hover:border-indigo-400 transition-all active:scale-95 shadow-sm"
                   referrerPolicy="no-referrer"
                 />
                 <div className="flex-1 min-w-0">
@@ -1195,14 +1195,14 @@ export default function FleetsView({
                     {activeFleet.coAdmins?.includes(m.uid) ? (
                       <button
                         onClick={() => handleDemoteMember(m.uid)}
-                        className="text-[10px] px-2 py-1 bg-fuchsia-500/10 text-fuchsia-400 hover:bg-fuchsia-500/20 rounded-md transition-colors whitespace-nowrap"
+                        className="text-[10px] px-2 py-1 bg-fuchsia-500/10 text-fuchsia-400 hover:bg-fuchsia-500/20 rounded-md transition-all active:scale-95 whitespace-nowrap"
                       >
                         سحب نائب مسؤول
                       </button>
                     ) : (
                       <button
                         onClick={() => handlePromoteMember(m.uid)}
-                        className="text-[10px] px-2 py-1 bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 rounded-md transition-colors whitespace-nowrap"
+                        className="text-[10px] px-2 py-1 bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 rounded-md transition-all active:scale-95 whitespace-nowrap"
                       >
                         ترقية لنائب مسؤول
                       </button>
@@ -1226,7 +1226,7 @@ export default function FleetsView({
                     ) : (
                       <button
                         onClick={() => setKickingMemberId(m.uid)}
-                        className="text-[10px] px-2 py-1 bg-red-500/10 text-red-500 hover:bg-red-500/20 rounded-md transition-colors whitespace-nowrap"
+                        className="text-[10px] px-2 py-1 bg-red-500/10 text-red-500 hover:bg-red-500/20 rounded-md transition-all active:scale-95 whitespace-nowrap"
                       >
                         طرد
                       </button>
