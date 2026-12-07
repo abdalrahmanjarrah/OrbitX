@@ -530,7 +530,7 @@ export default function HomeView({
                 <span className="text-gray-400 text-xs font-bold uppercase tracking-widest mb-1 flex items-center gap-2">
                   <Timer size={12} className="text-cyan-400" /> {t("home.focus_hours", "ساعات التركيز")}
                 </span>
-                <div className="text-3xl font-black text-white">{Math.round((user.xp / 60) * 10) / 10} <span className="text-xs font-semibold text-gray-500">{isAr ? "ساعة" : "hrs"}</span></div>
+                <div className="text-3xl font-black text-white">{Math.round(((user.totalFocusMinutes || 0) / 60) * 10) / 10} <span className="text-xs font-semibold text-gray-500">{isAr ? "ساعة" : "hrs"}</span></div>
              </div>
              
              <div className="flex flex-col justify-center px-6 py-4 rounded-3xl bg-space-dark/60 backdrop-blur-md border border-white/5 relative overflow-hidden group">

@@ -233,8 +233,8 @@ export default function CosmicDiary({
     });
   }
 
-  if (user.xp && user.xp >= 1000) {
-    const focusHours = Math.round(user.xp / 60);
+  if ((user.totalFocusMinutes || 0) >= 1000) {
+    const focusHours = Math.round((user.totalFocusMinutes || 0) / 60);
     milestones.push({
       title: "ريادة الفضاء",
       description: isOwner

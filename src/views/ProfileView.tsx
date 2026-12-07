@@ -600,11 +600,7 @@ export default function ProfileView({
               },
               {
                 title: "ساعات التركيز",
-                value: `${
-                  user.totalFocusMinutes
-                    ? Math.round((user.totalFocusMinutes / 60) * 10) / 10
-                    : Math.round(((user.xp || 0) / 60) * 10) / 10
-                } س`,
+                value: `${Math.round(((user.totalFocusMinutes || 0) / 60) * 10) / 10} س`,
                 icon: <Clock size={20} />,
                 color: "text-blue-400",
                 bg: "bg-blue-500/10",
