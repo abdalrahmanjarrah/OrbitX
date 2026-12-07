@@ -30,8 +30,7 @@ import {
 } from "lucide-react";
 import StarBackground from "./StarBackground";
 import { isSoftwareOnlyRendering } from "../lib/graphicsTier";
-import { db } from "../firebase";
-import { collection, getDocs, limit, query } from "firebase/firestore";
+import { callRpc } from "../supabaseAdapter";
 import GalaxyHero from "./GalaxyHero";
 import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../context/ThemeContext";
@@ -427,21 +426,18 @@ export default function LandingPage({
     let alive = true;
     (async () => {
       try {
-        const snap = await getDocs(
-          query(collection(db, "profiles"), limit(500))
-        );
-        if (!alive) return;
-        const docs = snap.docs.map(
-          (d) => d.data() as { totalFocusMinutes?: number }
-        );
-        const minutes = docs.reduce(
-          (sum, d) => sum + (Number(d.totalFocusMinutes) || 0),
-          0
-        );
-        setLiveStats({
-          users: docs.length,
-          focusHours: Math.round(minutes / 60),
-        });
+        // Aggregate-only RPC (works logged-out; profiles themselves are
+        // private-read). Zero/missing values keep the static fallbacks.
+        const res = await callRpc("get_public_stats", {});
+        if (!alive || !res.success) return;
+        const users = Number(res.data?.users);
+        const focusHours = Number(res.data?.focusHours);
+        if (Number.isFinite(users) && users > 0) {
+          setLiveStats({
+            users,
+            focusHours: Number.isFinite(focusHours) ? focusHours : 0,
+          });
+        }
       } catch {
         // keep the static fallbacks below
       }
