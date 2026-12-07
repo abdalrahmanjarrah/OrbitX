@@ -420,6 +420,7 @@ function StudyRoomContent({
         room={room}
         isJoined={isJoined}
         onCopyStationLink={handleCopyStationLink}
+        onShowStationInfo={() => setShowStationInfo(true)}
         isHost={isHost}
         isFocusMode={isFocusMode}
         setIsFocusMode={setIsFocusMode}
@@ -586,23 +587,10 @@ function StudyRoomContent({
         )}
       </AnimatePresence>
 
-      {/* Task Bar / Info Badge */}
-      <div className="relative z-30 px-8 py-2 max-w-5xl mx-auto -mt-2 space-y-2">
-        <div className="w-fit ms-auto bg-space-dark/80 backdrop-blur-xl border border-white/5 rounded-full px-3 py-1.5 flex items-center shadow-[0_4px_30px_rgba(0,0,0,0.1)]">
-          <button
-            type="button"
-            onClick={() => setShowStationInfo(true)}
-            className="flex items-center gap-2 text-gray-300 hover:text-white transition-colors cursor-pointer rounded-full border border-white/10 bg-white/5 hover:bg-white/10 px-4 min-h-[44px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            aria-haspopup="dialog"
-            aria-expanded={showStationInfo}
-          >
-            <span className="text-xs font-bold">معلومات المحطة</span>
-            <Info size={16} />
-          </button>
-        </div>
-
-        <AnimatePresence>
-          {room.timerStatus === "focus" && pendingMission && (
+      {/* Pending-mission banner (only rendered while a mission is queued) */}
+      <AnimatePresence>
+        {room.timerStatus === "focus" && pendingMission && (
+          <div className="relative z-30 px-8 py-2 max-w-5xl mx-auto -mt-2 w-full">
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -618,9 +606,9 @@ function StudyRoomContent({
                 </span>
               </div>
             </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+          </div>
+        )}
+      </AnimatePresence>
 
       <main className="flex-1 p-4 md:p-8 z-10 w-full max-w-5xl mx-auto pb-48">
         {/* Center Column: Sun Timer & Orbit */}

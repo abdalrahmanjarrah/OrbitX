@@ -1,5 +1,5 @@
 import React from "react";
-import { Link2, LogOut, Rocket, Trash2, Zap } from "lucide-react";
+import { Info, Link2, LogOut, Rocket, Trash2, Zap } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { Room } from "../../shared";
 
@@ -14,6 +14,7 @@ export interface StudyRoomHeaderProps {
   handleConfirmExit: () => void;
   isExiting: boolean;
   onCopyStationLink?: () => void;
+  onShowStationInfo?: () => void;
 }
 
 function StudyRoomHeaderComponent({
@@ -27,6 +28,7 @@ function StudyRoomHeaderComponent({
   handleConfirmExit,
   isExiting,
   onCopyStationLink,
+  onShowStationInfo,
 }: StudyRoomHeaderProps) {
   return (
     <nav className="relative z-30 mx-auto mt-6 max-w-[95%] lg:max-w-7xl flex items-center justify-between px-6 py-3 bg-space-dark/80 backdrop-blur-xl border border-white/10 rounded-full shadow-2xl shadow-indigo-900/40">
@@ -57,6 +59,18 @@ function StudyRoomHeaderComponent({
       <div className="flex items-center gap-4 md:gap-6">
         {/* Utility Actions */}
         <div className="flex items-center gap-2 border-r border-white/10 pr-4 mr-2">
+          {onShowStationInfo && (
+            <button
+              type="button"
+              onClick={onShowStationInfo}
+              className="min-h-[44px] px-3 flex items-center gap-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              title="معلومات المحطة"
+              aria-haspopup="dialog"
+            >
+              <Info size={20} />
+              <span className="text-xs font-bold hidden sm:block">معلومات المحطة</span>
+            </button>
+          )}
           {onCopyStationLink && (
             <button
               onClick={onCopyStationLink}
