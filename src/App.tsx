@@ -805,9 +805,13 @@ function App() {
     return (
       <LandingPage
         onLogin={() => {
-          window.history.pushState({}, "", "/");
-          setRoutePath("/");
-          setView("dashboard");
+          if (user) {
+            window.history.pushState({}, "", "/");
+            setRoutePath("/");
+            setView("dashboard");
+          } else {
+            void handleLogin();
+          }
         }}
         onGuest={user ? undefined : handleGuestLogin}
         inviterName={

@@ -175,11 +175,9 @@ export default function LandingPage({
 }) {
   const { lang, isAr, t, toggleLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
-  const [showLoginModal, setShowLoginModal] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isSoundOn, setIsSoundOn] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const loginModalRef = useRef<HTMLDivElement>(null);
 
   // Spacecraft engine ambient — looped WAV source
   const toggleAmbientSound = () => {
@@ -206,51 +204,6 @@ export default function LandingPage({
     };
   }, []);
 
-  // Login modal: trap focus, close on Escape, and restore focus on exit.
-  useEffect(() => {
-    if (!showLoginModal) return;
-
-    const modal = loginModalRef.current;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const focusableSelector =
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-    modal?.querySelector<HTMLElement>(focusableSelector)?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setShowLoginModal(false);
-        return;
-      }
-      if (event.key !== "Tab" || !modal) return;
-
-      const focusables = Array.from(
-        modal.querySelectorAll<HTMLElement>(focusableSelector),
-      ).filter((element) => element.offsetParent !== null);
-      if (focusables.length === 0) return;
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      previouslyFocused?.focus?.();
-    };
-  }, [showLoginModal]);
 
   // -------------------------------------------------------------
   // Content data (bilingual)
@@ -609,7 +562,7 @@ export default function LandingPage({
             />
 
             <button
-              onClick={() => setShowLoginModal(true)}
+              onClick={() => onLogin()}
               className="hidden sm:flex relative group bg-white hover:bg-white/90 text-black font-black px-5 py-2.5 rounded-xl text-xs tracking-wide transition-all shadow-[0_0_30px_rgba(255,255,255,0.12)] items-center gap-2 font-sans"
             >
               <Rocket className="w-4 h-4 stroke-[2.5]" />
@@ -658,7 +611,7 @@ export default function LandingPage({
                 <button
                   onClick={() => {
                     setMobileNavOpen(false);
-                    setShowLoginModal(true);
+                    onLogin();
                   }}
                   className="mt-1 flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-black text-black transition-colors hover:bg-white/90"
                 >
@@ -711,7 +664,7 @@ export default function LandingPage({
             </p>
             <div className="flex flex-col sm:flex-row items-center gap-4 justify-center w-full sm:w-auto relative z-10">
               <button
-                onClick={() => setShowLoginModal(true)}
+                onClick={() => onLogin()}
                 className="group relative w-full sm:w-auto overflow-hidden bg-gradient-to-r from-lx-brand via-lx-brand-2 to-lx-cyan rounded-2xl px-12 py-4 text-sm font-black text-white shadow-[0_0_50px_rgba(129,140,248,0.35)] hover:shadow-[0_0_70px_rgba(129,140,248,0.5)] transition-all hover:scale-[1.02]"
               >
                 <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -997,7 +950,7 @@ export default function LandingPage({
           </p>
 
           <button
-            onClick={() => setShowLoginModal(true)}
+            onClick={() => onLogin()}
             className="group relative overflow-hidden bg-lx-rose/10 hover:bg-lx-rose/15 border border-lx-rose/50 rounded-2xl px-12 py-4.5 text-xs font-black text-lx-rose shadow-[0_0_35px_rgba(251,113,133,0.18)] hover:shadow-[0_0_55px_rgba(251,113,133,0.32)] transition-all"
           >
             <span className="relative z-10">{isAr ? "أطلق المركبة وابدأ الآن" : "Ignite Engine & Focus Now"}</span>
@@ -1063,7 +1016,7 @@ export default function LandingPage({
               : "Join now and start your first focus session. Every real focus minute becomes XP that raises your level and rank among explorers."}
           </p>
           <button
-            onClick={() => setShowLoginModal(true)}
+            onClick={() => onLogin()}
             className="group relative inline-flex items-center gap-3 overflow-hidden bg-gradient-to-r from-lx-brand via-lx-brand-2 to-lx-cyan rounded-2xl px-14 py-5 text-sm font-black text-white shadow-[0_0_50px_rgba(129,140,248,0.35)] hover:shadow-[0_0_70px_rgba(129,140,248,0.5)] transition-all hover:scale-[1.02]"
           >
             <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -1145,105 +1098,6 @@ export default function LandingPage({
         </div>
       </footer>
 
-      {/* Futuristic Cosmic Login Modal */}
-      <AnimatePresence>
-        {showLoginModal && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setShowLoginModal(false)}
-              className="absolute inset-0 bg-lx-bg/90 backdrop-blur-xl"
-            />
-            <motion.div
-              ref={loginModalRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="login-modal-title"
-              initial={{ scale: 0.9, opacity: 0, y: 30 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.9, opacity: 0, y: 30 }}
-              transition={{ type: "spring", damping: 25, stiffness: 180 }}
-              className="relative lx-card rounded-[2rem] p-6 md:p-9 w-full max-w-lg border-lx-brand/30 shadow-[0_0_100px_rgba(129,140,248,0.2)] overflow-hidden text-start"
-              dir={isAr ? "rtl" : "ltr"}
-            >
-              <div className="absolute -top-20 -left-20 w-44 h-44 bg-lx-brand/10 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute -bottom-20 -right-20 w-44 h-44 bg-lx-brand-2/10 rounded-full blur-3xl pointer-events-none" />
-
-              <div className="flex items-center justify-between mb-7 pb-4 border-b border-lx-border relative z-10">
-                <div className={cn("flex items-center gap-3", isAr ? "" : "flex-row-reverse")}>
-                  <div className="w-10 h-10 rounded-xl bg-lx-brand/10 border border-lx-brand/20 flex items-center justify-center text-lx-brand">
-                    <Rocket className="w-5 h-5" />
-                  </div>
-                  <div className="text-start">
-                    <h2 id="login-modal-title" className="text-xl font-black text-lx-text font-sans">
-                      {isAr ? "بصمة العبور للـ OrbitX" : "OrbitX Transit Signature"}
-                    </h2>
-                    <p className="text-[11px] text-lx-muted font-mono tracking-wider mt-0.5">
-                      LAUNCH_CONTROL_GATEWAY
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setShowLoginModal(false)}
-                  aria-label={isAr ? "إغلاق" : "Close"}
-                  className="p-2 border border-lx-border bg-white/5 hover:bg-white/10 text-lx-muted hover:text-lx-text rounded-xl transition-all"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className={cn("relative border border-lx-border bg-black/30 rounded-2xl p-5 flex items-center gap-4 mb-6 overflow-hidden group", isAr ? "" : "flex-row-reverse")}>
-                <motion.div
-                  animate={{ y: [0, 80, 0] }}
-                  transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-                  className="absolute left-0 right-0 h-[1.5px] bg-lx-brand/30 pointer-events-none"
-                />
-                <div className="w-14 h-14 rounded-2xl border border-lx-brand/30 bg-lx-brand/10 flex items-center justify-center overflow-hidden shrink-0">
-                  <Rocket className="w-7 h-7 text-lx-brand animate-pulse" />
-                </div>
-                <div className="flex-1 text-start">
-                  <div className="text-[11px] text-lx-brand font-mono tracking-widest leading-none mb-1 uppercase">PILOT REGISTER STATUS</div>
-                  <div className="text-sm font-bold text-lx-text">{isAr ? "رائد فضاء مستكشف" : "Exploring Astronaut"}</div>
-                  <div className="text-xs text-lx-muted mt-1">{isAr ? "المدار: بانتظار الترشيح الشخصي" : "Orbit: Awaiting deployment status"}</div>
-                </div>
-              </div>
-
-              <div className="space-y-3 mb-8 text-xs text-lx-muted bg-black/30 p-5 rounded-2xl border border-lx-border font-sans leading-relaxed text-start">
-                <div className="font-black text-lx-text text-sm mb-2">{isAr ? "رحلتك الإنجازية اليوم تشمل:" : "Your achievement journey today includes:"}</div>
-                <div className="flex items-start gap-3">
-                  <span className="text-lx-brand">🌌</span>
-                  <span><strong className="text-lx-text">{isAr ? "غرف دراسة حية" : "Live Study Rooms"}</strong> {isAr ? "بلا تشتت أو مقاطعات إعلانية." : "without distractions or advertisement loops."}</span>
-                </div>
-                <div className="flex items-start gap-3">
-                  <span className="text-lx-brand">⚡</span>
-                  <span>{isAr ? "كسب نقاط الخبرة (XP) وترقية الشارات الفضائية." : "Earning XP and upgrading custom space badges."}</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowLoginModal(false);
-                  onLogin();
-                }}
-                className="relative w-full group overflow-hidden bg-gradient-to-r from-lx-brand via-lx-brand-2 to-lx-cyan rounded-2xl py-4 text-[16px] font-black text-white shadow-[0_0_35px_rgba(129,140,248,0.3)] hover:shadow-[0_0_55px_rgba(129,140,248,0.45)] transition-all hover:scale-[1.01] flex items-center justify-center gap-3 z-10"
-              >
-                <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />
-                <svg className="w-5 h-5 fill-white shrink-0" viewBox="0 0 24 24">
-                  <path d="M12.24 10.285V13.4h6.86c-.277 1.56-1.602 4.585-6.86 4.585-4.54 0-8.24-3.765-8.24-8.4s3.7-8.4 8.24-8.4c2.58 0 4.307 1.095 5.298 2.045l2.465-2.37C18.435 1.21 15.62 0 12.24 0 5.58 0 0 5.37 0 12s5.58 12 12.24 12c6.96 0 11.57-4.89 11.57-11.79 0-.795-.085-1.4-.195-1.925H12.24z" />
-                </svg>
-                <span>{isAr ? "التحليق الفوري الآمن باستخدام Google" : "Fly securely using Google"}</span>
-              </button>
-
-              <div className="text-center text-[11px] text-lx-muted/80 font-mono tracking-wide mt-5 uppercase">
-                SECURITY CLEARED BY ORBITX SPACE COMMAND PROTOCOL
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
