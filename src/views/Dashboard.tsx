@@ -339,54 +339,6 @@ export default function Dashboard({
     }
   };
 
-  if (!user) return null;
-
-  // Site maintenance (admin-controlled from the panel settings): non-admins
-  // (guests included) are blocked everywhere, including inside stations.
-  // Admins always bypass — the owner can never lock themselves out.
-  if (siteSettings.maintenance.enabled && user.role !== "admin") {
-    return (
-      <div className="min-h-screen bg-space-dark flex items-center justify-center p-6" dir={isAr ? "rtl" : "ltr"}>
-        <div className="max-w-md w-full text-center bg-[#080b1a]/80 backdrop-blur-xl border border-indigo-400/25 rounded-[2.5rem] p-10 shadow-[0_0_80px_rgba(30,27,75,0.8)]">
-          <Rocket className="w-14 h-14 text-indigo-400 mx-auto mb-5 animate-pulse" />
-          <h1 className="text-2xl font-black font-display text-white mb-3">
-            {isAr ? "الموقع في حالة صيانة" : "Under Maintenance"}
-          </h1>
-          <p className="text-sm text-gray-300 leading-relaxed">
-            {siteSettings.maintenance.message ||
-              (isAr
-                ? "نعمل على تحسينات جوهرية ونرجع بعد قليل."
-                : "We're applying core improvements and will be right back.")}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (activeStation) {
-    return (
-      <React.Suspense fallback={
-        <div className="min-h-screen bg-space-dark flex flex-col items-center justify-center relative">
-          <Rocket className="w-12 h-12 text-indigo-400 animate-bounce" />
-          <p className="text-xs text-indigo-300 font-mono tracking-widest mt-4 animate-pulse">
-            {isAr ? "بروتوكول تهيئة المحطة..." : "INITIALIZING SECTOR PORTAL..."}
-          </p>
-        </div>
-      }>
-        <FeatureBoundary name="station">
-          <StudyRoomView
-            key={activeStation}
-            user={user}
-            stationId={activeStation}
-            enteredViaLink={activeStation === enteredViaLinkId}
-            onExit={handleExitStation}
-            onSelectUser={setSelectedUserId}
-          />
-        </FeatureBoundary>
-      </React.Suspense>
-    );
-  }
-
   const focusTabs = isGuest
     ? ["home", "blackholes"]
     : ["home", "schedule", "challenges", "blackholes"];
@@ -469,6 +421,7 @@ export default function Dashboard({
   // Keep the URL in sync with the open view so every place has a shareable
   // link (/leaderboard, /u/<id>, /discussions/<id>, /station/<id>).
   useEffect(() => {
+    if (!user) return;
     if (!activeStation && window.location.pathname.startsWith("/station/")) return;
     const desired = activeStation
       ? `/station/${activeStation}`
@@ -493,6 +446,7 @@ export default function Dashboard({
   // Back/forward: restore the view encoded in the URL.
   useEffect(() => {
     const onPop = () => {
+      if (!user) return;
       const parsed = parseRoute(window.location.pathname);
       if (parsed.stationId) {
         setActiveStation(parsed.stationId);
@@ -513,6 +467,7 @@ export default function Dashboard({
   // a guest-only restriction, or owner-only system map. This also covers
   // deep-linked initial tabs (the URL is parsed before any click guard).
   useEffect(() => {
+    if (!user) return;
     const guestBlocked =
       isGuest && !(guestAllowedTabs as readonly string[]).includes(activeTab as string);
     const adminBlocked = activeTab === "admin" && user.role !== "admin";
@@ -523,7 +478,58 @@ export default function Dashboard({
       (activeTab === "discussions" && !siteSettings.features.discussions) ||
       (activeTab === "blackholes" && !siteSettings.features.blackholes);
     if (guestBlocked || adminBlocked || mapBlocked || disabled) setActiveTab("home");
-  }, [activeTab, siteSettings.features, isGuest, isMapOwner, user.role]);
+  }, [activeTab, siteSettings.features, isGuest, isMapOwner, user?.role]);
+
+  // Early returns live BELOW every hook (rules of hooks): returning before
+  // the effects above crashed the app on station entry ("Rendered fewer
+  // hooks than expected") because the hook count changed between renders.
+  if (!user) return null;
+
+  // Site maintenance (admin-controlled from the panel settings): non-admins
+  // (guests included) are blocked everywhere, including inside stations.
+  // Admins always bypass — the owner can never lock themselves out.
+  if (siteSettings.maintenance.enabled && user.role !== "admin") {
+    return (
+      <div className="min-h-screen bg-space-dark flex items-center justify-center p-6" dir={isAr ? "rtl" : "ltr"}>
+        <div className="max-w-md w-full text-center bg-[#080b1a]/80 backdrop-blur-xl border border-indigo-400/25 rounded-[2.5rem] p-10 shadow-[0_0_80px_rgba(30,27,75,0.8)]">
+          <Rocket className="w-14 h-14 text-indigo-400 mx-auto mb-5 animate-pulse" />
+          <h1 className="text-2xl font-black font-display text-white mb-3">
+            {isAr ? "الموقع في حالة صيانة" : "Under Maintenance"}
+          </h1>
+          <p className="text-sm text-gray-300 leading-relaxed">
+            {siteSettings.maintenance.message ||
+              (isAr
+                ? "نعمل على تحسينات جوهرية ونرجع بعد قليل."
+                : "We're applying core improvements and will be right back.")}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeStation) {
+    return (
+      <React.Suspense fallback={
+        <div className="min-h-screen bg-space-dark flex flex-col items-center justify-center relative">
+          <Rocket className="w-12 h-12 text-indigo-400 animate-bounce" />
+          <p className="text-xs text-indigo-300 font-mono tracking-widest mt-4 animate-pulse">
+            {isAr ? "بروتوكول تهيئة المحطة..." : "INITIALIZING SECTOR PORTAL..."}
+          </p>
+        </div>
+      }>
+        <FeatureBoundary name="station">
+          <StudyRoomView
+            key={activeStation}
+            user={user}
+            stationId={activeStation}
+            enteredViaLink={activeStation === enteredViaLinkId}
+            onExit={handleExitStation}
+            onSelectUser={setSelectedUserId}
+          />
+        </FeatureBoundary>
+      </React.Suspense>
+    );
+  }
 
   return (
     <div className="min-h-screen relative flex flex-col font-sans overflow-x-hidden selection:bg-indigo-500/30 selection:text-indigo-200" dir={isAr ? "rtl" : "ltr"}>
