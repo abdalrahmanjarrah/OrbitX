@@ -33,6 +33,7 @@ export function useSessionChallenge(
 ) {
   const [challengeData, setChallengeData] = useState<Challenge | null>(null);
   const unsubChallengeRef = useRef<(() => void) | null>(null);
+  const expiryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Keep the shared mirror in sync for the engine's XP loop (same object the
   // engine already owns, so identity never changes).
@@ -47,18 +48,37 @@ export function useSessionChallenge(
         unsubChallengeRef.current();
         unsubChallengeRef.current = null;
       }
+      if (expiryTimerRef.current) {
+        clearTimeout(expiryTimerRef.current);
+        expiryTimerRef.current = null;
+      }
       unsubChallengeRef.current = safeOnSnapshot(doc(db, "challenges", room.challengeId), (docSnap) => {
         if (docSnap.exists()) {
           const c = { id: docSnap.id, ...docSnap.data() } as Challenge;
           setChallengeData(c);
           shared.challengeDataRef.current = c;
+          if (expiryTimerRef.current) {
+            clearTimeout(expiryTimerRef.current);
+            expiryTimerRef.current = null;
+          }
           if (c.status === "active") {
             checkChallengeCompletion(room.challengeId).catch(() => {});
+            // Settle at expiry even if no snapshot/XP tick arrives after it.
+            const startMs = c.startTime || c.createdAt || Date.now();
+            const delayMs = startMs + (c.durationMinutes || 60) * 60000 - Date.now();
+            expiryTimerRef.current = setTimeout(() => {
+              expiryTimerRef.current = null;
+              checkChallengeCompletion(room.challengeId).catch(() => {});
+            }, Math.min(Math.max(delayMs, 0), 2147483647));
           }
         }
       }, undefined, `challenges/${room.challengeId}`);
     }
     return () => {
+      if (expiryTimerRef.current) {
+        clearTimeout(expiryTimerRef.current);
+        expiryTimerRef.current = null;
+      }
       if (unsubChallengeRef.current) {
         unsubChallengeRef.current();
         unsubChallengeRef.current = null;
@@ -81,11 +101,18 @@ export function useSessionChallenge(
         where("status", "==", "active")
       );
       const [s1, s2] = await Promise.all([getDocs(q1), getDocs(q2)]);
+      // The room's own challenge was already credited per-minute via grant_xp
+      // (challengeId = current room) -- crediting it here too double-counts
+      // the whole session. OTHER active challenges have no per-minute path
+      // (grant_xp only receives the current room's id), so this bulk credit
+      // remains their only progress from non-duel sessions.
+      const roomChallengeId = shared.roomSnapshotRef.current?.challengeId;
       const seen = new Set<string>();
       for (const snap of [s1, s2]) {
         for (const d of snap.docs) {
           if (seen.has(d.id)) continue;
           seen.add(d.id);
+          if (d.id === roomChallengeId) continue;
           const c = d.data();
           const field = c.challengerId === userId ? "progressPlayer1" : "progressPlayer2";
           await updateDoc(doc(db, "challenges", d.id), {
@@ -113,6 +140,17 @@ export function useSessionChallenge(
       let p2 = 0;
 
       await runTransaction(db, async (transaction) => {
+        // Firestore may retry this callback; reset outcome vars so a retry
+        // that finds the challenge already completed cannot inherit a stale
+        // winner/rewarded flag from the failed attempt.
+        rewardedUser = false;
+        winnerId = "";
+        challengerId = "";
+        challengedId = "";
+        challengerName = "";
+        challengedName = "";
+        p1 = 0;
+        p2 = 0;
         const snap = await transaction.get(cRef);
         if (!snap.exists()) return;
         const cData = snap.data() as Challenge;
@@ -153,27 +191,31 @@ export function useSessionChallenge(
       if (rewardedUser && winnerId) {
         if (winnerId !== "draw" && winnerId !== "tie" && winnerId !== "") {
           const { grantChallengeReward } = await import("../lib/xpSystem");
-          await grantChallengeReward(cId, winnerId);
+          const rewardGranted = await grantChallengeReward(cId, winnerId);
 
-          // Make "challengeWins" real: one win per completed challenge for the winner.
-          await updateDoc(doc(db, "users", winnerId), {
-            challengeWins: increment(1),
-          }).catch(() => {});
+          // Only count/announce the win when the reward actually landed
+          // (another caller may already have paid -> already_rewarded).
+          if (rewardGranted) {
+            // Make "challengeWins" real: one win per completed challenge for the winner.
+            await updateDoc(doc(db, "users", winnerId), {
+              challengeWins: increment(1),
+            }).catch(() => {});
 
-          await addDoc(collection(db, "users", winnerId, "notifications"), {
-            type: "challenge_win",
-            content: `🏆 مبروك! لقد فزت بتحدي التركيز ضد ${winnerId === challengerId ? challengedName : challengerName}! تم إضافة شارة "بطل المعركة" الأسبوعية، 50 عملة، و 100 XP!`,
-            read: false,
-            timestamp: serverTimestamp(),
-          }).catch(() => {});
+            await addDoc(collection(db, "users", winnerId, "notifications"), {
+              type: "challenge_win",
+              content: `🏆 مبروك! لقد فزت بتحدي التركيز ضد ${winnerId === challengerId ? challengedName : challengerName}! تم إضافة شارة "بطل المعركة" الأسبوعية، 50 عملة، و 100 XP!`,
+              read: false,
+              timestamp: serverTimestamp(),
+            }).catch(() => {});
 
-          const loserId = winnerId === challengerId ? challengedId : challengerId;
-          addDoc(collection(db, "users", loserId, "notifications"), {
-            type: "challenge_completed",
-            content: `⚔️ انتهى النزال! فاز ${winnerId === challengerId ? challengerName : challengedName} بـ ${Math.max(p1, p2)} دقيقة مقابل ${Math.min(p1, p2)} دقيقة لك. حظاً أوفر المرة القادمة!`,
-            read: false,
-            timestamp: serverTimestamp(),
-          }).catch(() => {});
+            const loserId = winnerId === challengerId ? challengedId : challengerId;
+            addDoc(collection(db, "users", loserId, "notifications"), {
+              type: "challenge_completed",
+              content: `⚔️ انتهى النزال! فاز ${winnerId === challengerId ? challengerName : challengedName} بـ ${Math.max(p1, p2)} دقيقة مقابل ${Math.min(p1, p2)} دقيقة لك. حظاً أوفر المرة القادمة!`,
+              read: false,
+              timestamp: serverTimestamp(),
+            }).catch(() => {});
+          }
         } else {
           // Tie or Draw
           const msg = `🤝 انتهى النزال بالتعادل بين ${challengerName} و ${challengedName} بـ ${p1} دقيقة تركيز لكل منهما!`;

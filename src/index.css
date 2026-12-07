@@ -307,6 +307,11 @@ body {
   .cursor-dot, .cursor-ring { display: none !important; }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .orbitx-cursor, .orbitx-cursor * { cursor: auto !important; }
+  .cursor-dot, .cursor-ring { display: none !important; }
+}
+
 /* ═══════════════════════════════════════════════════════════
    THEME: AMBER — remap indigo→amber, fuchsia→teal
    ═══════════════════════════════════════════════════════════ */

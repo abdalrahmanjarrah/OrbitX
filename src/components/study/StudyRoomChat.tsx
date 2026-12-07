@@ -46,6 +46,9 @@ function StudyRoomChatComponent({
   const { isAr, t } = useLanguage();
   const [deletingMsgId, setDeletingMsgId] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
+  // In-flight send guard: disables input + send button until the write settles.
+  const [isSending, setIsSending] = useState(false);
+  const sendingRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const lastTypingUpdate = useRef(0);
@@ -73,7 +76,7 @@ function StudyRoomChatComponent({
   }, [chatError]);
 
   const onSend = async () => {
-    if (!localNewMessage.trim()) return;
+    if (sendingRef.current || !localNewMessage.trim()) return;
     const msgText = localNewMessage;
 
     // Instantly wipe typing state, clear timeouts, and reset timestamps
@@ -83,8 +86,11 @@ function StudyRoomChatComponent({
     }
     lastTypingUpdate.current = 0;
 
+    sendingRef.current = true;
+    setIsSending(true);
     try {
       const success = await handleSendMessage(msgText);
+      // Only a confirmed write clears the draft; a failure (false) keeps it.
       if (success !== false) {
         if (isMountedRef.current) {
           setLocalNewMessage("");
@@ -95,6 +101,14 @@ function StudyRoomChatComponent({
       }
     } catch (e) {
       console.error("[StudyRoomChat] Send failed:", e);
+      if (isMountedRef.current) {
+        setChatError("⚠️ عذراً، فشل إرسال الرسالة! تحقق من الاتصال بالشبكة.");
+      }
+    } finally {
+      sendingRef.current = false;
+      if (isMountedRef.current) {
+        setIsSending(false);
+      }
     }
   };
 
@@ -301,7 +315,7 @@ function StudyRoomChatComponent({
                     <>
                       <input
                         type="text"
-                        disabled={isLockedForMe}
+                        disabled={isLockedForMe || isSending}
                         value={localNewMessage}
                         onChange={(e) => {
                           setLocalNewMessage(e.target.value);
@@ -357,13 +371,14 @@ function StudyRoomChatComponent({
                       />
                       <button
                         onClick={onSend}
-                        disabled={isLockedForMe}
+                        disabled={isLockedForMe || isSending}
                         className={cn(
                           "absolute top-1.5 bottom-1.5 px-3 rounded-lg transition-all hover:scale-110 active:scale-90 flex items-center justify-center",
                           isAr ? "left-1.5" : "right-1.5",
                           isLockedForMe
                             ? "bg-red-500/10 text-red-400/50 cursor-not-allowed"
                             : "bg-indigo-500 hover:bg-indigo-600 text-white",
+                          isSending && "opacity-50 cursor-wait",
                         )}
                       >
                         <Send size={16} />

@@ -82,7 +82,9 @@ const rpcGrantXp = async (
     Debugger.logXP(amount, source, (data?.xp || 0) - amount, data?.xp || 0);
     // Reflect the server-confirmed balance immediately (no reload / sweep wait).
     if (typeof data?.xp === 'number') patchCachedUserXp(userId, data.xp, data.level);
-    return amount;
+    // Trust the server-derived amount (migration 000017 may grant less
+    // than requested); callers credit minutes/challenges from this value.
+    return typeof data?.amount === 'number' ? data.amount : amount;
   }
   if (!isRpcUnavailable(error)) {
     Debugger.logSuspicious(`grant_xp RPC failed: ${String(error?.message || error)}`);

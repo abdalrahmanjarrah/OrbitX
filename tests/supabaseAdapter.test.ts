@@ -249,6 +249,14 @@ describe("onSnapshot", () => {
     unsubscribe();
   });
 
+  it("does not deliver the pending initial snapshot after immediate unsubscribe", async () => {
+    const cb = vi.fn();
+    const unsubscribe = onSnapshot(collection(db, "test_snap_race"), cb);
+    unsubscribe();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(cb).not.toHaveBeenCalled();
+  });
+
   it("stops updating after unsubscribe", async () => {
     const col = collection(db, "test_snap_unsub");
     const cb = vi.fn();

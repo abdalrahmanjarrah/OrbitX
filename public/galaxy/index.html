@@ -4711,6 +4711,7 @@
     if (!solarReducedMotion()) galaxyRoot.rotation.y = t * GALAXY_SPIN; // the whole galaxy slowly rotates
     for (var li = 0; li < galaxyLODs.length; li++) { // per-galaxy LOD + self-rotation about the disc axis
       var L = galaxyLODs[li], dst = camera.position.distanceTo(L.center); L.dst = dst; // cached for the feature LOD gate below
+      for (var dpi2 = 0; dpi2 < deferredPhotoLoads.length; dpi2++) { var DP = deferredPhotoLoads[dpi2]; if (!DP.started && DP.lod === L && dst < L.refDist * 4) { DP.started = true; DP.im.src = DP.src; } } // photo plates load only when their galaxy is near (same gate as feature visibility)
       L.pts.geometry.setDrawRange(0, Math.max(400, Math.floor(L.maxN * Math.min(1, Math.max(0.14, L.refDist / dst)) * perfScale)));
       L.mat.uniforms.uSize.value = L.baseSize * Math.min(3.2, Math.max(0.8, dst / L.refDist)) * renderer.getPixelRatio();
       if (L.mat.uniforms.uCap) L.mat.uniforms.uCap.value = 34 * renderer.getPixelRatio(); // keeps the close-up star cap in sync if the perf watchdog drops pixelRatio
@@ -4782,6 +4783,7 @@
   // view (frees the GPU for the rest of the page), resume on return.
   window.__orbitxGalaxyPaused = false;
   window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin) return; // same-origin parent bridge only
     if (!e.data || typeof e.data !== 'object') return;
     if (e.data.type === 'orbitx-galaxy-pause') {
       window.__orbitxGalaxyPaused = true;
@@ -5238,6 +5240,7 @@
   }
 
   var galaxyLODs = []; // {pts, mat, center, maxN, refDist, baseSize, q0, axis, spin} per particle galaxy — LOD + self-rotation each frame
+  var deferredPhotoLoads = []; // real-photo plates (~4MB total): src set only once their galaxy's LOD is near (frame loop) — the procedural cloud already fills the geometry, so nothing is missing meanwhile
   var galaxyVeils = []; // dreamy pastel gas veils (Magellanic Clouds) — slow desynced opacity breathing, updated in the frame loop
   var galaxyVols = []; // raymarched volumetric nebulae — REAL gas clouds with depth/parallax, updated in the frame loop
   var VEIL_TEX_LOADER = new THREE.TextureLoader(); // for real-photo plates (ESO/NOIRLab imagery, credited in THIRD-PARTY-NOTICES)
@@ -5454,7 +5457,7 @@
           }
           pa.needsUpdate = ca.needsUpdate = sa.needsUpdate = true;
         };
-        im.src = o.photo.src;
+        deferredPhotoLoads.push({ im: im, src: o.photo.src, lod: null, started: false }); // load deferred until LOD-near (frame loop binds lod below)
       })(g, N);
       var gmat = new THREE.ShaderMaterial({
         uniforms: { uSize: { value: (o.pointSize || 1.9) * renderer.getPixelRatio() }, uCap: { value: 34 * renderer.getPixelRatio() } },
@@ -5483,6 +5486,7 @@
       if (o.halo2Size) bulge(R * o.halo2Size, o.halo2Opacity || 0.07, o.halo2 || 0xfdf6ea); // extra faint extended envelope — stacked gaussians ≈ smooth edgeless falloff (Sombrero)
       if (o.nucleusSize) { bulge(R * o.nucleusSize * 1.9, 0.9, o.nucleus || 0xfffdf6); bulge(R * o.nucleusSize, 1.0, 0xffffff); } // a single blazing nucleus body — outshines the particle grain at the very centre
       var lodRef = galaxyLODs[galaxyLODs.length - 1];
+      for (var dpi = 0; dpi < deferredPhotoLoads.length; dpi++) if (!deferredPhotoLoads[dpi].lod) deferredPhotoLoads[dpi].lod = lodRef; // bind this galaxy's pending photo plate to its LOD
       if (o.veils) for (var vi = 0; vi < o.veils.length; vi++) { // dreamy pastel gas veils — large faint additive blobs; depth comes from stacking thin layers, never one dense one
         var V = o.veils[vi];
         var vmap = V.img != null ? VEIL_TEX_LOADER.load(V.img) : (V.wisp != null ? wispTexture(V.wisp) : BULGE_TEX); // real-photo plate > procedural strands > smooth glow
@@ -5853,7 +5857,7 @@
     linkGalaxyChildren();
   })();
 
-  // ── background music (speaker button / M, autoplays on load): local mp3s in ./audio/,
+  // ── background music (speaker button / M, manual play only): local mp3s in ./audio/,
   // listed by FILE NAME. The speaker toggles play/mute; a hover popup picks the
   // track. Playback starts only on a user gesture (autoplay policy). To add music,
   // drop .mp3 files in ./audio/ and list their file names here. Empty → the speaker
@@ -5888,18 +5892,6 @@
     musicPaint();
   }
   audioBtn.addEventListener('click', musicToggle);
-
-  // autoplay on load; browsers block sound before a user gesture, so if the initial
-  // play() is refused, fall back to starting on the first click/key/touch.
-  var musicPref = 'on'; try { musicPref = localStorage.getItem('gx-music') || 'on'; } catch (e) {}
-  if (!videoMode && MUSIC_TRACKS.length && musicPref !== 'off') { // skip autoplay if the user muted last visit
-    musicPlay(0);
-    var kickMusic = function () {
-      if (musicEl && musicEl.paused) musicPlay(0);
-      if (musicEl && !musicEl.paused) ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { window.removeEventListener(ev, kickMusic); });
-    };
-    ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { window.addEventListener(ev, kickMusic, { passive: true }); });
-  }
 
   // ── ?fx=1 — demo mode: force one ambient event every 4s (meteor → shower → nova,
   // round-robin) so you can see each effect without waiting for the real schedule.

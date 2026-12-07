@@ -36,6 +36,10 @@ export function useSessionChat(
   const unsubTypingRef = useRef<(() => void) | null>(null);
   const unsubMessagesRef = useRef<(() => void) | null>(null);
   const lastMessageTime = useRef<number>(0);
+  // In-flight send guard: a second send while one is writing is rejected, so
+  // Enter-mashing / double clicks can't post the same message twice.
+  const sendingRef = useRef(false);
+  const [isSending, setIsSending] = useState(false);
 
   // The engine recreates the shared wrapper object on every render. The refs
   // inside it are the stable identities, so subscriptions depend on those
@@ -169,6 +173,7 @@ export function useSessionChat(
   }, [stationId, user.uid, userRef, roomSnapshotRef, isExitingRef, isSpectator]);
 
   const handleSendMessage = useCallback(async (customText?: string) => {
+    if (sendingRef.current) return false;
     const textToSend = typeof customText === "string" ? customText : newMessage;
     if (!textToSend.trim()) return false;
     if (textToSend.length > 500) {
@@ -180,35 +185,27 @@ export function useSessionChat(
       return false;
     }
 
-    if (isFocusRound(roomSnapshotRef.current?.timerStatus)) {
+    const isFocus = isFocusRound(roomSnapshotRef.current?.timerStatus);
+    if (isFocus) {
       const now = Date.now();
       if (now - lastMessageTime.current < 5 * 60 * 1000) {
         const remainingMinutes = Math.ceil((5 * 60 * 1000 - (now - lastMessageTime.current)) / 60000);
         showToast(`التايمر يعمل بوضع الدراسة! يمكنك إرسال رسالة واحدة فقط كل 5 دقائق. يرجى الانتظار ${remainingMinutes} دقيقة.`, "warning");
         return false;
       }
-      lastMessageTime.current = now;
+      // lastMessageTime is only stamped AFTER a successful write below, so a
+      // failed send never burns the user's one-message-per-5-minutes slot.
     }
 
     if (typeof window !== "undefined" && (window as any).__firestoreQuotaExceeded) {
-      // Robust client fallback: simulate adding the message locally so the room interface doesn't freeze
-      const simulatedMsg = {
-        id: "offline_" + Math.random().toString(36).substring(7),
-        text: textToSend,
-        userId: userRef.current.uid,
-        userName: userRef.current.displayName,
-        userPhoto: userRef.current.photoURL,
-        timestamp: { toDate: () => new Date() }, // Mock Firestore timestamp object
-        type: "text" as const,
-        simulated: true,
-      };
-      setMessages((prev) => [...prev, simulatedMsg] as any);
-      if (typeof customText !== "string") {
-        setNewMessage("");
-      }
-      return true;
+      // No fake success: tell the user, keep their draft untouched.
+      showToast("تعذّر إرسال الرسالة: نفدت حصة قاعدة البيانات مؤقتاً. حاول لاحقاً.", "error");
+      return false;
     }
 
+    const prevLastMessageTime = lastMessageTime.current;
+    sendingRef.current = true;
+    setIsSending(true);
     try {
       await addRoomMessage(stationId, {
         text: textToSend,
@@ -218,28 +215,22 @@ export function useSessionChat(
         timestamp: serverTimestamp(),
         type: "text",
       });
+      if (isFocus) {
+        lastMessageTime.current = Date.now();
+      }
       if (typeof customText !== "string") {
         setNewMessage("");
       }
       return true;
     } catch (e) {
+      // Roll back the rate-limit stamp and keep the draft so the user can retry.
+      lastMessageTime.current = prevLastMessageTime;
       handleFirestoreError(e, OperationType.WRITE, `rooms/${stationId}/messages`);
-      // Fallback locally even if write failed dynamically mid-flight
-      const simulatedMsg = {
-        id: "offline_err_" + Math.random().toString(36).substring(7),
-        text: textToSend,
-        userId: userRef.current.uid,
-        userName: userRef.current.displayName,
-        userPhoto: userRef.current.photoURL,
-        timestamp: { toDate: () => new Date() },
-        type: "text" as const,
-        simulated: true,
-      };
-      setMessages((prev) => [...prev, simulatedMsg] as any);
-      if (typeof customText !== "string") {
-        setNewMessage("");
-      }
-      return true;
+      showToast("تعذّر إرسال الرسالة. تحقق من الاتصال وحاول مرة أخرى.", "error");
+      return false;
+    } finally {
+      sendingRef.current = false;
+      setIsSending(false);
     }
   }, [stationId, isHost, newMessage, userRef, roomSnapshotRef]);
 
@@ -251,5 +242,6 @@ export function useSessionChat(
     activeAlerts,
     setActiveAlerts,
     handleSendMessage,
+    isSending,
   };
 }

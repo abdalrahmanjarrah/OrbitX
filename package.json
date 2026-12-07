@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx --tsconfig tsconfig.server.json server.ts",
-    "build": "node copy-icons.js && vite build && cp dist/index.html dist/404.html && node precompress.mjs && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --tsconfig-raw='{\"compilerOptions\":{\"target\":\"ES2022\",\"moduleResolution\":\"bundler\"}}' --outfile=dist/server.cjs",
-    "start": "node dist/server.cjs",
+    "build": "node copy-icons.js && vite build && cp dist/index.html dist/404.html && node precompress.mjs && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --tsconfig-raw='{\"compilerOptions\":{\"target\":\"ES2022\",\"moduleResolution\":\"bundler\"}}' --outfile=server-dist/server.cjs",
+    "start": "node server-dist/server.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",

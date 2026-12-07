@@ -321,10 +321,11 @@ export async function flushToServer(): Promise<void> {
   }
 }
 
+let flushTimer: ReturnType<typeof setTimeout> | undefined;
 function scheduleFlush(): void {
   if (typeof window === "undefined") return;
-  window.clearTimeout((window as any).__orbitxFlushTimer);
-  (window as any).__orbitxFlushTimer = window.setTimeout(() => {
+  clearTimeout(flushTimer);
+  flushTimer = setTimeout(() => {
     void flushToServer().catch(() => {});
   }, 5000);
 }
@@ -353,7 +354,7 @@ if (typeof window !== "undefined") {
 }
 
 // رابط تصحيح للاستخدام اليدوي من الكونسول
-if (typeof window !== "undefined") {
+if (import.meta.env.DEV && typeof window !== "undefined") {
   (window as any).__errorQueue = {
     enqueue: enqueueError,
     snapshot: getQueueSnapshot,

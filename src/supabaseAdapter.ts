@@ -269,6 +269,21 @@ const removeCached = (doc: FallbackDoc) => {
   if (i !== -1) list.splice(i, 1);
 };
 
+// PostgREST caps a page at 1000 rows by default; page with .range() until a
+// short page proves the result set is complete. makeQuery builds a fresh
+// builder per page (a builder's range state must not accumulate across pages).
+const PAGE_SIZE = 1000;
+const fetchAllPages = async (makeQuery: () => any): Promise<any[]> => {
+  const rows: any[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await makeQuery().range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = data || [];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+};
+
 // Fetch exactly one collection (not the whole table) and cache it in memory.
 // Top-level collections are filtered by the collection column; nested ones are
 // also filtered by their path prefix so we never pull sibling subcollections.
@@ -285,8 +300,7 @@ const ensureScopeLoaded = (colRef: MockColRef): Promise<boolean> => {
       // Relational collections (users / profiles): load the whole table once.
       if (RELATIONAL_MAP[scope] && !scope.includes("/")) {
         const map = RELATIONAL_MAP[scope];
-        const { data, error } = await supabase.from(map.table).select("*");
-        if (error) throw error;
+        const data = await fetchAllPages(() => supabase.from(map.table).select("*"));
         (data || []).forEach((row: any) => {
           if (row?.[map.keyField] == null) return;
           setCached(rowToCached(scope, row));
@@ -303,13 +317,13 @@ const ensureScopeLoaded = (colRef: MockColRef): Promise<boolean> => {
       // the whole table; subcollection scopes filter by the parent column.
       const bridge = getTableBridge(scope);
       if (bridge && (scope.includes("/") ? !!bridge.parentIdColumn : true)) {
-        let builder: any = (await getSupabase()).from(bridge.table).select("*");
-        if (bridge.parentIdColumn) {
-          const parentId = scope.split("/")[1];
-          builder = builder.eq(bridge.parentIdColumn, parentId);
-        }
-        const { data, error } = await builder;
-        if (error) throw error;
+        const data = await fetchAllPages(() => {
+          let builder: any = supabase.from(bridge.table).select("*");
+          if (bridge.parentIdColumn) {
+            builder = builder.eq(bridge.parentIdColumn, scope.split("/")[1]);
+          }
+          return builder;
+        });
         (data || []).forEach((row: any) => {
           if (row?.[bridge.keyField] == null) return;
           const id = String(row[bridge.keyField]);
@@ -328,15 +342,16 @@ const ensureScopeLoaded = (colRef: MockColRef): Promise<boolean> => {
         return true;
       }
 
-      let builder: any = supabase
-        .from("documents")
-        .select("id, collection, path, data, updated_at")
-        .eq("collection", colRef.collectionName);
-      if (scope.includes("/")) {
-        builder = builder.like("path", scope + "/%");
-      }
-      const { data, error } = await builder;
-      if (error) throw error;
+      const data = await fetchAllPages(() => {
+        let builder: any = supabase
+          .from("documents")
+          .select("id, collection, path, data, updated_at")
+          .eq("collection", colRef.collectionName);
+        if (scope.includes("/")) {
+          builder = builder.like("path", scope + "/%");
+        }
+        return builder;
+      });
       (data || []).forEach((row: any) => {
         if (!row.path) return;
         setCached({
@@ -394,7 +409,7 @@ const getServerDocData = async (path: string): Promise<any> => {
         .select("*")
         .eq(bridge.keyField, parts[parts.length - 1]);
       if (bridge.parentIdColumn) {
-        query = query.eq(bridge.parentIdColumn, parts[0]);
+        query = query.eq(bridge.parentIdColumn, parts[1]);
       }
       const { data, error } = await query.maybeSingle();
       if (error) throw error;
@@ -437,6 +452,16 @@ const refreshFromServer = async () => {
     const relChanged: string[] = [];
     const relDeleted: string[] = [];
     const sinceTsMs = lastSyncTime || 0;
+    // Watermark leapfrog guard: the 5000-row delta sweeps are oldest-first, so
+    // a full page means more changed rows sit beyond it. Advance only to the
+    // last stamp actually fetched (min across sweeps) instead of `nowTs`,
+    // otherwise unfetched rows between that stamp and now would be skipped.
+    let nextSyncTime = nowTs;
+    const noteFetchedStamp = (rows: any[] | undefined, stampOf: (row: any) => any) => {
+      if (!rows?.length) return;
+      const stamp = toMs(stampOf(rows[rows.length - 1]));
+      if (stamp != null && stamp < nextSyncTime) nextSyncTime = stamp;
+    };
     const tableScopes = Array.from(loadedScopes).filter(
       (s) => RELATIONAL_MAP[s] || !!getTableBridge(s)
     );
@@ -461,6 +486,7 @@ const refreshFromServer = async () => {
       if (parentId) sweepQuery = sweepQuery.eq(bridge!.parentIdColumn!, parentId);
       const sweep = await sweepQuery;
       if (sweep.error) throw sweep.error;
+      noteFetchedStamp(sweep.data, (row: any) => row[syncCol]);
       (sweep.data || []).forEach((row: any) => {
         if (row?.[keyField] == null) return;
         const path = bridgedRowPath(
@@ -499,7 +525,7 @@ const refreshFromServer = async () => {
 
     if (legacyCollections.length === 0) {
       // 1b) No documents-backed scopes are loaded: skip the legacy sweep.
-      lastSyncTime = nowTs;
+      lastSyncTime = nextSyncTime;
       rebuildIndex();
       notifyListeners(relChanged.length > 30 ? undefined : relChanged);
       return;
@@ -516,6 +542,7 @@ const refreshFromServer = async () => {
       .order("updated_at", { ascending: true })
       .limit(5000);
     if (sweep.error) throw sweep.error;
+    noteFetchedStamp(sweep.data, (row: any) => row.updated_at);
 
     const seen = new Set<string>();
     (sweep.data || []).forEach(row => {
@@ -540,58 +567,82 @@ const refreshFromServer = async () => {
         if (!relMap && !bridge) continue;
         const table = relMap ? relMap.table : bridge!.table;
         const keyField = relMap ? relMap.keyField : bridge!.keyField;
-        const all = await supabase.from(table).select(keyField);
-        if (all.error) throw all.error;
+        // Paginated alive-set; on any fetch error the set may be incomplete,
+        // so skip eviction for this scope entirely rather than evict live docs.
+        let aliveRows: any[] | null = null;
+        try {
+          aliveRows = await fetchAllPages(() => {
+            let q: any = supabase.from(table).select(keyField);
+            if (bridge?.parentIdColumn && scope.includes("/")) {
+              q = q.eq(bridge.parentIdColumn, scope.split("/")[1]);
+            }
+            return q;
+          });
+        } catch {
+          aliveRows = null;
+        }
+        if (!aliveRows) continue;
         const alive = new Set<string>();
-        (all.data || []).forEach((r: any) => {
+        aliveRows.forEach((r: any) => {
           const id = r?.[keyField];
           if (id != null) alive.add(scope + "/" + id);
         });
         Array.from(memoryDb.keys()).forEach(path => {
-          const segs = path.split("/");
-          // Only top-level `scope/<id>` rows belong to the relational scope.
-          if (segs.length === 2 && segs[0] === scope && !alive.has(path)) {
+          // Direct children of this scope only. Prefix match (not a segment
+          // count) so subcollection scopes like users/<uid>/notifications work;
+          // the remainder-single-id check keeps deeper subcollection docs out.
+          if (!path.startsWith(scope + "/") || alive.has(path)) return;
+          if (path.slice(scope.length + 1).includes("/")) return;
+          memoryDb.delete(path);
+          missingPaths.add(path);
+          relDeleted.push(path);
+        });
+      }
+      // Same rule as above: paginate, and skip eviction if the alive-set
+      // fetch errored (it may be incomplete, so absence proves nothing).
+      let alivePaths: any[] | null = null;
+      try {
+        alivePaths = await fetchAllPages(() =>
+          supabase
+            .from("documents")
+            .select("path")
+            .in("collection", legacyCollections)
+        );
+      } catch {
+        alivePaths = null;
+      }
+      if (alivePaths) {
+        const alive = new Set<string>();
+        alivePaths.forEach((r: any) => {
+          const p = r && r.path;
+          if (p && isPathInLoadedScopes(p)) alive.add(p);
+        });
+        Array.from(memoryDb.keys()).forEach(path => {
+          // Bridged/relational docs (e.g. rooms from the rooms TABLE) are not in
+          // the legacy documents alive-set. Deleting them here made getDoc
+          // return a phantom "missing" snapshot, which kicked users out of
+          // live rooms. Their deletion sweep runs against their own table above.
+          const pathScope = path.slice(0, path.lastIndexOf("/"));
+          if (tableScopes.includes(pathScope)) return;
+          if (isPathInLoadedScopes(path) && !alive.has(path)) {
+            changed.push(path);
             memoryDb.delete(path);
             missingPaths.add(path);
-            relDeleted.push(path);
           }
         });
       }
-      const full = await supabase
-        .from("documents")
-        .select("path")
-        .in("collection", legacyCollections);
-      if (full.error) throw full.error;
-      const alive = new Set<string>();
-      (full.data || []).forEach((r: any) => {
-        const p = r && r.path;
-        if (p && isPathInLoadedScopes(p)) alive.add(p);
-      });
-      Array.from(memoryDb.keys()).forEach(path => {
-        // Bridged/relational docs (e.g. rooms from the rooms TABLE) are not in
-        // the legacy documents alive-set. Deleting them here made getDoc
-        // return a phantom "missing" snapshot, which kicked users out of
-        // live rooms. Their deletion sweep runs against their own table above.
-        const pathScope = path.slice(0, path.lastIndexOf("/"));
-        if (tableScopes.includes(pathScope)) return;
-        if (isPathInLoadedScopes(path) && !alive.has(path)) {
-          changed.push(path);
-          memoryDb.delete(path);
-          missingPaths.add(path);
-        }
-      });
     }
 
     // 3) Only fetch full payloads for docs that actually changed remotely
     if (changed.length > 0) {
       let fetched: any[] = [];
       if (changed.length > 500) {
-        const all = await supabase
-          .from("documents")
-          .select("id, collection, path, data, updated_at")
-          .in("collection", legacyCollections);
-        if (all.error) throw all.error;
-        fetched = all.data || [];
+        fetched = await fetchAllPages(() =>
+          supabase
+            .from("documents")
+            .select("id, collection, path, data, updated_at")
+            .in("collection", legacyCollections)
+        );
       } else {
         const full = await supabase
           .from("documents")
@@ -613,7 +664,7 @@ const refreshFromServer = async () => {
       });
     }
 
-    lastSyncTime = nowTs;
+    lastSyncTime = nextSyncTime;
     rebuildIndex();
     // Only re-render listeners whose data actually changed
     const allChanged = changed.concat(relChanged).concat(relDeleted);
@@ -854,7 +905,10 @@ export const getDoc = async (docRef: MockDocRef): Promise<MockDocSnapshot> => {
   if (cached && cached.data != null) {
     return new MockDocSnapshot(true, docRef.id, cached.data, docRef);
   }
-  if (missingPaths.has(docRef.path) || loadedScopes.has(scopeKeyOfPath(docRef.path))) {
+  // A loaded scope alone proves nothing (its page may have been truncated or
+  // the doc created after the load): fall through to the single-doc server
+  // read below. Only sweep/server-proven deletions in missingPaths are trusted.
+  if (missingPaths.has(docRef.path)) {
     return new MockDocSnapshot(false, docRef.id, null, docRef);
   }
 
@@ -1437,32 +1491,36 @@ export const onSnapshot = (
   const isDoc = queryOrDoc instanceof MockDocRef;
   const listenerPath = getListenerPath(queryOrDoc);
 
-  // 1. Fire initial data load
-  if (isDoc) {
-    getDoc(queryOrDoc as MockDocRef).then(onNext).catch(onError);
-  } else {
+  // Unsubscribe race: a getDoc/getDocs started before unsubscribe() must not
+  // deliver after it. `active` flips false in the unsubscribe handler and
+  // every pending delivery checks it.
+  let active = true;
+  const deliverDoc = () => {
+    getDoc(queryOrDoc as MockDocRef)
+      .then((snap) => { if (active) onNext(snap); })
+      .catch((err) => { if (active) onError?.(err); });
+  };
+  const deliverQuery = () => {
     getDocs(queryOrDoc as MockColRef | MockQuery)
       .then((s) => attachDocChanges(listenerPath, s))
-      .then(onNext)
-      .catch(onError);
-  }
+      .then((s) => { if (active) onNext(s); })
+      .catch((err) => { if (active) onError?.(err); });
+  };
+  const deliver = () => { if (isDoc) deliverDoc(); else deliverQuery(); };
+
+  // 1. Fire initial data load
+  deliver();
 
   // Always register local callback to allow instant client-side updates upon local writes
   const localCb = () => {
-    if (isDoc) {
-      getDoc(queryOrDoc as MockDocRef).then(onNext).catch(onError);
-    } else {
-      getDocs(queryOrDoc as MockColRef | MockQuery)
-        .then((s) => attachDocChanges(listenerPath, s))
-        .then(onNext)
-        .catch(onError);
-    }
+    if (active) deliver();
   };
   const listener = { cb: localCb, path: listenerPath };
   listeners.add(listener);
 
   // Return unsubscribe handler
   return () => {
+    active = false;
     listeners.delete(listener);
   };
 };

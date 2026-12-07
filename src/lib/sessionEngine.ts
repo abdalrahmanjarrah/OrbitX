@@ -686,8 +686,12 @@ export function useSessionEngine(
       // A single tick of our 1s loop should grant at most 5 minutes of accrued XP (safety catch-up)
       const boundedMinutes = Math.min(elapsedMinutes, 5);
       const prevLastXpUpdateTime = lastXpUpdateTimeRef.current;
-      lastXpUpdateTimeRef.current =
-        (lastXpUpdateTimeRef.current || now) + elapsedMinutes * 60000;
+      // The clock ref is advanced ONLY by the granted minutes, and only
+      // after the server confirms the grant (see result handling below).
+      // Advancing up-front ate minutes whenever xpToGrant was 0 (no room /
+      // server-side minute not yet due) and forced a rollback-retry on the
+      // blocked path; leaving it untouched lets the next tick / settle-up
+      // re-derive the same elapsed minutes.
 
       let globalLastGrant =
         (userRef.current as any).lastFocusXpUpdate !== undefined
@@ -733,11 +737,26 @@ export function useSessionEngine(
           false, // Enforce Transaction lock!
         );
 
-        if (result === -1 || result === 0) {
-          // Blocked by cooldown (or no actual grant). Rollback state so we retry on subsequent ticks
-          lastXpUpdateTimeRef.current = prevLastXpUpdateTime;
+        if (result === -1) {
+          // Blocked by the server cooldown: park the ref 55s in the past so
+          // the next attempt happens in ~5s (when the 60s threshold is hit
+          // again) instead of spamming the RPC every 1s tick. Minutes
+          // beyond the parked 55s are dropped — the server's own anchor
+          // decides what is actually due on the retry.
+          lastXpUpdateTimeRef.current = now - 55000;
+          return 0;
+        } else if (result === 0) {
+          // No grant (RPC failed/unavailable, not a cooldown verdict):
+          // leave the ref untouched so the minutes stay due and the next
+          // tick — or the phase-end settle-up — can retry them.
           return 0;
         } else {
+          // Confirmed grant: advance the clock by exactly the granted
+          // minutes. Any ungranted remainder (partial minute, minutes
+          // beyond the per-tick bound, minutes the server derived as not
+          // yet due) stays in the ref for the next tick / settle-up.
+          lastXpUpdateTimeRef.current =
+            (prevLastXpUpdateTime || now) + xpToGrant * 60000;
           lastXpGrantTimestampRef.current = now;
           sessionXpAccumRef.current += xpToGrant;
           // Credit the same minutes to the documented counters. They used to

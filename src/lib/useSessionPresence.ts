@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
 import type { MutableRefObject, Dispatch, SetStateAction } from "react";
-import { arrayUnion, arrayRemove, deleteField, serverTimestamp } from "firebase/firestore";
-import { auth, updateDoc, getDoc, setDoc, deleteDoc } from "../firebase";
+import { arrayUnion, arrayRemove, deleteField, doc, serverTimestamp } from "firebase/firestore";
+import { auth, db, runTransaction, updateDoc, getDoc, setDoc, deleteDoc } from "../firebase";
 import { Room, UserData } from "../shared";
 import { setUserActivity } from "./userStatus";
 import {
   roomDoc,
-  addRoomMessage,
+  messagesCollection,
   setParticipantPresence,
   participantPresenceDoc,
   getParticipantPresenceDocs,
@@ -52,14 +52,77 @@ export function useSessionPresence(
   shared: SessionPresenceShared
 ) {
   const roomRef = roomDoc(stationId);
-  const autoJoinAttempted = useRef(false);
   const heartbeatRef = useRef<NodeJS.Timeout | null>(null);
   const joinJoinedAtRef = useRef<number | null>(null);
   const lastSweepAtRef = useRef(0);
+  // Station the auto-join already claimed a slot in (per-station, not boolean:
+  // switching stations in the same mount must re-join the new room).
+  const autoJoinStationRef = useRef<string | null>(null);
+  // True only after a snapshot actually lists us as a participant. The sync
+  // bail-out below ignores snapshots until then, so the optimistic window
+  // between setIsJoined(true) and the write landing can't self-eject us.
+  const joinedConfirmedRef = useRef(false);
+  // Station whose unload beacon already fired (pagehide fires once per page
+  // lifecycle; reset on a bfcache restore so the next real unload can fire).
+  const beaconFiredForRef = useRef<string | null>(null);
 
-  // Window unload listener to clear participant entry immediately using a keepalive beacon to the backend
+  // Claim a seat transactionally: presence doc FIRST (so ghost sweepers see a
+  // joinedAt before the union lands), then abort if the room filled up between
+  // the view's capacity check and now. The adapter transaction is a sequential
+  // get/set, so this narrows the race as far as the layer allows — the get is
+  // a fresh re-read inside the claim, never the stale local snapshot.
+  const claimSlotAndJoin = async (sid: string): Promise<boolean> => {
+    const uid = shared.userRef.current.uid;
+    const now = Date.now() + shared.clockOffsetRef.current;
+    joinJoinedAtRef.current = now;
+    try {
+      await setParticipantPresence(sid, uid, {
+        joinedAt: now,
+        lastSeenAt: now,
+        userName: shared.userRef.current.displayName || uid,
+      });
+    } catch {
+      // Presence write is best-effort here; the heartbeat rewrites it every
+      // 20s and the sweep grace covers the gap. The slot claim still proceeds.
+    }
+    let claimed = false;
+    try {
+      claimed = await runTransaction(db, async (transaction: any) => {
+        const snap = await transaction.get(roomDoc(sid));
+        if (!snap.exists()) return false;
+        const data = snap.data() as Room;
+        const participants = data.participants || [];
+        if (participants.includes(uid)) return true;
+        if (data.maxParticipants && data.maxParticipants > 0 && participants.length >= data.maxParticipants) {
+          return false;
+        }
+        await transaction.update(roomDoc(sid), {
+          participants: arrayUnion(uid),
+          emptyAt: null,
+        });
+        return true;
+      });
+    } catch {
+      claimed = false;
+    }
+    if (!claimed) {
+      deleteDoc(participantPresenceDoc(sid, uid)).catch(() => {});
+    }
+    return claimed;
+  };
+  // Latest claim function for listeners registered once (pageshow rejoin).
+  const claimSlotAndJoinRef = useRef(claimSlotAndJoin);
+  claimSlotAndJoinRef.current = claimSlotAndJoin;
+
+  // Window unload listener to clear participant entry immediately using a keepalive beacon to the backend.
+  // pagehide ONLY (beforeunload also fires for the same unload → double beacon
+  // removed live membership twice) and only ONCE per station per page life.
+  // A bfcache freeze also fires pagehide, so a persisted pageshow re-claims
+  // the seat the beacon just gave up.
   useEffect(() => {
-    const handleUnload = () => {
+    const handlePageHide = () => {
+      if (beaconFiredForRef.current === stationId) return;
+      beaconFiredForRef.current = stationId;
       shared.activeHookInstances.delete(shared.userRef.current.uid);
       // Synchronously trigger exit cleanup if user was joined
       if (shared.isJoinedRef.current && !isSpectator) {
@@ -88,45 +151,76 @@ export function useSessionPresence(
         }
       }
     };
-    window.addEventListener("beforeunload", handleUnload);
-    window.addEventListener("pagehide", handleUnload);
+    const handlePageShow = (event: PageTransitionEvent) => {
+      // Restored from bfcache: we were beaconed out on freeze — re-claim the
+      // seat now, and ignore the sync bail-out until a snapshot lists us again.
+      if (!event.persisted) return;
+      beaconFiredForRef.current = null;
+      if (!shared.isJoinedRef.current || isSpectator) return;
+      joinedConfirmedRef.current = false;
+      void claimSlotAndJoinRef.current(stationId).then((claimed) => {
+        if (claimed) {
+          autoJoinStationRef.current = stationId;
+          joinedConfirmedRef.current = true;
+          shared.setIsJoined(true);
+        } else {
+          shared.performSafeExit({ serverSyncOnly: true });
+        }
+      });
+    };
+    window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("pageshow", handlePageShow);
     return () => {
-      window.removeEventListener("beforeunload", handleUnload);
-      window.removeEventListener("pagehide", handleUnload);
+      window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("pageshow", handlePageShow);
     };
   }, [stationId, isSpectator]);
 
-  // Auto-join on mounting
+  // Auto-join on mounting. The seat is claimed BEFORE any joined state flips:
+  // setIsJoined(true) only after the transactional union has landed — a room
+  // that filled up in between (or vanished) exits instead of overselling.
   useEffect(() => {
+    if (isSpectator) return;
+    if (autoJoinStationRef.current === stationId) return;
+    autoJoinStationRef.current = stationId;
+    joinedConfirmedRef.current = false;
+    let cancelled = false;
+    const capturedStationId = stationId;
     const autoJoin = async () => {
-      if (isSpectator) return;
-      if (!autoJoinAttempted.current) {
-        autoJoinAttempted.current = true;
-        shared.setHasJoinedStation(true);
-        shared.setIsJoined(true);
-        try {
-await updateDoc(roomRef, {
-          participants: arrayUnion(shared.userRef.current.uid),
-          emptyAt: null,
-        });
-        setParticipantPresence(stationId, shared.userRef.current.uid, {
-          joinedAt: Date.now() + shared.clockOffsetRef.current,
-        }).catch(() => {});
-        await setUserActivity(shared.userRef.current.uid, `في مدار محطة: ${shared.roomSnapshotRef.current?.name || "خاصة"}`);
-        } catch (e) {}
+      const claimed = await claimSlotAndJoinRef.current(capturedStationId);
+      if (cancelled || capturedStationId !== stationId) return;
+      if (!claimed) {
+        shared.performSafeExit({ serverSyncOnly: true });
+        return;
       }
+      autoJoinStationRef.current = capturedStationId;
+      joinedConfirmedRef.current = true;
+      shared.setHasJoinedStation(true);
+      shared.setIsJoined(true);
+      try {
+        await setUserActivity(shared.userRef.current.uid, `في مدار محطة: ${shared.roomSnapshotRef.current?.name || "خاصة"}`);
+      } catch (e) {}
     };
-    autoJoin();
+    void autoJoin();
+    return () => {
+      cancelled = true;
+    };
   }, [stationId, isSpectator]);
 
-  // Real-time presence synchronization across tabs and kick actions
+  // Real-time presence synchronization across tabs and kick actions.
+  // Ignored until a snapshot has actually listed us (joinedConfirmedRef): our
+  // own join write may not be reflected in this snapshot yet, and bailing out
+  // here is what used to self-eject fresh joiners.
   useEffect(() => {
     if (room && isJoined && !isSpectator && !shared.isExitingRef.current) {
       const isStillParticipant = (room.participants || []).includes(user.uid);
-      if (!isStillParticipant) {
-        console.log("[Presence Sync] User was removed from participants on another client. Exiting locally.");
-        shared.performSafeExit({ serverSyncOnly: true });
+      if (isStillParticipant) {
+        joinedConfirmedRef.current = true;
+        return;
       }
+      if (!joinedConfirmedRef.current) return;
+      console.log("[Presence Sync] User was removed from participants on another client. Exiting locally.");
+      shared.performSafeExit({ serverSyncOnly: true });
     }
   }, [room?.participants, user.uid, isJoined, isSpectator, shared.performSafeExit]);
 
@@ -202,15 +296,28 @@ await updateDoc(roomRef, {
             if (data.userName) nameById.set(d.id, String(data.userName));
           });
 
+          // Last room write (any update bumps it): a participant with NO
+          // presence doc at all gets a grace window from this, so a brand-new
+          // member whose union landed but whose first heartbeat hasn't can
+          // never be ghost-removed in that gap.
+          const lastRoomActivity =
+            resolveStartTimeMs(curRoom.updatedAt ?? curRoom.createdAt) || 0;
+
           // Ghost = no fresh heartbeat AND not a brand-new member. Grace rule:
           // someone who joined within the last STALE window is never removed,
-          // even if their first heartbeat hasn't landed yet.
+          // even if their first heartbeat hasn't landed yet. With no presence
+          // doc at all, the room's own last write is the grace clock.
           const ghostUids = participants.filter((p) => {
             if (p === user.uid) return false;
             const presenceT = presence.get(p);
             const joinedT = joinedAt.get(p);
             if (joinedT !== undefined && now - joinedT <= PRESENCE_STALE_MS) return false;
-            if (presenceT === undefined) return joinedT === undefined;
+            if (presenceT === undefined) {
+              if (joinedT === undefined) {
+                return now - lastRoomActivity > PRESENCE_STALE_MS;
+              }
+              return now - joinedT > PRESENCE_STALE_MS;
+            }
             return now - presenceT > PRESENCE_STALE_MS;
           });
 
@@ -225,8 +332,6 @@ await updateDoc(roomRef, {
           if (currentHost) {
             const hostIsGhost = ghostUids.includes(currentHost);
             const hostDropped = !participants.includes(currentHost);
-            const lastRoomActivity =
-              resolveStartTimeMs(curRoom.updatedAt ?? curRoom.createdAt) || 0;
             const idleSince =
               curRoom.timerStatus === "idle" ? now - lastRoomActivity : 0;
             const hostIsLazyIdle =
@@ -296,42 +401,77 @@ await updateDoc(roomRef, {
           if (remaining.length > 0) {
             updates.emptyAt = null;
           } else {
-            updates.emptyAt = deleteField();
+            // Stamp emptyAt (never deleteField): the room-listing expiry keys
+            // off it, so an emptied room must carry the moment it emptied.
+            updates.emptyAt = serverTimestamp();
             updates.timerStatus = "idle";
           }
 
-          return updateDoc(roomRef, updates).then(() => {
+          // Deterministic system-message id: every sweeper racing to announce
+          // the SAME removal/handover writes the same doc, so duplicates
+          // overwrite one message instead of stacking copies in the chat.
+          const postSweepMessage = (kind: string, parts: string[], text: string) => {
+            const seed = `${stationId}|${kind}|${[...parts].sort().join(",")}`;
+            let hash = 5381;
+            for (let i = 0; i < seed.length; i++) {
+              hash = ((hash << 5) + hash + seed.charCodeAt(i)) >>> 0;
+            }
+            const msgRef = doc(messagesCollection(stationId), `sys_${kind}_${hash.toString(36)}`);
+            return setDoc(msgRef, {
+              text,
+              userId: "system",
+              userName: "نظام التنبيه",
+              userPhoto: "",
+              timestamp: serverTimestamp(),
+              type: "text",
+            });
+          };
+
+          return updateDoc(roomRef, updates).then(async () => {
+            // Removed users' presence docs die with their membership.
+            if (removeUids.length > 0) {
+              await Promise.allSettled(
+                removeUids.map((u) => deleteDoc(participantPresenceDoc(stationId, u))),
+              );
+            }
+            // Only announce what verifiably happened: re-read the room and
+            // confirm our removals/handover actually landed before posting.
+            let removalConfirmed = removeUids.length === 0;
+            let handoverConfirmed = !handoverMade;
+            try {
+              const afterSnap = await getDoc(roomRef);
+              if (afterSnap.exists()) {
+                const after = afterSnap.data() as Room;
+                const afterParticipants = after.participants || [];
+                removalConfirmed = removeUids.every((u) => !afterParticipants.includes(u));
+                handoverConfirmed = !handoverMade || (after.hostId || after.creatorId) === updates.hostId;
+              }
+            } catch {
+              return undefined;
+            }
+            if (!removalConfirmed || !handoverConfirmed) return undefined;
             if (kickedIdleHost && remaining.length > 0 && updates.hostId) {
               const kickedName = nameById.get(kickedIdleHost) || "أحد القادة";
               const nextName = nameById.get(updates.hostId as string) || "عضو";
-              return addRoomMessage(stationId, {
-                text: `⏱️ القائد (${kickedName}) بقي في المحطة بدون تشغيل الجولة لمدة نصف ساعة — تم طرده، والقيادة الآن لـ (${nextName}).`,
-                userId: "system",
-                userName: "نظام التنبيه",
-                userPhoto: "",
-                timestamp: serverTimestamp(),
-                type: "text",
-              });
+              return postSweepMessage(
+                "idle_kick",
+                [kickedIdleHost, updates.hostId as string],
+                `⏱️ القائد (${kickedName}) بقي في المحطة بدون تشغيل الجولة لمدة نصف ساعة — تم طرده، والقيادة الآن لـ (${nextName}).`,
+              );
             }
             if (ghostUids.length > 0 && remaining.length > 0) {
-              return addRoomMessage(stationId, {
-                text: `👻 غادر ${ghostUids.length} المحطة تلقائياً (أغلقوا الموقع أو انقطعوا لا إرادياً).`,
-                userId: "system",
-                userName: "نظام التنبيه",
-                userPhoto: "",
-                timestamp: serverTimestamp(),
-                type: "text",
-              });
+              return postSweepMessage(
+                "ghost",
+                ghostUids,
+                `👻 غادر ${ghostUids.length} المحطة تلقائياً (أغلقوا الموقع أو انقطعوا لا إرادياً).`,
+              );
             }
-            if (handoverMade) {
-              return addRoomMessage(stationId, {
-                text: `🛰️ تم نقل قيادة المحطة إلى عضو نشط آخر تلقائياً.`,
-                userId: "system",
-                userName: "نظام التنبيه",
-                userPhoto: "",
-                timestamp: serverTimestamp(),
-                type: "text",
-              });
+            if (handoverMade && updates.hostId) {
+              return postSweepMessage(
+                "handover",
+                [currentHost || "", updates.hostId as string],
+                `🛰️ تم نقل قيادة المحطة إلى عضو نشط آخر تلقائياً.`,
+              );
             }
             return undefined;
           });

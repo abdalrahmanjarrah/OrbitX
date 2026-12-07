@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Swords, Mail, Send, CheckCircle, XCircle, Timer, User, Loader2, Flame } from "lucide-react";
 import { Challenge, UserData } from "../../shared";
 import { db } from "../../firebase";
-import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, runTransaction } from "firebase/firestore";
 import { motion, AnimatePresence } from "motion/react";
 import { ensurePushSubscription, sendPushToUser } from "../../lib/pushManager";
 
@@ -38,6 +38,7 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
   const [selectedFriend, setSelectedFriend] = useState<UserData | null>(null);
   const [duration, setDuration] = useState<number>(25);
   const [sendingInvite, setSendingInvite] = useState(false);
+  const [busyChallengeIds, setBusyChallengeIds] = useState<string[]>([]);
 
   // Load user friends on mount/refresh
   useEffect(() => {
@@ -77,12 +78,44 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
     };
   }, [currentUser.uid]);
 
+  // Only the invited user may answer, and only a still-pending invite may
+  // transition -- read-check-write in a transaction so a double-click (or a
+  // second device) cannot resurrect a declined/completed duel.
+  const transitionInvite = async (challenge: Challenge, updates: Record<string, unknown>) => {
+    const cRef = doc(db, "challenges", challenge.id);
+    let transitioned = false;
+    await runTransaction(db, async (transaction) => {
+      transitioned = false;
+      const snap = await transaction.get(cRef);
+      if (!snap.exists()) return;
+      const fresh = snap.data() as Challenge;
+      if (fresh.status !== "pending") return;
+      if (fresh.challengedId !== currentUser.uid) return;
+      transaction.update(cRef, updates);
+      transitioned = true;
+    });
+    return transitioned;
+  };
+
+  const setChallengeBusy = (challengeId: string, busy: boolean) => {
+    setBusyChallengeIds((prev) =>
+      busy ? (prev.includes(challengeId) ? prev : [...prev, challengeId]) : prev.filter((id) => id !== challengeId)
+    );
+  };
+
   const handleAcceptInvite = async (challenge: Challenge) => {
+    if (challenge.challengedId !== currentUser.uid) return;
+    if (busyChallengeIds.includes(challenge.id)) return;
+    setChallengeBusy(challenge.id, true);
     try {
-      await updateDoc(doc(db, "challenges", challenge.id), {
+      const transitioned = await transitionInvite(challenge, {
         status: "active",
         startTime: Date.now(),
       });
+      if (!transitioned) {
+        onRefresh();
+        return;
+      }
       await addDoc(collection(db, "users", challenge.challengerId, "notifications"), {
         type: "challenge_accepted",
         content: `قبل ${currentUser.displayName} التحدي! النزال بدأ الآن — مين بيجمع أكتر دقائق تركيز خلال ${challenge.durationMinutes} دقيقة؟ ⚡`,
@@ -102,14 +135,23 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
       onRefresh();
     } catch (err) {
       console.error("Failed accepting challenge:", err);
+    } finally {
+      setChallengeBusy(challenge.id, false);
     }
   };
 
   const handleDeclineInvite = async (challenge: Challenge) => {
+    if (challenge.challengedId !== currentUser.uid) return;
+    if (busyChallengeIds.includes(challenge.id)) return;
+    setChallengeBusy(challenge.id, true);
     try {
-      await updateDoc(doc(db, "challenges", challenge.id), {
+      const transitioned = await transitionInvite(challenge, {
         status: "declined"
       });
+      if (!transitioned) {
+        onRefresh();
+        return;
+      }
       await addDoc(collection(db, "users", challenge.challengerId, "notifications"), {
         type: "challenge_declined",
         content: `رفض ${currentUser.displayName} تحديك هذه المرة. لا بأس، جرب مع شخص آخر!`,
@@ -122,6 +164,8 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
       onRefresh();
     } catch (err) {
       console.error("Failed declining challenge:", err);
+    } finally {
+      setChallengeBusy(challenge.id, false);
     }
   };
 
@@ -331,16 +375,18 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
 
                   <div className="flex items-center gap-2 shrink-0">
                     <button
+                      disabled={busyChallengeIds.includes(challenge.id)}
                       onClick={() => handleAcceptInvite(challenge)}
-                      className="px-3.5 py-1.5 bg-gradient-to-l from-rose-500 to-amber-600 hover:from-rose-600 hover:to-amber-700 text-white text-xs font-bold rounded-lg transition-all flex items-center gap-1 active:scale-95"
+                      className="px-3.5 py-1.5 bg-gradient-to-l from-rose-500 to-amber-600 hover:from-rose-600 hover:to-amber-700 text-white text-xs font-bold rounded-lg transition-all flex items-center gap-1 active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
                     >
                       <CheckCircle size={12} />
                       <span>قبول</span>
                     </button>
 
                     <button
+                      disabled={busyChallengeIds.includes(challenge.id)}
                       onClick={() => handleDeclineInvite(challenge)}
-                      className="px-2.5 py-1.5 bg-white/5 hover:bg-white/10 text-gray-400 text-xs font-bold rounded-lg transition-colors"
+                      className="px-2.5 py-1.5 bg-white/5 hover:bg-white/10 text-gray-400 text-xs font-bold rounded-lg transition-colors disabled:opacity-50 disabled:pointer-events-none"
                       title="رفض"
                     >
                       <XCircle size={12} />

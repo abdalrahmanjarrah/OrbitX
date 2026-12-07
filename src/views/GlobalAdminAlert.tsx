@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import { collection, query, where, orderBy, limit, doc, deleteDoc, onSnapshot } from "firebase/firestore";
+import { collection, query, where, orderBy, limit, onSnapshot } from "firebase/firestore";
 import { db, auth } from "../firebase";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { queueUserPrefs } from "../lib/userPrefs";
@@ -92,10 +92,9 @@ export default function GlobalAdminAlert() {
   if (!alert) return null;
 
   const dismiss = () => {
+    // Local dismiss only — seen-marking already happened on show; never
+    // delete the shared alert doc for everyone.
     setAlert(null);
-    if (alert.id) {
-      deleteDoc(doc(db, "admin_alerts", alert.id)).catch(() => {});
-    }
   };
 
   return (

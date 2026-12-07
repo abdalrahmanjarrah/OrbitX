@@ -151,7 +151,7 @@ export function installSessionRecorder(): void {
   recordNav();
 
   // واجهة تصحيح للاستخدام اليدوي/البرمجي من كل الموقع
-  (window as any).__sessionRecorder = {
+  if (import.meta.env.DEV) (window as any).__sessionRecorder = {
     recordEvent,
     getRecentSession,
     clear: clearSessionTape,

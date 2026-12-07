@@ -181,11 +181,28 @@ const LevelUpEffects = lazy(() => import("./components/LevelUpEffects"));
 import { useLanguage } from "./context/LanguageContext";
 import { capturePendingStationFromUrl } from "./lib/stationLink";
 import { parseRoute, shouldRedirectLoggedOutToLanding } from "./lib/routes";
+import { useSiteSettings } from "./lib/siteSettings";
+
+const INVITE_SESSION_KEY = "orbitx-invite-id";
+function inviteIdFromSession(): string | null {
+  try {
+    return sessionStorage.getItem(INVITE_SESSION_KEY);
+  } catch {
+    return null;
+  }
+}
 
 function App() {
   // Remember a /station/<id> deep link before Dashboard mounts, so it
-  // survives the landing -> login -> dashboard handoff.
+  // survives the landing -> login -> dashboard handoff. (Capture is once-
+  // only per page load — see stationLink — so re-renders can't resurrect it.)
   capturePendingStationFromUrl();
+  // Same first-render capture for ?invite=: the logged-out redirect to
+  // /landing replaces the URL (dropping the query) before effects run.
+  try {
+    const inviteFromUrl = new URLSearchParams(window.location.search).get("invite");
+    if (inviteFromUrl) sessionStorage.setItem(INVITE_SESSION_KEY, inviteFromUrl);
+  } catch {}
   useRenderLog("App");
   const { lang, setLang, isAr, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
@@ -206,9 +223,13 @@ function App() {
   useEffect(() => {
     if (loading) return;
     if (!user) {
-      if (shouldRedirectLoggedOutToLanding(routePath)) {
+      // Read the live URL (pathname + search): routePath state only tracks
+      // popstate/App writes, so Dashboard pushStates would be stale here.
+      // Search is kept so ?invite= (and friends) survive the login handoff.
+      const currentPath = window.location.pathname + window.location.search;
+      if (shouldRedirectLoggedOutToLanding(window.location.pathname)) {
         try {
-          sessionStorage.setItem("orbitx-post-login-path", routePath);
+          sessionStorage.setItem("orbitx-post-login-path", currentPath);
         } catch {}
         window.history.replaceState({}, "", "/landing");
         setRoutePath("/landing");
@@ -274,7 +295,7 @@ function App() {
     }
     try {
       if (Array.isArray(prefs.readGlobalNotifs)) {
-        localStorage.setItem("readGlobalNotifs", JSON.stringify(prefs.readGlobalNotifs));
+        localStorage.setItem(`readGlobalNotifs:${uid}`, JSON.stringify(prefs.readGlobalNotifs));
       }
       if (Array.isArray(prefs.seenAdminAlerts)) {
         localStorage.setItem(
@@ -314,7 +335,7 @@ function App() {
     let isMounted = true;
     try {
       const params = new URLSearchParams(window.location.search);
-      const inviterId = params.get("invite");
+      const inviterId = params.get("invite") || inviteIdFromSession();
       if (!inviterId) return;
 
       getDoc(doc(db, "profiles", inviterId))
@@ -421,6 +442,9 @@ function App() {
 
   useEffect(() => {
     if (user) {
+      // Account switch: never keep showing the previous user's data while
+      // this user's snapshot is still loading.
+      setUserData((prev) => (prev?.uid === user.uid ? prev : null));
       // Activity tracking
       let lastActivityUpdate = 0;
       const updateActivity = () => {
@@ -590,13 +614,16 @@ function App() {
               // Record who invited this brand-new user so the inviter earns
               // 100 XP (see checkAndRewardReferrals). Self-invites are skipped,
               // guests are never attributed.
-              const inviteParam = new URLSearchParams(
-                window.location.search,
-              ).get("invite");
+              const inviteParam =
+                new URLSearchParams(window.location.search).get("invite") ||
+                inviteIdFromSession();
               if (!isGuest && !restored && inviteParam && inviteParam !== user.uid) {
                 updateDoc(doc(db, "profiles", user.uid), {
                   invitedBy: inviteParam,
                 }).catch(() => {});
+                try {
+                  sessionStorage.removeItem(INVITE_SESSION_KEY);
+                } catch {}
               }
             };
             initUser();
@@ -791,7 +818,7 @@ function App() {
     }
   }, [userData]);
 
-  if (loading || (user && !userData)) {
+  if (loading || (user && userData?.uid !== user.uid)) {
     return (
       <div className="min-h-screen bg-space-dark flex items-center justify-center">
         <Rocket className="w-12 h-12 text-indigo-400 animate-bounce" />
@@ -1098,14 +1125,23 @@ const GlobalAdminAlert = lazy(() => import("./views/GlobalAdminAlert"));
 const GlobalAppUpdates = lazy(() => import("./views/GlobalAppUpdates"));
 
 export default function WrappedApp() {
+  const [authUser] = useAuthState(auth);
+  const { settings: siteSettings } = useSiteSettings();
+  // Global overlays are for signed-in users only, and never over the
+  // maintenance screen (Dashboard shows it while this is enabled).
+  const showGlobalOverlays = !!authUser && !siteSettings.maintenance.enabled;
   return (
     <ErrorBoundary>
-      <Suspense fallback={null}>
-        <GlobalAdminAlert />
-      </Suspense>
-      <Suspense fallback={null}>
-        <GlobalAppUpdates />
-      </Suspense>
+      {showGlobalOverlays && (
+        <>
+          <Suspense fallback={null}>
+            <GlobalAdminAlert />
+          </Suspense>
+          <Suspense fallback={null}>
+            <GlobalAppUpdates />
+          </Suspense>
+        </>
+      )}
       <App />
     </ErrorBoundary>
   );

@@ -90,6 +90,7 @@ function isMissingTableError(error: any): boolean {
 export async function fetchSiteSettings(force = false): Promise<SiteSettings> {
   if (!isRealSupabase) {
     loadState = "ready";
+    notify();
     return snapshot;
   }
   if (fetching && !force) return fetching;
@@ -100,8 +101,12 @@ export async function fetchSiteSettings(force = false): Promise<SiteSettings> {
       if (error) throw error;
       loadState = "ready";
       setSnapshot(normalizeSiteSettings(data));
+      // loadState transitions must notify even when settings are unchanged
+      // (setSnapshot early-returns on equality) or the shell splash lingers.
+      notify();
     } catch (error) {
       loadState = isMissingTableError(error) ? "missing_table" : "error";
+      notify();
     } finally {
       fetching = null;
     }

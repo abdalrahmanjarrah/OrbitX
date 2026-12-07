@@ -60,6 +60,7 @@ import {
   orderBy,
   limit,
   getDocs,
+  writeBatch,
 } from "firebase/firestore";
 import { UserData, Discussion } from "../shared";
 import { adminSetXP } from "../lib/xpSystem";
@@ -289,7 +290,7 @@ export default function AdminView({
         const supportSnap = await getDocs(
           query(
             collection(db, "support_tickets"),
-            orderBy("createdAt", "desc"),
+            orderBy("updatedAt", "desc"),
             limit(50),
           ),
         );
@@ -373,17 +374,57 @@ export default function AdminView({
   };
 
   const handleBanUser = async (uid: string, currentStatus: boolean) => {
+    const nextBanned = !currentStatus;
+    if (nextBanned) {
+      if (
+        !(await confirmDialog(
+          isAr
+            ? "هل أنت متأكد من حظر هذا المستخدم؟ لن يتمكن من دخول المنصة."
+            : "Are you sure you want to ban this user? They will lose platform access.",
+          { title: isAr ? "حظر مستخدم" : "Ban user", danger: true },
+        ))
+      )
+        return;
+    }
     try {
-      await updateDoc(doc(db, "users", uid), { banned: !currentStatus });
-      await updateDoc(doc(db, "profiles", uid), { banned: !currentStatus });
-      // Invalidate the cache to ensure the user list is re-fetched next time
+      const batch = writeBatch(db);
+      batch.update(doc(db, "users", uid), { banned: nextBanned });
+      batch.update(doc(db, "profiles", uid), { banned: nextBanned });
+      await batch.commit();
+      setUsers((prev) => {
+        const next = prev.map((u) =>
+          u.uid === uid ? { ...u, banned: nextBanned } as UserData : u,
+        );
+        cachedUsers = next;
+        return next;
+      });
+      // Invalidate the cache timestamp to ensure the user list is re-fetched next time
       lastAdminFetchTime = 0;
+      showToast(
+        nextBanned
+          ? isAr
+            ? "تم حظر المستخدم."
+            : "User banned."
+          : isAr
+            ? "تم فك حظر المستخدم."
+            : "User unbanned.",
+        "success",
+      );
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, `users/${uid}`);
     }
   };
 
   const handleDeleteDoc = async (col: string, id: string) => {
+    if (
+      !(await confirmDialog(
+        isAr
+          ? "هل أنت متأكد من حذف هذا العنصر نهائياً؟ لا يمكن التراجع."
+          : "Are you sure you want to permanently delete this item? This cannot be undone.",
+        { title: isAr ? "حذف نهائي" : "Permanent delete", danger: true },
+      ))
+    )
+      return;
     try {
       await deleteDoc(doc(db, col, id));
       // Update local state and the corresponding cached arrays directly to avoid redundant bulk reads

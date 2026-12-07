@@ -101,9 +101,9 @@ import {
 } from "../firebase";
 import { findFirstActiveStationId, leaveStaleStations } from "../lib/stationRepo";
 import {
+  clearPendingStationId,
   consumePendingStationId,
   stationIdFromPath,
-  syncStationUrl,
 } from "../lib/stationLink";
 import { queueUserPrefs } from "../lib/userPrefs";
 import { useAuthState } from "react-firebase-hooks/auth";
@@ -193,10 +193,13 @@ export default function Dashboard({
   const isGuest = !!user?.isGuest;
   const guestAllowedTabs = ["home", "discussions", "leaderboard", "blackholes"] as const;
   const isMapOwner = user?.email === "abdalrahmanjarrah94@gmail.com";
-  const { settings: siteSettings } = useSiteSettings();
+  const { settings: siteSettings, loadState: siteSettingsLoadState } =
+    useSiteSettings();
+  // Set on popstate: the next URL-sync write is a correction to an entry
+  // already in history, so it must replaceState (not push) or Back loops.
+  const pendingPopCorrectionRef = useRef(false);
   const [activeTab, setActiveTab] = useState<
     | "home"
-    | "chat"
     | "search"
     | "profile"
     | "discussions"
@@ -226,15 +229,12 @@ export default function Dashboard({
     consumePendingStationId(),
   );
 
-  // Keep the address bar in sync: /station/<id> while inside, "/" outside.
-  useEffect(() => {
-    syncStationUrl(activeStation);
-  }, [activeStation]);
-
   // Browser Back/Forward: leaving the station path exits the station;
-  // arriving on a station path opens it (as a link entry).
+  // arriving on a station path opens it (as a link entry). Station entry/exit
+  // URLs are written by the main URL-sync effect below (push on navigation).
   useEffect(() => {
     const handlePopState = () => {
+      pendingPopCorrectionRef.current = true;
       const stationId = stationIdFromPath(window.location.pathname);
       if (!stationId) {
         setActiveStation(null);
@@ -249,8 +249,11 @@ export default function Dashboard({
   }, []);
 
   const handleExitStation = useCallback(() => {
+    pendingPopCorrectionRef.current = false;
+    clearPendingStationId();
     setActiveStation(null);
     setEnteredViaLinkId(null);
+    setSelectedUserId(null);
   }, []);
 
   // Automatically pull the user back into their active station if they are already in one (e.g., opened in a new tab or recovered session)
@@ -372,6 +375,8 @@ export default function Dashboard({
   };
 
   const handleTabChange = (tab: typeof activeTab) => {
+    // User-initiated navigation: any pending pop correction is stale.
+    pendingPopCorrectionRef.current = false;
     // Site-settings feature toggles: a disabled feature's tab cannot open.
     const featureKey =
       tab === "challenges"
@@ -392,6 +397,10 @@ export default function Dashboard({
       return;
     }
     if (tab === "systemmap" && !isMapOwner) {
+      setActiveTab("home");
+      return;
+    }
+    if (tab === "admin" && user?.role !== "admin") {
       setActiveTab("home");
       return;
     }
@@ -426,7 +435,9 @@ export default function Dashboard({
   // link (/leaderboard, /u/<id>, /discussions/<id>, /station/<id>).
   useEffect(() => {
     if (!user) return;
-    if (!activeStation && window.location.pathname.startsWith("/station/")) return;
+    // A *valid* station path we have not entered yet (deep-link load) must not
+    // be clobbered; a malformed one falls through so it rewrites to home.
+    if (!activeStation && stationIdFromPath(window.location.pathname)) return;
     const desired = activeStation
       ? `/station/${activeStation}`
       : selectedUserId
@@ -442,7 +453,11 @@ export default function Dashboard({
       const sameFleet =
         !!fleetLink &&
         parseRoute(window.location.pathname).fleetId === fleetLink.id;
-      if (sameFleet) window.history.replaceState({}, "", desired);
+      // Consume the pop-correction flag on write: replace, never push a copy
+      // of an entry Back just landed on (that would loop Back forever).
+      const replaceInsteadOfPush = sameFleet || pendingPopCorrectionRef.current;
+      pendingPopCorrectionRef.current = false;
+      if (replaceInsteadOfPush) window.history.replaceState({}, "", desired);
       else window.history.pushState({}, "", desired);
     }
   }, [activeTab, activeStation, selectedUserId, discussionId, fleetLink]);
@@ -451,6 +466,7 @@ export default function Dashboard({
   useEffect(() => {
     const onPop = () => {
       if (!user) return;
+      pendingPopCorrectionRef.current = true;
       const parsed = parseRoute(window.location.pathname);
       if (parsed.stationId) {
         setActiveStation(parsed.stationId);
@@ -461,6 +477,9 @@ export default function Dashboard({
       setDiscussionId(parsed.discussionId ?? null);
       setFleetLink(parsed.fleetId ? { id: parsed.fleetId } : null);
       if (parsed.tab && parsed.tab !== activeTab) handleTabChange(parsed.tab);
+      // handleTabChange clears the flag (user-nav semantics) — re-set it
+      // after, so the correction this pop triggers still replaces.
+      pendingPopCorrectionRef.current = true;
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -489,6 +508,17 @@ export default function Dashboard({
   // hooks than expected") because the hook count changed between renders.
   if (!user) return null;
 
+  // Fail-open only once settings have actually resolved (ready/error/missing
+  // table): while idle the defaults would wrongly show the shell under
+  // maintenance or with disabled features.
+  if (siteSettingsLoadState === "idle") {
+    return (
+      <div className="min-h-screen bg-space-dark flex items-center justify-center">
+        <Rocket className="w-12 h-12 text-indigo-400 animate-bounce" />
+      </div>
+    );
+  }
+
   // Site maintenance (admin-controlled from the panel settings): non-admins
   // (guests included) are blocked everywhere, including inside stations.
   // Admins always bypass — the owner can never lock themselves out.
@@ -513,6 +543,18 @@ export default function Dashboard({
 
   if (activeStation) {
     return (
+      <>
+        {/* Profile clicks inside a station must open here, not on exit. */}
+        <AnimatePresence>
+          {selectedUserId && (
+            <UserModal
+              userId={selectedUserId}
+              currentUserId={user.uid}
+              currentUser={user}
+              onClose={() => setSelectedUserId(null)}
+            />
+          )}
+        </AnimatePresence>
       <React.Suspense fallback={
         <div className="min-h-screen bg-space-dark flex flex-col items-center justify-center relative">
           <Rocket className="w-12 h-12 text-indigo-400 animate-bounce" />
@@ -532,6 +574,7 @@ export default function Dashboard({
           />
         </FeatureBoundary>
       </React.Suspense>
+      </>
     );
   }
 
@@ -791,7 +834,7 @@ export default function Dashboard({
             }>
               {activeTab === "home" && (
                 <FeatureBoundary name="home">
-                  <HomeView user={user} onEnterStation={(id) => setActiveStation(id)} onSelectUser={setSelectedUserId} />
+                  <HomeView user={user} onEnterStation={(id) => { pendingPopCorrectionRef.current = false; setActiveStation(id); }} onSelectUser={setSelectedUserId} />
                 </FeatureBoundary>
               )}
               {activeTab === "search" && (

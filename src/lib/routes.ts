@@ -10,9 +10,10 @@
 // Dashboard keeps the URL in sync with the open tab/profile/discussion and
 // restores the view from the URL on load and on back/forward navigation.
 
+import { stationIdFromPath } from "./stationLink";
+
 export type DashboardTab =
   | "home"
-  | "chat"
   | "search"
   | "profile"
   | "discussions"
@@ -28,7 +29,6 @@ export type DashboardTab =
 
 const TAB_PATHS: Record<DashboardTab, string> = {
   home: "/",
-  chat: "/chat",
   search: "/search",
   profile: "/profile",
   discussions: "/discussions",
@@ -120,7 +120,12 @@ export function parseRoute(pathname: string): ParsedRoute {
   if (clean === "/landing") return { ...empty, landing: true };
   const seg = clean.split("/").filter(Boolean);
   if (seg[0] === "u" && seg[1]) return { ...empty, userId: seg[1] };
-  if (seg[0] === "station" && seg[1]) return { ...empty, stationId: seg[1] };
+  if (seg[0] === "station") {
+    // Same validity rules as stationIdFromPath: a malformed segment (dot,
+    // extra path part) is not a station — home, so the URL gets rewritten.
+    const stationId = stationIdFromPath(clean);
+    return stationId ? { ...empty, stationId } : { ...empty, tab: "home" };
+  }
   if (seg[0] === "discussions" && seg[1]) {
     return { ...empty, tab: "discussions", discussionId: seg[1] };
   }

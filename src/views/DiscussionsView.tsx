@@ -33,6 +33,7 @@ import {
 } from "firebase/firestore";
 import { Discussion, Reply, UserData } from "../shared";
 import { cn } from "../lib/utils";
+import { confirmDialog } from "../lib/cosmicUI";
 import { useLanguage } from "../context/LanguageContext";
 
 export default function DiscussionsView({
@@ -55,6 +56,9 @@ export default function DiscussionsView({
   const [newReply, setNewReply] = useState("");
   const [category, setCategory] = useState("عام");
   const [isCreating, setIsCreating] = useState(false);
+
+  const [isSendingReply, setIsSendingReply] = useState(false);
+  const [likingIds, setLikingIds] = useState<string[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [repliesLoading, setRepliesLoading] = useState(false);
@@ -221,7 +225,8 @@ export default function DiscussionsView({
   };
 
   const handleSendReply = async () => {
-    if (!newReply.trim() || !selectedDiscussion) return;
+    if (!newReply.trim() || !selectedDiscussion || isSendingReply) return;
+    setIsSendingReply(true);
     try {
       const replyData = {
         text: newReply,
@@ -270,11 +275,22 @@ export default function DiscussionsView({
         OperationType.WRITE,
         `discussions/${selectedDiscussion.id}/replies`,
       );
+    } finally {
+      setIsSendingReply(false);
     }
   };
 
   const handleDeleteDiscussion = async (id: string, authorId: string) => {
     if (user.role !== "admin" && user.uid !== authorId) return;
+    if (
+      !(await confirmDialog(
+        isAr
+          ? "هل أنت متأكد من حذف هذا النقاش نهائياً؟ لا يمكن التراجع."
+          : "Are you sure you want to permanently delete this discussion? This cannot be undone.",
+        { title: isAr ? "حذف النقاش" : "Delete discussion", danger: true },
+      ))
+    )
+      return;
     try {
       await deleteDoc(doc(db, "discussions", id));
       setDiscussions((prev) => prev.filter((d) => d.id !== id));
@@ -286,6 +302,15 @@ export default function DiscussionsView({
 
   const handleDeleteReply = async (replyId: string) => {
     if (!selectedDiscussion) return;
+    if (
+      !(await confirmDialog(
+        isAr
+          ? "هل أنت متأكد من حذف هذا الرد نهائياً؟ لا يمكن التراجع."
+          : "Are you sure you want to permanently delete this reply? This cannot be undone.",
+        { title: isAr ? "حذف الرد" : "Delete reply", danger: true },
+      ))
+    )
+      return;
     try {
       await deleteDoc(
         doc(db, "discussions", selectedDiscussion.id, "replies", replyId),
@@ -318,17 +343,23 @@ export default function DiscussionsView({
   };
 
   const handleLike = async (id: string) => {
-    if (!user) return;
-    try {
-      const targetDisc =
-        discussions.find((d) => d.id === id) ||
-        (selectedDiscussion && selectedDiscussion.id === id
-          ? selectedDiscussion
-          : null);
-      if (!targetDisc) return;
+    if (!user || likingIds.includes(id)) return;
+    const targetDisc =
+      discussions.find((d) => d.id === id) ||
+      (selectedDiscussion && selectedDiscussion.id === id
+        ? selectedDiscussion
+        : null);
+    if (!targetDisc) return;
 
-      const likedBy = (targetDisc as any).likedBy || [];
-      const hasLiked = likedBy.includes(user.uid);
+    const likedBy = (targetDisc as any).likedBy || [];
+    const hasLiked = likedBy.includes(user.uid);
+    // Prior state, restored verbatim if the write fails.
+    const priorLikedBy = [...likedBy];
+    const priorLikesCount =
+      (targetDisc as any).likesCount ?? likedBy.length;
+
+    setLikingIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    try {
 
       let newLikedBy: string[];
       let likesCountChange: number;
@@ -389,7 +420,22 @@ export default function DiscussionsView({
         ).catch((err) => console.warn("Error sending like notification:", err));
       }
     } catch (e) {
-      // rollback or ignore silently
+      setDiscussions((prev) =>
+        prev.map((d) =>
+          d.id === id
+            ? { ...d, likedBy: priorLikedBy, likesCount: priorLikesCount } as any
+            : d,
+        ),
+      );
+      if (selectedDiscussion?.id === id) {
+        setSelectedDiscussion((prev) =>
+          prev
+            ? { ...prev, likedBy: priorLikedBy, likesCount: priorLikesCount } as any
+            : null,
+        );
+      }
+    } finally {
+      setLikingIds((prev) => prev.filter((x) => x !== id));
     }
   };
 
@@ -603,6 +649,7 @@ export default function DiscussionsView({
                   {!user.isGuest && (
                     <button
                       onClick={() => handleLike(selectedDiscussion.id)}
+                      disabled={likingIds.includes(selectedDiscussion.id)}
                       className={cn(
                         "flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer",
                         ((selectedDiscussion as any).likedBy || []).includes(
@@ -732,6 +779,7 @@ export default function DiscussionsView({
                     type="text"
                     placeholder={isAr ? "أكتب ردك هنا..." : "Write your reply..."}
                     value={newReply}
+                    disabled={isSendingReply}
                     onChange={(e) => setNewReply(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
@@ -744,7 +792,7 @@ export default function DiscussionsView({
                   />
                   <button
                     onClick={handleSendReply}
-                    disabled={!newReply.trim()}
+                    disabled={!newReply.trim() || isSendingReply}
                     className="px-6 bg-indigo-500 hover:bg-indigo-600 rounded-2xl font-bold transition-all active:scale-95 disabled:opacity-50 disabled:hover:bg-indigo-500 flex items-center justify-center flex-shrink-0"
                   >
                     {isAr ? "إرسال" : "Send"}
@@ -853,6 +901,7 @@ export default function DiscussionsView({
 
                           {/* Interactive Like/Heart button direct from the card listing */}
                           <button
+                            disabled={likingIds.includes(disc.id)}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleLike(disc.id);

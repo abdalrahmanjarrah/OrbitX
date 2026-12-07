@@ -1,8 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { Swords, Timer, Trophy, Zap, Flame, Skull, Star } from "lucide-react";
 import { Challenge, UserData } from "../../shared";
 import { db } from "../../firebase";
-import { collection, addDoc, serverTimestamp, doc, updateDoc } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, doc, updateDoc, increment, runTransaction } from "firebase/firestore";
 import { motion } from "motion/react";
 import { showToast } from "../../lib/cosmicUI";
 import { sendPushToUser } from "../../lib/pushManager";
@@ -74,71 +74,111 @@ export const ActiveChallengesList: React.FC<ActiveChallengesListProps> = ({
   onStartChallengeClick,
   onInviteFriendClick,
 }) => {
+  const [finishingId, setFinishingId] = useState<string | null>(null);
+
   const handleFinishChallengeEarly = async (challenge: Challenge) => {
     // Prevent double-claim: only an active battle can be settled
     if (challenge.status !== "active") {
       showToast("هذا النزال لم يبدأ بعد أو تم احتسابه سابقاً.", "warning");
       return;
     }
+    if (finishingId === challenge.id) return;
 
-    // Determine winner based on current score
-    const score1 = challenge.progressPlayer1 || 0;
-    const score2 = challenge.progressPlayer2 || 0;
+    const cRef = doc(db, "challenges", challenge.id);
+    let flipped = false;
     let winnerId = "";
-    if (score1 > score2) {
-      winnerId = challenge.challengerId;
-    } else if (score2 > score1) {
-      winnerId = challenge.challengedId;
-    } else if (score1 > 0 || score2 > 0) {
-      winnerId = "draw"; // It's a draw
-    } else {
-      winnerId = "tie";
-    }
+    let score1 = 0;
+    let score2 = 0;
+    let challengerId = challenge.challengerId;
+    let challengedId = challenge.challengedId;
+    let challengerName = challenge.challengerName;
+    let challengedName = challenge.challengedName;
 
-    // Real duel: winner is whoever collected the most focus minutes
+    setFinishingId(challenge.id);
     try {
-      await updateDoc(doc(db, "challenges", challenge.id), {
-        status: "completed",
-        winnerId,
-        completedAt: Date.now()
+      // Read fresh inside the transaction: only the caller that flips
+      // active -> completed settles (and rewards) this duel. Outcome vars
+      // reset per attempt so a Firestore retry cannot leak a stale flip.
+      await runTransaction(db, async (transaction) => {
+        flipped = false;
+        winnerId = "";
+        const snap = await transaction.get(cRef);
+        if (!snap.exists()) return;
+        const fresh = snap.data() as Challenge;
+        if (fresh.status !== "active") return;
+
+        challengerId = fresh.challengerId;
+        challengedId = fresh.challengedId;
+        challengerName = fresh.challengerName;
+        challengedName = fresh.challengedName;
+        score1 = fresh.progressPlayer1 || 0;
+        score2 = fresh.progressPlayer2 || 0;
+        if (score1 > score2) {
+          winnerId = challengerId;
+        } else if (score2 > score1) {
+          winnerId = challengedId;
+        } else if (score1 > 0 || score2 > 0) {
+          winnerId = "draw";
+        } else {
+          winnerId = "tie";
+        }
+
+        transaction.update(cRef, {
+          status: "completed",
+          winnerId,
+          completedAt: Date.now()
+        });
+        flipped = true;
       });
 
-      // Award the winner — full rewards for the most focused astronaut
+      if (!flipped) {
+        showToast("هذا النزال تم احتسابه سابقاً.", "warning");
+        onRefresh();
+        return;
+      }
+
+      // Award the winner only if this run flipped the duel; count/notify
+      // the win only when the reward RPC actually paid (once).
       if (winnerId !== "draw" && winnerId !== "tie" && winnerId !== "") {
         const { grantChallengeReward } = await import("../../lib/xpSystem");
-        await grantChallengeReward(challenge.id, winnerId);
+        const rewardGranted = await grantChallengeReward(challenge.id, winnerId);
 
-        // Push notifications
-        await addDoc(collection(db, "users", winnerId, "notifications"), {
-          type: "challenge_win",
-          content: `🏆 مبروك! لقد فزت بتحدي التركيز ضد ${winnerId === challenge.challengerId ? challenge.challengedName : challenge.challengerName}! تم إضافة شارة "بطل المعركة" الأسبوعية، 50 عملة، و 100 XP!`,
-          read: false,
-          timestamp: serverTimestamp(),
-        });
+        if (rewardGranted) {
+          await updateDoc(doc(db, "users", winnerId), {
+            challengeWins: increment(1),
+          }).catch(() => {});
 
-        const loserId = winnerId === challenge.challengerId ? challenge.challengedId : challenge.challengerId;
-        await addDoc(collection(db, "users", loserId, "notifications"), {
-          type: "challenge_completed",
-          content: `⚔️ انتهى السباق! فاز ${winnerId === challenge.challengerId ? challenge.challengerName : challenge.challengedName} بـ ${Math.max(score1, score2)} دقيقة مقابل ${Math.min(score1, score2)} دقيقة لك. حظاً أوفر المرة القادمة!`,
-          read: false,
-          timestamp: serverTimestamp(),
-        });
-        sendPushToUser(
-          loserId,
-          "انتهى النزال! ⚔️",
-          `فاز ${winnerId === challenge.challengerId ? challenge.challengerName : challenge.challengedName} بـ ${Math.max(score1, score2)} دقيقة مقابل ${Math.min(score1, score2)}. عدّل النتيجة قريباً!`,
-          "/OrbitX/#/duels"
-        );
+          await addDoc(collection(db, "users", winnerId, "notifications"), {
+            type: "challenge_win",
+            content: `🏆 مبروك! لقد فزت بتحدي التركيز ضد ${winnerId === challengerId ? challengedName : challengerName}! تم إضافة شارة "بطل المعركة" الأسبوعية، 50 عملة، و 100 XP!`,
+            read: false,
+            timestamp: serverTimestamp(),
+          });
+
+          const loserId = winnerId === challengerId ? challengedId : challengerId;
+          await addDoc(collection(db, "users", loserId, "notifications"), {
+            type: "challenge_completed",
+            content: `⚔️ انتهى السباق! فاز ${winnerId === challengerId ? challengerName : challengedName} بـ ${Math.max(score1, score2)} دقيقة مقابل ${Math.min(score1, score2)} دقيقة لك. حظاً أوفر المرة القادمة!`,
+            read: false,
+            timestamp: serverTimestamp(),
+          });
+          sendPushToUser(
+            loserId,
+            "انتهى النزال! ⚔️",
+            `فاز ${winnerId === challengerId ? challengerName : challengedName} بـ ${Math.max(score1, score2)} دقيقة مقابل ${Math.min(score1, score2)}. عدّل النتيجة قريباً!`,
+            "/OrbitX/#/duels"
+          );
+        }
       } else {
         // Tie
-        const msg = `🤝 انتهى السباق بالتعادل بين ${challenge.challengerName} و ${challenge.challengedName} بـ ${score1} دقيقة تركيز لكل منهما!`;
-        await addDoc(collection(db, "users", challenge.challengerId, "notifications"), {
+        const msg = `🤝 انتهى السباق بالتعادل بين ${challengerName} و ${challengedName} بـ ${score1} دقيقة تركيز لكل منهما!`;
+        await addDoc(collection(db, "users", challengerId, "notifications"), {
           type: "challenge_completed",
           content: msg,
           read: false,
           timestamp: serverTimestamp(),
         });
-        await addDoc(collection(db, "users", challenge.challengedId, "notifications"), {
+        await addDoc(collection(db, "users", challengedId, "notifications"), {
           type: "challenge_completed",
           content: msg,
           read: false,
@@ -149,6 +189,8 @@ export const ActiveChallengesList: React.FC<ActiveChallengesListProps> = ({
       onRefresh();
     } catch (err) {
       console.error("Failed to finish challenge", err);
+    } finally {
+      setFinishingId(null);
     }
   };
 
@@ -194,6 +236,7 @@ export const ActiveChallengesList: React.FC<ActiveChallengesListProps> = ({
         challenge={mainDuel}
         currentUser={currentUser}
         onFinish={handleFinishChallengeEarly}
+        finishing={finishingId === mainDuel.id}
       />
 
       {/* بقية النزالات */}
@@ -205,6 +248,7 @@ export const ActiveChallengesList: React.FC<ActiveChallengesListProps> = ({
               challenge={challenge}
               currentUser={currentUser}
               onFinish={handleFinishChallengeEarly}
+              finishing={finishingId === challenge.id}
             />
           ))}
         </div>
@@ -218,7 +262,8 @@ const MainEventDuel: React.FC<{
   challenge: Challenge;
   currentUser: UserData;
   onFinish: (c: Challenge) => void;
-}> = ({ challenge, currentUser, onFinish }) => {
+  finishing?: boolean;
+}> = ({ challenge, currentUser, onFinish, finishing }) => {
   const d = deriveDuel({ challenge, currentUser });
 
   return (
@@ -350,8 +395,9 @@ const MainEventDuel: React.FC<{
           </p>
         )}
         <button
+          disabled={finishing}
           onClick={() => onFinish(challenge)}
-          className={`py-[13px] px-6 font-bold text-sm transition-all border rounded-xl cursor-pointer ${
+          className={`py-[13px] px-6 font-bold text-sm transition-all border rounded-xl cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${
             d.isExpired
               ? "flex-1 bg-gradient-to-l from-amber-500 to-orange-600 border-amber-500/30 text-white shadow-[0_0_20px_rgba(245,158,11,0.3)] animate-[pulse_2s_infinite] hover:brightness-110 active:scale-95 flex items-center justify-center gap-2"
               : "bg-white/5 hover:bg-white/10 border-white/5 text-gray-300 active:scale-95 flex items-center justify-center gap-2"
@@ -379,7 +425,8 @@ const CompactDuelCard: React.FC<{
   challenge: Challenge;
   currentUser: UserData;
   onFinish: (c: Challenge) => void;
-}> = ({ challenge, currentUser, onFinish }) => {
+  finishing?: boolean;
+}> = ({ challenge, currentUser, onFinish, finishing }) => {
   const d = deriveDuel({ challenge, currentUser });
 
   return (
@@ -471,8 +518,9 @@ const CompactDuelCard: React.FC<{
           </span>
         )}
         <button
+          disabled={finishing}
           onClick={() => onFinish(challenge)}
-          className={`py-2 px-4 font-bold text-[11px] transition-all border rounded-lg cursor-pointer flex items-center justify-center gap-1.5 ${
+          className={`py-2 px-4 font-bold text-[11px] transition-all border rounded-lg cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:pointer-events-none ${
             d.isExpired
               ? "flex-1 bg-gradient-to-l from-amber-500 to-orange-600 border-amber-500/30 text-white shadow-[0_0_14px_rgba(245,158,11,0.25)] animate-[pulse_2s_infinite] hover:brightness-110 active:scale-95"
               : "bg-white/5 hover:bg-white/10 border-white/5 text-gray-300 active:scale-95"

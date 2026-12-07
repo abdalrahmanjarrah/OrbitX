@@ -38,6 +38,7 @@ import {
 } from "firebase/firestore";
 import { ScheduleItem, UserData } from "../shared";
 import { requestXpGrant } from "../lib/xpSystem";
+import { confirmDialog, showToast } from "../lib/cosmicUI";
 import { useLanguage } from "../context/LanguageContext";
 
 // Custom wrapper to intercept onSnapshot errors safely
@@ -221,6 +222,15 @@ export default function ScheduleView({ user }: { user: UserData }) {
   };
 
   const handleDeleteItem = async (id: string) => {
+    if (
+      !(await confirmDialog(
+        isAr
+          ? "هل أنت متأكد من حذف هذه المهمة؟ لا يمكن التراجع."
+          : "Are you sure you want to delete this task? This cannot be undone.",
+        { title: isAr ? "حذف المهمة" : "Delete task", danger: true },
+      ))
+    )
+      return;
     try {
       // Optimistic delete
       setItems((prev) => prev.filter((i) => i.id !== id));
@@ -235,28 +245,38 @@ export default function ScheduleView({ user }: { user: UserData }) {
   };
 
   const toggleComplete = async (item: ScheduleItem) => {
-    try {
-      const isNowCompleted = !item.completed;
-
-      // Optimistic update
+    const isNowCompleted = !item.completed;
+    const wasRewarded = !!(item as any).rewarded;
+    const willReward = isNowCompleted && !wasRewarded;
+    const restoreLocal = () =>
       setItems((prev) =>
         prev.map((i) =>
-          i.id === item.id ? { ...i, completed: isNowCompleted } : i,
+          i.id === item.id
+            ? ({ ...i, completed: item.completed, rewarded: wasRewarded } as any)
+            : i,
         ),
       );
 
-      const updates: any = { completed: isNowCompleted };
+    // Optimistic update
+    setItems((prev) =>
+      prev.map((i) =>
+        i.id === item.id
+          ? ({ ...i, completed: isNowCompleted, rewarded: willReward ? true : wasRewarded } as any)
+          : i,
+      ),
+    );
 
-      // Give initial 10 XP if completed for the first time
-      // To make it simple and less exploitable, we will just give XP and don't care if they uncheck and check again?
-      // ACTUALLY NO, that can be exploited.
-      // Best approach: Add a field "rewarded: true"
-      updates.completedAt = isNowCompleted ? serverTimestamp() : null;
+    const updates: any = { completed: isNowCompleted };
+    updates.completedAt = isNowCompleted ? serverTimestamp() : null;
+    if (willReward) updates.rewarded = true;
 
-      if (isNowCompleted && !(item as any).rewarded) {
-        updates.rewarded = true;
-        // Give XP to user
-        requestXpGrant(
+    try {
+      // Persist first, then grant XP — a failed write must not award XP,
+      // and a failed grant rolls the local completion back below.
+      await updateDoc(doc(db, "users", user.uid, "schedule", item.id), updates);
+
+      if (willReward) {
+        const granted = await requestXpGrant(
           user.uid,
           user.fleetId,
           null,
@@ -265,10 +285,18 @@ export default function ScheduleView({ user }: { user: UserData }) {
           "task_completed",
           true,
         );
+        if (!(granted > 0)) {
+          restoreLocal();
+          showToast(
+            isAr
+              ? "تعذّر منح نقاط الخبرة — تم التراجع عن إنجاز المهمة، حاول مجدداً."
+              : "XP grant failed — task completion was undone, please retry.",
+            "error",
+          );
+        }
       }
-
-      await updateDoc(doc(db, "users", user.uid, "schedule", item.id), updates);
     } catch (e) {
+      restoreLocal();
       handleFirestoreError(
         e,
         OperationType.WRITE,
@@ -317,7 +345,7 @@ export default function ScheduleView({ user }: { user: UserData }) {
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
-      if (filterMode === "today" && item.day !== currentDayName) return false;
+      if (filterMode === "today" && item.day !== selectedDay) return false;
       if (filterMode === "pending" && item.completed) return false;
       if (
         searchQuery &&
@@ -326,7 +354,7 @@ export default function ScheduleView({ user }: { user: UserData }) {
         return false;
       return true;
     });
-  }, [items, filterMode, searchQuery, currentDayName]);
+  }, [items, filterMode, searchQuery, selectedDay]);
 
   const progress = useMemo(() => {
     if (items.length === 0) return 0;
@@ -437,7 +465,10 @@ export default function ScheduleView({ user }: { user: UserData }) {
               <Calendar size={16} /> كل المهام
             </button>
             <button
-              onClick={() => setFilterMode("today")}
+              onClick={() => {
+                setSelectedDay(currentDayName);
+                setFilterMode("today");
+              }}
               className={cn(
                 "px-4 py-2 rounded-xl transition-all flex items-center gap-2 whitespace-nowrap",
                 filterMode === "today"

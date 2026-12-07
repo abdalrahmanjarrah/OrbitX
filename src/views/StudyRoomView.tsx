@@ -57,12 +57,20 @@ export default function StudyRoomView(props: {
 
   useEffect(() => {
     let active = true;
+    // Capture the station this check belongs to: a slow getRoom for a station
+    // the user already left must never exit the station they entered next.
+    const capturedStationId = props.stationId;
+    const isCurrent = () => active && capturedStationId === props.stationId;
+    const exitIfCurrent = () => {
+      if (isCurrent()) props.onExit();
+    };
     const checkAuth = async () => {
       try {
-        const snap = await getRoom(props.stationId);
+        const snap = await getRoom(capturedStationId);
+        if (!isCurrent()) return;
         if (!snap) {
           setAuthStatus("rejected");
-          props.onExit();
+          exitIfCurrent();
           return;
         }
 
@@ -80,12 +88,12 @@ export default function StudyRoomView(props: {
               "warning",
             );
             setAuthStatus("rejected");
-            props.onExit();
+            exitIfCurrent();
             return;
           }
           spectator = true;
           allowed = true;
-          if (active) setAuthStatus("spectator");
+          if (isCurrent()) setAuthStatus("spectator");
           return;
         }
 
@@ -117,7 +125,7 @@ export default function StudyRoomView(props: {
               "warning",
             );
             setAuthStatus("rejected");
-            props.onExit();
+            exitIfCurrent();
             return;
           }
         }
@@ -155,17 +163,17 @@ export default function StudyRoomView(props: {
             } else {
               showToast("المحطة ممتلئة! لا يمكنك الدخول.", "warning");
               setAuthStatus("rejected");
-              props.onExit();
+              exitIfCurrent();
               return;
             }
           }
         }
 
-        if (active) setAuthStatus(spectator ? "spectator" : "authorized");
+        if (isCurrent()) setAuthStatus(spectator ? "spectator" : "authorized");
       } catch (err) {
-        if (active) {
+        if (isCurrent()) {
           setAuthStatus("rejected");
-          props.onExit();
+          exitIfCurrent();
         }
       }
     };

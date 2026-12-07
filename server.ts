@@ -602,6 +602,29 @@ async function startServer() {
   const ERRORS_DIR = path.join(process.cwd(), "errors");
   const ERRORS_LOG = path.join(ERRORS_DIR, "errors.jsonl");
   const ERRORS_LATEST = path.join(ERRORS_DIR, "latest.json");
+  // Loaded once (not re-read per request); appends go straight to the file
+  // and the log is only rewritten when it actually needs rotation.
+  const MAX_ERROR_LINES = 5000;
+  const MAX_ERROR_BYTES = 5 * 1024 * 1024;
+  let errorLogLoaded = false;
+  const seenErrorIds = new Set<string>();
+  let recentErrorLines: string[] = [];
+  const loadErrorLogOnce = () => {
+    if (errorLogLoaded) return;
+    errorLogLoaded = true;
+    if (!fs.existsSync(ERRORS_LOG)) return;
+    for (const line of fs.readFileSync(ERRORS_LOG, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      recentErrorLines.push(line);
+      try {
+        const obj = JSON.parse(line);
+        if (obj?.id) seenErrorIds.add(obj.id);
+      } catch {
+        /* تجاهل السطر التالف */
+      }
+    }
+    recentErrorLines = recentErrorLines.slice(-MAX_ERROR_LINES);
+  };
 
   app.post("/api/errors/ingest", async (req, res) => {
     try {
@@ -614,43 +637,41 @@ async function startServer() {
       }
 
       if (!fs.existsSync(ERRORS_DIR)) fs.mkdirSync(ERRORS_DIR, { recursive: true });
-
-      // نجمع أرقام التعريف الموجودة عشان ما نكرّر نفس الخطأ كذا مرة
-      const seen = new Set<string>();
-      if (fs.existsSync(ERRORS_LOG)) {
-        const lines = fs.readFileSync(ERRORS_LOG, "utf8").split("\n");
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          try {
-            const obj = JSON.parse(line);
-            if (obj?.id) seen.add(obj.id);
-          } catch {
-            /* تجاهل السطر التالف */
-          }
-        }
-      }
+      loadErrorLogOnce();
 
       const now = new Date().toISOString();
       const append: string[] = [];
       let added = 0;
-      for (const e of errors) {
-        if (!e?.id || seen.has(e.id)) continue;
-        seen.add(e.id);
+      for (const e of errors.slice(0, 50)) {
+        if (!e?.id || seenErrorIds.has(e.id)) continue;
+        seenErrorIds.add(e.id);
         append.push(JSON.stringify({ ...e, ingestedAt: now }));
         added++;
       }
 
       if (added > 0) {
-        // احتفظ بآخر 5000 خطأ حتى لا يكبر الملف بلا حدود
-        const prev = fs.existsSync(ERRORS_LOG)
-          ? fs.readFileSync(ERRORS_LOG, "utf8").replace(/\n$/, "")
-          : "";
-        const allLines = prev ? prev.split("\n").filter(Boolean) : [];
-        allLines.push(...append);
-        const kept = allLines.slice(-5000);
-        fs.writeFileSync(ERRORS_LOG, kept.join("\n") + "\n");
+        fs.appendFileSync(ERRORS_LOG, append.join("\n") + "\n");
+        recentErrorLines.push(...append);
 
-        const parsed = kept.map((l) => {
+        // تدوير عند الحاجة فقط: احتفظ بآخر 5000 خطأ / 5MB حتى لا يكبر الملف بلا حدود
+        const logSize = fs.statSync(ERRORS_LOG).size;
+        if (recentErrorLines.length > MAX_ERROR_LINES || logSize > MAX_ERROR_BYTES) {
+          recentErrorLines = recentErrorLines.slice(-MAX_ERROR_LINES);
+          fs.writeFileSync(ERRORS_LOG, recentErrorLines.join("\n") + "\n");
+          seenErrorIds.clear();
+          for (const line of recentErrorLines) {
+            try {
+              const obj = JSON.parse(line);
+              if (obj?.id) seenErrorIds.add(obj.id);
+            } catch {
+              /* تجاهل السطر التالف */
+            }
+          }
+        } else {
+          recentErrorLines = recentErrorLines.slice(-MAX_ERROR_LINES);
+        }
+
+        const parsed = recentErrorLines.map((l) => {
           try {
             return JSON.parse(l);
           } catch {
@@ -685,7 +706,7 @@ async function startServer() {
         req.query?.secret ||
         req.headers["x-cron-secret"] ||
         req.body?.secret;
-      if (secret && provided !== secret) {
+      if (!secret || provided !== secret) {
         return res.status(403).json({ error: "Forbidden" });
       }
       if (!rateLimitKey("daily-reminder", 10, 60 * 60 * 1000)) {

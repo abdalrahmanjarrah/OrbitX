@@ -235,7 +235,7 @@ export function installGlobalErrorCapture(): void {
   });
 
   // واجهة تصحيح: يمكن استدعاء reportError يدوياً من أي مكان
-  (window as any).__reportError = reportError;
+  if (import.meta.env.DEV) (window as any).__reportError = reportError;
 }
 
 // إعادة تصدير للاستخدام المباشر من لوحة الأدمن في الاختبار اليدوي

@@ -29,6 +29,22 @@ registerRoute(
   )
 );
 
+// Galaxy photo plates (~35MB, excluded from precache) — runtime-cached on
+// first use instead. Image fetches never match the NavigationRoute above
+// (it only handles mode === "navigate"), so ordering vs it is not a factor.
+registerRoute(
+  ({ url }) =>
+    url.origin === self.location.origin &&
+    url.pathname.includes("/galaxy/images/"),
+  new CacheFirst({
+    cacheName: "galaxy-images",
+    plugins: [
+      new ExpirationPlugin({ maxEntries: 100, maxAgeSeconds: 30 * 24 * 60 * 60 }),
+      new CacheableResponsePlugin({ statuses: [0, 200] }),
+    ],
+  })
+);
+
 registerRoute(
   ({ url }) => url.hostname === "api.dicebear.com",
   new CacheFirst({

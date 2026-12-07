@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence, useInView } from "motion/react";
+import { motion, AnimatePresence, MotionConfig, useInView } from "motion/react";
 import {
   Play,
   Shield,
@@ -60,17 +60,24 @@ function CustomCursor() {
   const dotRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    // Touch devices and reduced-motion users keep the native cursor entirely.
+    if (window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const dot = dotRef.current, ring = ringRef.current;
     if (!dot || !ring) return;
     let mx = 0, my = 0, rx = 0, ry = 0;
     const onMove = (e: MouseEvent) => { mx = e.clientX; my = e.clientY; dot.style.transform = `translate(${mx - 4}px, ${my - 4}px)`; };
-    const anim = () => { rx += (mx - rx) * 0.15; ry += (my - ry) * 0.15; ring.style.transform = `translate(${rx - 18}px, ${ry - 18}px)`; requestAnimationFrame(anim); };
-    const raf = requestAnimationFrame(anim);
+    const anim = () => { rx += (mx - rx) * 0.15; ry += (my - ry) * 0.15; ring.style.transform = `translate(${rx - 18}px, ${ry - 18}px)`; raf = requestAnimationFrame(anim); };
+    let raf = requestAnimationFrame(anim);
     const enter = () => ring.classList.add("hovering");
     const leave = () => ring.classList.remove("hovering");
+    const hoverTargets = document.querySelectorAll("a, button, [role='button']");
     document.addEventListener("mousemove", onMove);
-    document.querySelectorAll("a, button, [role='button']").forEach(el => { el.addEventListener("mouseenter", enter); el.addEventListener("mouseleave", leave); });
-    return () => { document.removeEventListener("mousemove", onMove); cancelAnimationFrame(raf); };
+    hoverTargets.forEach(el => { el.addEventListener("mouseenter", enter); el.addEventListener("mouseleave", leave); });
+    return () => {
+      document.removeEventListener("mousemove", onMove);
+      hoverTargets.forEach(el => { el.removeEventListener("mouseenter", enter); el.removeEventListener("mouseleave", leave); });
+      cancelAnimationFrame(raf);
+    };
   }, []);
   return (
     <>
@@ -497,6 +504,7 @@ export default function LandingPage({
   ];
 
   return (
+    <MotionConfig reducedMotion="user">
     <div
       className="orbitx-cursor min-h-screen bg-lx-bg/60 text-lx-text font-sans selection:bg-lx-brand/40 overflow-x-hidden relative"
       dir={isAr ? "rtl" : "ltr"}
@@ -537,7 +545,7 @@ export default function LandingPage({
       <header className="fixed top-0 left-0 right-0 z-50 backdrop-blur-xl bg-lx-bg/80 border-b border-lx-border transition-all select-none">
         <div className="max-w-7xl mx-auto px-5 md:px-6 py-3.5 flex items-center justify-between gap-4">
           {/* Logo Brand with animated ring */}
-          <a href="#" className="flex items-center gap-3 shrink-0" dir="ltr" aria-label="OrbitX home">
+          <a href="#" className="flex items-center gap-3 shrink-0 min-h-[44px]" dir="ltr" aria-label="OrbitX home">
             <div className="relative flex items-center justify-center w-9 h-9">
               <div className="absolute inset-0 border-[1.5px] border-lx-brand/40 rounded-full" />
               <div className="absolute inset-0 border-[1.5px] border-transparent border-t-lx-brand border-l-lx-brand-2 rounded-full animate-[spin_4s_linear_infinite]" />
@@ -618,7 +626,7 @@ export default function LandingPage({
 
             <button
               onClick={() => onLogin()}
-              className="hidden sm:flex relative group bg-white hover:bg-white/90 text-black font-black px-5 py-2.5 rounded-xl text-xs tracking-wide transition-all shadow-[0_0_30px_rgba(255,255,255,0.12)] items-center gap-2 font-sans"
+              className="hidden sm:flex relative group bg-white hover:bg-white/90 text-black font-black px-5 py-2.5 rounded-xl text-xs tracking-wide transition-all active:scale-[.98] shadow-[0_0_30px_rgba(255,255,255,0.12)] items-center gap-2 font-sans"
             >
               <Rocket className="w-4 h-4 stroke-[2.5]" />
               <span>{t("common.login", "تسجيل دخول")}</span>
@@ -698,13 +706,13 @@ export default function LandingPage({
       <div className="relative">
         <GalaxyHero className="w-full" height="100svh" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-lx-bg via-lx-bg/55 to-transparent" />
-        <section className="absolute inset-x-0 bottom-0 z-10 px-6 pb-12 md:pb-16">
+        <section className="absolute inset-x-0 bottom-0 z-10 px-6 pb-12 md:pb-16 [@media(max-height:600px)]:pb-6">
           <div className="max-w-5xl mx-auto flex flex-col items-center text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-lx-border bg-black/40 backdrop-blur-md px-4 py-1.5 text-[11px] font-mono uppercase tracking-[0.18em] text-lx-muted mb-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-lx-border bg-black/40 backdrop-blur-md px-4 py-1.5 text-[11px] font-mono uppercase tracking-[0.18em] text-lx-muted mb-6 [@media(max-height:600px)]:mb-3">
               <span className="w-1.5 h-1.5 rounded-full bg-lx-green animate-pulse" />
               {isAr ? "نظام تشغيل التركيز العميق" : "The deep-focus operating system"}
             </div>
-            <h1 className="text-[clamp(34px,5.4vw,64px)] font-black leading-[1.15] tracking-tight mb-5">
+            <h1 className="text-[clamp(34px,5.4vw,64px)] font-black leading-[1.15] tracking-tight mb-5 [@media(max-height:600px)]:mb-2">
               <span className="block text-lx-text mb-2">
                 {isAr ? "ليست مجرّد منصة دراسة..." : "Not Just Another Focus App..."}
               </span>
@@ -712,7 +720,7 @@ export default function LandingPage({
                 {isAr ? "نظام تشغيل متكامل للتركيز العميق." : "An Immersive OS for Deep Focus."}
               </span>
             </h1>
-            <p className="text-base md:text-lg text-lx-muted max-w-3xl leading-relaxed mb-8" dir={isAr ? "rtl" : "ltr"}>
+            <p className="text-base md:text-lg text-lx-muted max-w-3xl leading-relaxed mb-8 [@media(max-height:600px)]:mb-4" dir={isAr ? "rtl" : "ltr"}>
               {isAr
                 ? "OrbitX يحوّل ساعات التزامك الفعلي إلى وقود يحرّك مجرتك: غرف دراسة حية، نزالات تركيز، أساطيل متحالفة، مستويات وشارات، ورادار حضور يمنع التشتت — كل ذلك في بيئة خالية تماماً من الإعلانات."
                 : "OrbitX turns your real commitment hours into celestial fuel: live study rooms, focus duels, allied fleets, levels and badges, plus a presence radar that blocks distraction — all inside an ad-free environment."}
@@ -720,7 +728,7 @@ export default function LandingPage({
             <div className="flex flex-col sm:flex-row items-center gap-4 justify-center w-full sm:w-auto relative z-10">
               <button
                 onClick={() => onLogin()}
-                className="group relative w-full sm:w-auto overflow-hidden bg-gradient-to-r from-lx-brand via-lx-brand-2 to-lx-cyan rounded-2xl px-12 py-4 text-sm font-black text-white shadow-[0_0_50px_rgba(129,140,248,0.35)] hover:shadow-[0_0_70px_rgba(129,140,248,0.5)] transition-all hover:scale-[1.02]"
+                className="group relative w-full sm:w-auto overflow-hidden bg-gradient-to-r from-lx-brand via-lx-brand-2 to-lx-cyan rounded-2xl px-12 py-4 text-sm font-black text-white shadow-[0_0_50px_rgba(129,140,248,0.35)] hover:shadow-[0_0_70px_rgba(129,140,248,0.5)] transition-all hover:scale-[1.02] active:scale-[.98]"
               >
                 <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />
                 <span className="relative z-10 flex items-center justify-center gap-3">
@@ -739,13 +747,13 @@ export default function LandingPage({
             {onGuest && (
               <button
                 onClick={onGuest}
-                className="mt-6 text-lx-muted hover:text-lx-text transition-colors text-sm font-medium flex items-center gap-2 group"
+                className="mt-6 text-lx-muted hover:text-lx-text transition-colors text-sm font-medium flex items-center gap-2 group min-h-[44px] px-2 [@media(max-height:600px)]:hidden"
               >
                 <Eye className="w-4 h-4 text-lx-brand group-hover:scale-110 transition-transform" />
                 {isAr ? "جرّب كمشاهد بدون حساب" : "Try as a guest — no account needed"}
               </button>
             )}
-            <div className="mt-9 text-[11px] md:text-xs font-mono tracking-[0.18em] text-lx-muted/80 uppercase flex items-center gap-4 flex-wrap justify-center">
+            <div className="mt-9 text-[11px] md:text-xs font-mono tracking-[0.18em] text-lx-muted/80 uppercase flex items-center gap-4 flex-wrap justify-center [@media(max-height:600px)]:hidden">
               <span className="inline-flex items-center gap-1.5">
                 <Shield className="w-3.5 h-3.5 text-lx-green" />
                 {isAr ? "بدون إعلانات" : "NO ADS"}
@@ -1006,7 +1014,7 @@ export default function LandingPage({
 
           <button
             onClick={() => onLogin()}
-            className="group relative overflow-hidden bg-lx-rose/10 hover:bg-lx-rose/15 border border-lx-rose/50 rounded-2xl px-12 py-4.5 text-xs font-black text-lx-rose shadow-[0_0_35px_rgba(251,113,133,0.18)] hover:shadow-[0_0_55px_rgba(251,113,133,0.32)] transition-all"
+            className="group relative overflow-hidden bg-lx-rose/10 hover:bg-lx-rose/15 border border-lx-rose/50 rounded-2xl px-12 py-4.5 text-xs font-black text-lx-rose shadow-[0_0_35px_rgba(251,113,133,0.18)] hover:shadow-[0_0_55px_rgba(251,113,133,0.32)] transition-all active:scale-[.98]"
           >
             <span className="relative z-10">{isAr ? "أطلق المركبة وابدأ الآن" : "Ignite Engine & Focus Now"}</span>
           </button>
@@ -1072,7 +1080,7 @@ export default function LandingPage({
           </p>
           <button
             onClick={() => onLogin()}
-            className="group relative inline-flex items-center gap-3 overflow-hidden bg-gradient-to-r from-lx-brand via-lx-brand-2 to-lx-cyan rounded-2xl px-14 py-5 text-sm font-black text-white shadow-[0_0_50px_rgba(129,140,248,0.35)] hover:shadow-[0_0_70px_rgba(129,140,248,0.5)] transition-all hover:scale-[1.02]"
+            className="group relative inline-flex items-center gap-3 overflow-hidden bg-gradient-to-r from-lx-brand via-lx-brand-2 to-lx-cyan rounded-2xl px-14 py-5 text-sm font-black text-white shadow-[0_0_50px_rgba(129,140,248,0.35)] hover:shadow-[0_0_70px_rgba(129,140,248,0.5)] transition-all hover:scale-[1.02] active:scale-[.98]"
           >
             <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />
             <Rocket className="w-5 h-5 relative z-10 group-hover:-translate-y-1 transition-transform" />
@@ -1114,9 +1122,9 @@ export default function LandingPage({
               {isAr ? "وحدات النظام" : "System Modules"}
             </h4>
             <ul className="space-y-3 text-[11px] text-lx-muted">
-              <li><a href="#features" className="hover:text-lx-brand transition-colors">{isAr ? "الميزات" : "Features"}</a></li>
-              <li><a href="#how-it-works" className="hover:text-lx-brand transition-colors">{isAr ? "كيف نعمل" : "How It Works"}</a></li>
-              <li><a href="#anti-cheat" className="hover:text-lx-brand transition-colors">{isAr ? "درع الحماية" : "Protection Shield"}</a></li>
+              <li><a href="#features" className="block py-2.5 hover:text-lx-brand transition-colors">{isAr ? "الميزات" : "Features"}</a></li>
+              <li><a href="#how-it-works" className="block py-2.5 hover:text-lx-brand transition-colors">{isAr ? "كيف نعمل" : "How It Works"}</a></li>
+              <li><a href="#anti-cheat" className="block py-2.5 hover:text-lx-brand transition-colors">{isAr ? "درع الحماية" : "Protection Shield"}</a></li>
             </ul>
           </div>
 
@@ -1146,7 +1154,7 @@ export default function LandingPage({
           </div>
           <div className="flex items-center gap-1.5" dir="ltr">
             <span>{isAr ? "بريد الدعم:" : "Ground Support Email:"}</span>
-            <a href="mailto:abdalrahmanjarrah1@gmail.com" className="text-lx-cyan hover:underline">
+            <a href="mailto:abdalrahmanjarrah1@gmail.com" className="block py-2.5 text-lx-cyan hover:underline">
               abdalrahmanjarrah1@gmail.com
             </a>
           </div>
@@ -1154,5 +1162,6 @@ export default function LandingPage({
       </footer>
 
     </div>
+    </MotionConfig>
   );
 }

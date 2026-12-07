@@ -471,21 +471,67 @@ export default function FleetsView({
     setFleetToJoin(target || null);
   };
 
+  // Same handover on leave and on switching fleets: drop me from members
+  // (and coAdmins), and if I owned the fleet pass ownership to the first
+  // remaining deputy, else the oldest remaining member.
+  // shortcut: writing ownerId/coAdmins here assumes the live Supabase RLS
+  // policy allows a departing member those fields — verify server-side.
+  const buildLeaveFleetUpdates = (fleet: Fleet) => {
+    const remaining = (fleet.members || []).filter((m) => m !== user.uid);
+    const updates: any = { members: arrayRemove(user.uid) };
+    if (fleet.coAdmins?.includes(user.uid)) {
+      updates.coAdmins = arrayRemove(user.uid);
+    }
+    if (fleet.ownerId === user.uid) {
+      const deputies = (fleet.coAdmins || []).filter(
+        (m) => m !== user.uid && remaining.includes(m),
+      );
+      const heir = deputies[0] || remaining[0];
+      if (heir) updates.ownerId = heir;
+    }
+    return { remaining, updates };
+  };
+
   const confirmJoinFleet = async (fleetId: string) => {
-    if (!allFleets.some((f) => f.id === fleetId)) return;
+    // Gate on the fleet being joined (deep links may target a fleet that is
+    // not in the loaded top-20 list), fetching it directly when needed.
+    let target =
+      fleetToJoin?.id === fleetId
+        ? fleetToJoin
+        : allFleets.find((f) => f.id === fleetId) ||
+          invitedFleets.find((f) => f.id === fleetId) ||
+          null;
+    if (!target) {
+      try {
+        const snap = await getDoc(doc(db, "fleets", fleetId));
+        if (!snap.exists()) return;
+        target = { id: snap.id, ...snap.data() } as Fleet;
+      } catch {
+        return;
+      }
+    }
     setFleetToJoin(null);
     setJoiningFleetId(fleetId);
     const currentFleetId = user.fleetId;
     try {
       const batch = writeBatch(db);
-      // عند مغادرة أسطول قديم نعدّل حقل members فقط — قاعدة Firestore تسمح
-      // للعضو العادي بتغيير members لوحدها (hasOnly(["members"]))، وإضافة
-      // أي حقل آخر يرفض الطلب بالكامل، فتُصلح عمليّة الانضمام كلها.
       if (currentFleetId && currentFleetId !== fleetId) {
         const oldRef = doc(db, "fleets", currentFleetId);
-        batch.update(oldRef, {
-          members: arrayRemove(user.uid),
-        });
+        let oldFleet =
+          activeFleet?.id === currentFleetId ? activeFleet : null;
+        if (!oldFleet) {
+          try {
+            const snap = await getDoc(oldRef);
+            if (snap.exists()) oldFleet = { id: snap.id, ...snap.data() } as Fleet;
+          } catch {}
+        }
+        if (oldFleet) {
+          const { remaining, updates } = buildLeaveFleetUpdates(oldFleet);
+          if (remaining.length === 0) batch.delete(oldRef);
+          else batch.update(oldRef, updates);
+        } else {
+          batch.update(oldRef, { members: arrayRemove(user.uid) });
+        }
       }
       batch.update(doc(db, "fleets", fleetId), {
         members: arrayUnion(user.uid),
@@ -513,29 +559,13 @@ export default function FleetsView({
   const handleLeaveFleet = async () => {
     if (!activeFleet) return;
     try {
-      const updates: any = { members: arrayRemove(user.uid) };
-      const isCoAdmin = activeFleet.coAdmins?.includes(user.uid);
-      if (isCoAdmin) {
-        updates.coAdmins = arrayRemove(user.uid);
+      const { remaining, updates } = buildLeaveFleetUpdates(activeFleet);
+      // Last member leaving deletes the fleet doc instead of updating it.
+      if (remaining.length === 0) {
+        await deleteDoc(doc(db, "fleets", activeFleet.id));
+      } else {
+        await updateDoc(doc(db, "fleets", activeFleet.id), updates);
       }
-
-      // Owner handover: if the fleet owner leaves, hand leadership to a deputy
-      // (first co-admin) if one exists, otherwise to the oldest remaining
-      // member (members[] keeps join order, so the first entry is the oldest).
-      if (activeFleet.ownerId === user.uid) {
-        const remaining = (activeFleet.members || []).filter(
-          (m) => m !== user.uid,
-        );
-        const deputies = (activeFleet.coAdmins || []).filter(
-          (m) => m !== user.uid && remaining.includes(m),
-        );
-        const heir = deputies[0] || remaining[0];
-        if (heir) {
-          updates.ownerId = heir;
-        }
-      }
-
-      await updateDoc(doc(db, "fleets", activeFleet.id), updates);
       await updateDoc(doc(db, "users", user.uid), { fleetId: deleteField() });
       setActiveFleet(null);
       setIsConfirmingLeave(false);

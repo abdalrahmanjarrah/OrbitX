@@ -183,6 +183,27 @@ import BlackHolesView from "./BlackHolesView";
 import FleetsView from "./FleetsView";
 import { useLanguage } from "../context/LanguageContext";
 
+// Per-user key so read-global state never leaks across accounts on one
+// browser. Legacy shared key is migrated once (then removed) on first read.
+function loadReadGlobalNotifs(userId: string): string[] {
+  try {
+    const key = `readGlobalNotifs:${userId}`;
+    const raw = localStorage.getItem(key);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+    const legacy = localStorage.getItem("readGlobalNotifs");
+    if (legacy) {
+      localStorage.setItem(key, legacy);
+      localStorage.removeItem("readGlobalNotifs");
+      const parsed = JSON.parse(legacy);
+      return Array.isArray(parsed) ? parsed : [];
+    }
+  } catch {}
+  return [];
+}
+
 export default function NotificationsDropdown({
   userId,
   userName,
@@ -196,12 +217,17 @@ export default function NotificationsDropdown({
 }) {
   const { isAr, t } = useLanguage();
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadNotifs, setUnreadNotifs] = useState<any[]>([]);
   const [globalNotifs, setGlobalNotifs] = useState<any[]>([]);
-  const [readGlobal, setReadGlobal] = useState<string[]>(
-    JSON.parse(localStorage.getItem("readGlobalNotifs") || "[]"),
+  const [readGlobal, setReadGlobal] = useState<string[]>(() =>
+    loadReadGlobalNotifs(userId),
   );
   const [isOpen, setIsOpen] = useState(false);
   const prevUnreadCountRef = useRef(0);
+
+  useEffect(() => {
+    setReadGlobal(loadReadGlobalNotifs(userId));
+  }, [userId]);
 
   useEffect(() => {
     const q = query(
@@ -216,6 +242,17 @@ export default function NotificationsDropdown({
       setNotifications(notifs);
     });
 
+    // Separate unread query (no 20-cap) so badge/mark-all reach every
+    // unread item, not just those inside the newest-20 display window.
+    const qUnread = query(
+      collection(db, "users", userId, "notifications"),
+      where("read", "==", false),
+      orderBy("timestamp", "desc"),
+    );
+    const unsubUnread = onSnapshot(qUnread, (snap) => {
+      setUnreadNotifs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    });
+
     const qGlobal = query(
       collection(db, "global_notifications"),
       orderBy("timestamp", "desc"),
@@ -227,27 +264,35 @@ export default function NotificationsDropdown({
 
     return () => {
       unsub();
+      unsubUnread();
       unsubGlobal();
     };
   }, [userId]);
 
   const unreadCount =
-    notifications.filter((n) => !n.read).length +
+    unreadNotifs.length +
     globalNotifs.filter((n) => !readGlobal.includes(n.id)).length;
 
   const markAllRead = () => {
-    notifications.forEach((n) => {
-      if (!n.read)
-        updateDoc(doc(db, "users", userId, "notifications", n.id), {
-          read: true,
-        });
+    // Mark every unread doc (deduped), including any beyond the display list.
+    const unreadById = new Map<string, any>();
+    [...unreadNotifs, ...notifications]
+      .filter((n) => !n.read)
+      .forEach((n) => unreadById.set(n.id, n));
+    unreadById.forEach((n) => {
+      updateDoc(doc(db, "users", userId, "notifications", n.id), {
+        read: true,
+      });
     });
 
     const newReadGlobal = Array.from(
       new Set([...readGlobal, ...globalNotifs.map((n) => n.id)]),
     );
     setReadGlobal(newReadGlobal);
-    localStorage.setItem("readGlobalNotifs", JSON.stringify(newReadGlobal));
+    localStorage.setItem(
+      `readGlobalNotifs:${userId}`,
+      JSON.stringify(newReadGlobal),
+    );
     if (userId) queueUserPrefs(userId, { readGlobalNotifs: newReadGlobal });
   };
 

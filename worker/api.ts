@@ -26,6 +26,27 @@ function isAllowed(key: string, max: number, windowMs: number): boolean {
   return true;
 }
 
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "geolocation=(), payment=(), accelerometer=(), gyroscope=(), magnetometer=()",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob: https://api.dicebear.com https://images.unsplash.com https://www.transparenttextures.com https://grainy-gradients.vercel.app https://raw.githubusercontent.com https://unpkg.com https://*.googleusercontent.com",
+    "media-src 'self' blob: https://*.mp3quran.net https://archive.org https://assets.mixkit.co",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+    "worker-src 'self' blob:",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; "),
+};
+
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -269,15 +290,45 @@ async function handleApiRoute(request: Request, env: WorkerEnv): Promise<Respons
     return sendPush(env, request, await readBody(request));
   }
   if (method === "POST" && path === "/api/errors/ingest") {
-    const body = await readBody(request);
-    const errors = Array.isArray(body.errors) ? body.errors : [];
-    console.log(`[OrbitX errors] ${errors.length} browser error(s):`, JSON.stringify(errors).slice(0, 2000));
+    const clientIp =
+      request.headers.get("CF-Connecting-IP") ||
+      (request.headers.get("X-Forwarded-For") || "").split(",")[0].trim() ||
+      "unknown";
+    if (!isAllowed(`errors-ingest:${clientIp}`, 120, 60 * 1000)) {
+      return jsonResponse({ error: "Rate limit exceeded. Try again later." }, 429);
+    }
+    const raw = await request.text();
+    if (raw.length > 512_000) return jsonResponse({ error: "Payload too large" }, 413);
+    let body: Record<string, any> = {};
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") body = parsed;
+    } catch {
+      return jsonResponse({ error: "Invalid JSON" }, 400);
+    }
+    if (!Array.isArray(body.errors)) return jsonResponse({ error: "errors array is required" }, 400);
+    const fieldCaps: Record<string, number> = { stack: 4000, context: 2000 };
+    const errors = body.errors
+      .slice(0, 50)
+      .filter((e: any) => e && typeof e === "object" && typeof e.id === "string" && e.id && typeof e.message === "string" && e.message)
+      .map((e: any) => {
+        const clean: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(e)) {
+          if (typeof value === "string") clean[key] = value.slice(0, fieldCaps[key] ?? 500);
+          else if (value === null || typeof value === "number" || typeof value === "boolean") clean[key] = value;
+          else clean[key] = JSON.stringify(value)?.slice(0, fieldCaps[key] ?? 1000);
+        }
+        (clean as any).id = String(e.id).slice(0, 128);
+        return clean;
+      });
+    if (errors.length === 0) return jsonResponse({ error: "No valid errors" }, 400);
+    for (const error of errors) console.log("[OrbitX errors]", JSON.stringify(error));
     return jsonResponse({ success: true, added: errors.length });
   }
   if (method === "POST" && path === "/api/push/daily-reminder") {
     const provided = url.searchParams.get("secret") || request.headers.get("X-Cron-Secret");
     const expected = env.DAILY_REMINDER_SECRET;
-    if (expected && provided !== expected) return jsonResponse({ error: "Forbidden" }, 403);
+    if (!expected || provided !== expected) return jsonResponse({ error: "Forbidden" }, 403);
     return jsonResponse(await sendDailyReminder(env));
   }
   return jsonResponse({ error: "Not found" }, 404);
@@ -294,7 +345,10 @@ export default {
         return jsonResponse({ error: error?.message || "Internal server error" }, 500);
       }
     }
-    return env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
+    const headers = new Headers(assetResponse.headers);
+    for (const [key, value] of Object.entries(SECURITY_HEADERS)) headers.set(key, value);
+    return new Response(assetResponse.body, { status: assetResponse.status, headers });
   },
 
   async scheduled(_controller: unknown, env: WorkerEnv, context: { waitUntil(promise: Promise<unknown>): void }) {

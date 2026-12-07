@@ -35,6 +35,7 @@ export default defineConfig(({mode}) => {
           swSrc: 'src/pwa-sw.ts',
           maximumFileSizeToCacheInBytes: 10485760,
           globPatterns: ['**/*.{js,css,html,png,ico,svg,woff2}'],
+          globIgnores: ['galaxy/**'],
         },
       })
     ],

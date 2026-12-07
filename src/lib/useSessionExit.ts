@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import type { MutableRefObject, Dispatch, SetStateAction } from "react";
 import { arrayRemove, deleteField, serverTimestamp } from "firebase/firestore";
 import { getDoc, updateDoc } from "../firebase";
@@ -43,6 +43,11 @@ export function useSessionExit(
   shared: SessionExitShared
 ) {
   const roomRef = roomDoc(stationId);
+  // Latest station this hook instance serves (updated every render): a stale
+  // exit finishing late must never fire onExit into a freshly entered station.
+  const latestStationIdRef = useRef(stationId);
+  latestStationIdRef.current = stationId;
+  const onExitFiredRef = useRef(false);
 
   // 1. COMPREHENSIVE SINGLE EXIT EXECUTION GUARANTEE
   const performSafeExit = useCallback(async (options: PerformSafeExitOptions = {}) => {
@@ -50,15 +55,26 @@ export function useSessionExit(
     shared.isExitingRef.current = true;
     shared.setIsExiting(true);
     shared.setShowExitDialog(false);
+    onExitFiredRef.current = false;
+    const capturedStationId = stationId;
+    // Single-caller guard: hard-timeout fallback, spectator path and finally
+    // all funnel here, so onExit fires at most once per exit — and never when
+    // the user has already moved on to another station.
+    const fireOnExitOnce = () => {
+      if (onExitFiredRef.current) return;
+      onExitFiredRef.current = true;
+      if (capturedStationId !== latestStationIdRef.current) return;
+      shared.setIsExiting(false);
+      shared.isExitingRef.current = false;
+      shared.onExitRef.current();
+    };
 
     console.log("[Exit Engine] Mutex engaged. Clearing intervals & loops.");
 
     // Hard fallback timeout to guarantee exit under any network/Firestore conditions
     const hardTimeoutId = setTimeout(() => {
       console.warn("[Exit Engine] Hard fallback timeout triggered. Forcing exit callback.");
-      shared.setIsExiting(false);
-      shared.isExitingRef.current = false;
-      shared.onExitRef.current();
+      fireOnExitOnce();
     }, 3800);
 
     try {
@@ -75,9 +91,7 @@ export function useSessionExit(
       if (isSpectator) {
         console.log("[Exit Engine] Spectator clean local exit.");
         clearTimeout(hardTimeoutId);
-        shared.setIsExiting(false);
-        shared.isExitingRef.current = false;
-        shared.onExitRef.current();
+        fireOnExitOnce();
         return;
       }
 
@@ -152,9 +166,11 @@ export function useSessionExit(
       console.error("[Exit Engine] Fatal error during clean exit. Forcing exit anyway.", e);
     } finally {
       clearTimeout(hardTimeoutId);
+      fireOnExitOnce();
+      // If the guard skipped the callback (stale station), still release the
+      // local exiting latch so this instance is not stuck "exiting" forever.
       shared.setIsExiting(false);
       shared.isExitingRef.current = false;
-      shared.onExitRef.current();
     }
   }, [stationId, isSpectator]);
 

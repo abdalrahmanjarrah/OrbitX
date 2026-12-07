@@ -69,7 +69,7 @@ export default function GalaxyHero({
     if (!el || !shouldLoad) return;
     const post = (type: "orbitx-galaxy-pause" | "orbitx-galaxy-resume") => {
       try {
-        iframeRef.current?.contentWindow?.postMessage({ type }, "*");
+        iframeRef.current?.contentWindow?.postMessage({ type }, window.location.origin);
       } catch {
         // cross-origin or torn down — nothing to pause
       }
@@ -129,7 +129,7 @@ export default function GalaxyHero({
             iframeReady ? "opacity-100" : "opacity-0"
           )}
           loading="eager"
-          allow="autoplay; fullscreen"
+          allow="fullscreen"
           onLoad={() => setIframeReady(true)}
         />
       )}

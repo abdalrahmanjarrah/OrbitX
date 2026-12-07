@@ -362,9 +362,9 @@ function StudyRoomDialogsComponent({
 
               <div className="text-center mb-6">
                 {room?.timerStatus === "focus" ? (
-                  <div className="p-3 bg-red-500/15 border border-red-500/30 rounded-2xl text-red-300 text-xs leading-relaxed font-semibold">
-                    ⚠️ تنبيه كوني: التايمر يعمل بوضع الدراسة حالياً. المغادرة
-                    الآن ستكلفك خصم 10 XP من رصيدك كعقوبة انسحاب!
+                  <div className="p-3 bg-amber-500/15 border border-amber-500/30 rounded-2xl text-amber-300 text-xs leading-relaxed font-semibold">
+                    ⚠️ التايمر يعمل بوضع الدراسة حالياً. المغادرة الآن لا
+                    تخصم أي نقاط، لكن دقائق جلستك الحالية قد لا تُحتسب كاملة.
                   </div>
                 ) : (
                   <div className="p-3 bg-green-500/15 border border-green-500/30 rounded-2xl text-green-300 text-xs leading-relaxed font-semibold">

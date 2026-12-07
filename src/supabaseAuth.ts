@@ -23,7 +23,7 @@ export const authClient = new GoTrueClient({
   detectSessionInUrl: true,
 });
 
-if (typeof window !== "undefined") {
+if (import.meta.env.DEV && typeof window !== "undefined") {
   (window as any).__orbitxAuthClient = authClient;
 }
 
@@ -154,7 +154,7 @@ export const adoptSessionTokens = async (
 };
 
 export const mapSupabaseUser = (sbUser: User | null) => {
-  if (typeof window !== "undefined") {
+  if (import.meta.env.DEV && typeof window !== "undefined") {
     (window as any).__orbitxLastMappedUser = sbUser
       ? { id: sbUser.id, email: sbUser.email, is_anonymous: sbUser.is_anonymous, provider: sbUser.app_metadata?.provider }
       : "null";
