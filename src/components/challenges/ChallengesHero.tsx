@@ -232,7 +232,7 @@ export const ChallengesHero: React.FC<ChallengesHeroProps> = ({
         }}
         className={cn(
           "relative z-10 mt-6 rounded-3xl overflow-hidden border border-white/10 shadow-[0_0_50px_rgba(244,63,94,0.2)] bg-black",
-          !gifUrl && !loadingGif ? "h-28 md:h-32" : "aspect-video md:aspect-[21/9]",
+          !gifUrl && !loadingGif ? "h-28 md:h-32" : "h-52 md:h-64",
           isAdmin && "cursor-pointer group/gif",
         )}
       >
