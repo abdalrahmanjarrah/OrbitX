@@ -420,8 +420,8 @@ export default function LandingPage({
   // until/if the fetch resolves — never fabricate social proof).
   const [liveStats, setLiveStats] = useState<{
     users: number | null;
-    focusHours: number | null;
-  }>({ users: null, focusHours: null });
+    xpTotal: number | null;
+  }>({ users: null, xpTotal: null });
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -431,11 +431,11 @@ export default function LandingPage({
         const res = await callRpc("get_public_stats", {});
         if (!alive || !res.success) return;
         const users = Number(res.data?.users);
-        const focusHours = Number(res.data?.focusHours);
+        const xpTotal = Number(res.data?.xpTotal);
         if (Number.isFinite(users) && users > 0) {
           setLiveStats({
             users,
-            focusHours: Number.isFinite(focusHours) ? focusHours : 0,
+            xpTotal: Number.isFinite(xpTotal) ? xpTotal : null,
           });
         }
       } catch {
@@ -464,16 +464,16 @@ export default function LandingPage({
             : "Study rooms never sleep",
     },
     {
-      icon: Clock,
+      icon: Zap,
       color: "text-lx-cyan",
       bg: "bg-lx-cyan/10 border-lx-cyan/20",
-      value: liveStats.focusHours ?? 5,
-      suffix: liveStats.focusHours != null ? "+" : "",
+      value: liveStats.xpTotal ?? 5,
+      suffix: liveStats.xpTotal != null ? "+" : "",
       label:
-        liveStats.focusHours != null
+        liveStats.xpTotal != null
           ? isAr
-            ? "ساعة تركيز حقيقية"
-            : "Real focus hours"
+            ? "نقطة XP مكتسبة بين الرواد"
+            : "XP earned by astronauts"
           : isAr
             ? "دقائق لأول مكافأة XP"
             : "Minutes to the first XP reward",
