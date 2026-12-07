@@ -64,6 +64,11 @@ import {
 import { UserData, Discussion } from "../shared";
 import { adminSetXP } from "../lib/xpSystem";
 import { showToast, confirmDialog } from "../lib/cosmicUI";
+import {
+  useSiteSettings,
+  saveSiteSetting,
+  type FeatureKey,
+} from "../lib/siteSettings";
 import { getSupabase } from "../supabaseAdapter";
 
 // In-memory module cache to prevent aggressive Firestore read billing on Admin tab swaps / re-renders
@@ -122,9 +127,18 @@ export default function AdminView({
   const [updateDescription, setUpdateDescription] = useState("");
   const [replySuggestionId, setReplySuggestionId] = useState<string | null>(null);
   const [suggestionReplyText, setSuggestionReplyText] = useState("");
-  const [section, setSection] = useState<"overview" | "users" | "broadcast" | "system">("overview");
+  const [section, setSection] = useState<"overview" | "users" | "broadcast" | "system" | "settings">("overview");
   const [userSearch, setUserSearch] = useState("");
   const [totalUsersExact, setTotalUsersExact] = useState<number | null>(null);
+  const { settings: siteSettings, loadState: siteSettingsLoadState } = useSiteSettings();
+  const [maintenanceMessage, setMaintenanceMessage] = useState("");
+  const [bannerText, setBannerText] = useState("");
+  useEffect(() => {
+    setMaintenanceMessage(siteSettings.maintenance.message);
+  }, [siteSettings.maintenance.message]);
+  useEffect(() => {
+    setBannerText(siteSettings.banner.text);
+  }, [siteSettings.banner.text]);
 
   // Exact total user count for the overview KPI (loaded list is capped).
   useEffect(() => {
@@ -428,6 +442,54 @@ export default function AdminView({
     }
   };
 
+  // --- Site-basics settings (Phase B) -------------------------------------
+  const saveSetting = async (
+    key: "maintenance" | "banner" | "features",
+    value: any
+  ): Promise<boolean> => {
+    const ok = await saveSiteSetting(key, value, user.uid);
+    showToast(
+      ok
+        ? isAr
+          ? "تم حفظ الإعداد"
+          : "Setting saved"
+        : isAr
+          ? "تعذّر الحفظ — جرّب مرة أخرى"
+          : "Save failed — try again",
+      ok ? "success" : "error"
+    );
+    return ok;
+  };
+
+  const toggleFeature = (feature: FeatureKey, next: boolean) =>
+    saveSetting("features", { ...siteSettings.features, [feature]: next });
+
+  const toggleMaintenance = async () => {
+    const next = !siteSettings.maintenance.enabled;
+    if (next) {
+      if (!maintenanceMessage.trim()) {
+        showToast(
+          isAr ? "اكتب رسالة الصيانة أولًا" : "Write the maintenance message first",
+          "warning"
+        );
+        return;
+      }
+      if (
+        !(await confirmDialog(
+          isAr
+            ? "تفعيل وضع الصيانة سيمنع دخول كل المستخدمين (عدا الأدمنز) فورًا. متأكد؟"
+            : "Enabling maintenance blocks every user except admins, immediately. Sure?",
+          { title: isAr ? "وضع الصيانة" : "Maintenance mode", danger: true }
+        ))
+      )
+        return;
+    }
+    await saveSetting("maintenance", {
+      enabled: next,
+      message: maintenanceMessage,
+    });
+  };
+
   const formatErrorTime = (ts: any): string => {
     if (!ts) return "—";
     const n = typeof ts === "number" ? ts : Number(ts);
@@ -440,6 +502,33 @@ export default function AdminView({
     if (hrs < 24) return `${hrs}h ago`;
     return new Date(n).toLocaleDateString();
   };
+
+  const renderSwitch = (
+    on: boolean,
+    onToggle: () => void,
+    label: string,
+    disabled = false
+  ) => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onToggle}
+      className={cn(
+        "relative w-14 h-8 rounded-full border transition-colors shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed",
+        on ? "bg-emerald-500/30 border-emerald-400/60" : "bg-white/5 border-white/20"
+      )}
+    >
+      <span
+        className={cn(
+          "absolute top-1 w-6 h-6 rounded-full bg-white shadow transition-all",
+          on ? "end-1" : "start-1"
+        )}
+      />
+    </button>
+  );
 
   const adminCard = "bg-[#080b1a]/70 backdrop-blur-xl border border-white/10 rounded-[2rem] p-6";
   const adminInput =
@@ -462,6 +551,29 @@ export default function AdminView({
     { id: "users" as const, label: isAr ? "المستخدمون" : "Users", icon: Users },
     { id: "broadcast" as const, label: isAr ? "البث" : "Broadcast", icon: Radio },
     { id: "system" as const, label: isAr ? "النظام" : "System", icon: Server },
+    { id: "settings" as const, label: isAr ? "إعدادات الموقع" : "Site Settings", icon: Settings },
+  ];
+  const toggleableFeatures: { key: FeatureKey; label: string; desc: string }[] = [
+    {
+      key: "challenges",
+      label: isAr ? "النزالات" : "Challenges",
+      desc: isAr ? "إخفاء تبويب النزالات من التنقل ومنع فتحه" : "Hide the Challenges tab and block opening it",
+    },
+    {
+      key: "fleets",
+      label: isAr ? "الأساطيل" : "Fleets",
+      desc: isAr ? "إخفاء تبويب الأساطيل من التنقل ومنع فتحه" : "Hide the Fleets tab and block opening it",
+    },
+    {
+      key: "discussions",
+      label: isAr ? "النقاشات" : "Discussions",
+      desc: isAr ? "إخفاء تبويب النقاشات من التنقل ومنع فتحه" : "Hide the Discussions tab and block opening it",
+    },
+    {
+      key: "blackholes",
+      label: isAr ? "الثقوب السوداء" : "Black Holes",
+      desc: isAr ? "إخفاء تبويب الثقوب السوداء من التنقل ومنع فتحه" : "Hide the Black Holes tab and block opening it",
+    },
   ];
   const kpis = [
     {
@@ -1134,6 +1246,129 @@ export default function AdminView({
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {section === "settings" && (
+        <div className="space-y-6">
+          {siteSettingsLoadState === "missing_table" && (
+            <div className="bg-amber-500/10 border border-amber-400/40 rounded-[2rem] p-6">
+              <h3 className="text-lg font-black font-display text-amber-200 mb-2">
+                {isAr ? "جدول الإعدادات غير مفعّل بعد" : "Settings table not enabled yet"}
+              </h3>
+              <p className="text-sm text-amber-100/80 leading-relaxed">
+                {isAr ? "طبّق هجرة" : "Apply migration"}{" "}
+                <code dir="ltr" className="bg-black/40 px-1.5 py-0.5 rounded text-amber-200">20261205000011_site_settings</code>{" "}
+                {isAr
+                  ? "من Supabase SQL Editor ثم حدّث الصفحة. لحدّها الموقع يشتغل بالوضع الافتراضي الآمن (كل المزايا شغالة)."
+                  : "in the Supabase SQL Editor, then reload. Until then the site runs on safe defaults (everything on)."}
+              </p>
+            </div>
+          )}
+
+          <div className={cn("space-y-6", siteSettingsLoadState === "missing_table" && "opacity-50 pointer-events-none")}>
+            {/* Maintenance */}
+            <div className={adminCard}>
+              <div className="flex items-start justify-between gap-4 mb-4">
+                <div>
+                  <h3 className="text-lg font-black font-display text-white flex items-center gap-2">
+                    <ShieldAlert size={18} className="text-amber-300" />
+                    {isAr ? "وضع الصيانة" : "Maintenance Mode"}
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
+                    {isAr
+                      ? "عند التفعيل، كل المستخدمين (بما فيهم الضيوف) بيشوفوا رسالة الصيانة وما بيقدروا يدخلوا الموقع. الأدمنز دائمًا بيقدروا يدخلوا — ما في قفل عليك."
+                      : "When on, everyone (guests included) sees the maintenance message and cannot enter. Admins can always enter — you can never lock yourself out."}
+                  </p>
+                </div>
+                {renderSwitch(
+                  siteSettings.maintenance.enabled,
+                  toggleMaintenance,
+                  isAr ? "وضع الصيانة" : "Maintenance mode"
+                )}
+              </div>
+              <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-maintenance-msg">
+                {isAr ? "رسالة الصيانة" : "Maintenance message"}
+              </label>
+              <textarea
+                id="admin-maintenance-msg"
+                value={maintenanceMessage}
+                onChange={(e) => setMaintenanceMessage(e.target.value)}
+                placeholder={isAr ? "مثال: نعمل على تحسينات جوهرية ونرجع بعد قليل" : "e.g. We're applying core improvements and will be right back"}
+                className={cn(adminInput, "min-h-[70px] resize-y")}
+              />
+            </div>
+
+            {/* Global banner */}
+            <div className={adminCard}>
+              <div className="flex items-start justify-between gap-4 mb-4">
+                <div>
+                  <h3 className="text-lg font-black font-display text-white flex items-center gap-2">
+                    <Radio size={18} className="text-indigo-300" />
+                    {isAr ? "الإشعار العالمي" : "Global Banner"}
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
+                    {isAr
+                      ? "شريط ثابت يظهر أعلى الموقع لكل المستخدمين عند التفعيل."
+                      : "A persistent bar shown at the top of the site for everyone when enabled."}
+                  </p>
+                </div>
+                {renderSwitch(
+                  siteSettings.banner.enabled,
+                  () => saveSetting("banner", { enabled: !siteSettings.banner.enabled, text: bannerText }),
+                  isAr ? "الإشعار العالمي" : "Global banner"
+                )}
+              </div>
+              <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-banner-text">
+                {isAr ? "نص الإشعار" : "Banner text"}
+              </label>
+              <div className="flex flex-wrap gap-3">
+                <input
+                  id="admin-banner-text"
+                  type="text"
+                  value={bannerText}
+                  onChange={(e) => setBannerText(e.target.value)}
+                  placeholder={isAr ? "مثال: فعالية نهاية الأسبوع — ضغط القراءة مضاعف" : "e.g. Weekend event — double reading XP"}
+                  className={cn(adminInput, "flex-1 min-w-[220px]")}
+                />
+                <button
+                  type="button"
+                  onClick={() => saveSetting("banner", { enabled: siteSettings.banner.enabled, text: bannerText })}
+                  className={adminPrimaryBtn}
+                >
+                  {isAr ? "حفظ النص" : "Save text"}
+                </button>
+              </div>
+            </div>
+
+            {/* Feature toggles */}
+            <div className={adminCard}>
+              <h3 className="text-lg font-black font-display text-white flex items-center gap-2 mb-2">
+                <Settings size={18} className="text-fuchsia-300" />
+                {isAr ? "المزايا" : "Features"}
+              </h3>
+              <p className="text-xs text-gray-500 mb-4 leading-relaxed">
+                {isAr
+                  ? "إطفاء ميزة يخفي تبويبها من التنقل ويمنع فتحها فورًا. الأساسيات (الرئيسية، الجدول، الصدارة، البروفايل، الدعم) تبقى شغالة دائمًا."
+                  : "Turning a feature off hides its tab and blocks opening it right away. Core tabs (Home, Schedule, Leaderboard, Profile, Support) always stay on."}
+              </p>
+              <div className="space-y-3">
+                {toggleableFeatures.map((f) => (
+                  <div key={f.key} className="flex items-center justify-between gap-4 bg-black/30 border border-white/5 rounded-2xl p-4">
+                    <div className="min-w-0">
+                      <p className="font-bold text-white text-sm">{f.label}</p>
+                      <p className="text-[11px] text-gray-500 mt-0.5">{f.desc}</p>
+                    </div>
+                    {renderSwitch(
+                      siteSettings.features[f.key],
+                      () => toggleFeature(f.key, !siteSettings.features[f.key]),
+                      f.label
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       )}

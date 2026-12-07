@@ -2,6 +2,7 @@ const Joyride = React.lazy(() =>
   import("react-joyride").then((m) => ({ default: m.Joyride })),
 );
 import { playSound } from "../lib/sound";
+import { useSiteSettings } from "../lib/siteSettings";
 import { useRenderLog } from "../firebaseDebug";
 /**
  * @license
@@ -186,6 +187,7 @@ export default function Dashboard({
   const isGuest = !!user?.isGuest;
   const guestAllowedTabs = ["home", "discussions", "leaderboard", "blackholes"] as const;
   const isMapOwner = user?.email === "abdalrahmanjarrah94@gmail.com";
+  const { settings: siteSettings } = useSiteSettings();
   const [activeTab, setActiveTab] = useState<
     | "home"
     | "chat"
@@ -312,6 +314,28 @@ export default function Dashboard({
 
   if (!user) return null;
 
+  // Site maintenance (admin-controlled from the panel settings): non-admins
+  // (guests included) are blocked everywhere, including inside stations.
+  // Admins always bypass — the owner can never lock themselves out.
+  if (siteSettings.maintenance.enabled && user.role !== "admin") {
+    return (
+      <div className="min-h-screen bg-space-dark flex items-center justify-center p-6" dir={isAr ? "rtl" : "ltr"}>
+        <div className="max-w-md w-full text-center bg-[#080b1a]/80 backdrop-blur-xl border border-indigo-400/25 rounded-[2.5rem] p-10 shadow-[0_0_80px_rgba(30,27,75,0.8)]">
+          <Rocket className="w-14 h-14 text-indigo-400 mx-auto mb-5 animate-pulse" />
+          <h1 className="text-2xl font-black font-display text-white mb-3">
+            {isAr ? "الموقع في حالة صيانة" : "Under Maintenance"}
+          </h1>
+          <p className="text-sm text-gray-300 leading-relaxed">
+            {siteSettings.maintenance.message ||
+              (isAr
+                ? "نعمل على تحسينات جوهرية ونرجع بعد قليل."
+                : "We're applying core improvements and will be right back.")}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (activeStation) {
     return (
       <React.Suspense fallback={
@@ -369,6 +393,21 @@ export default function Dashboard({
   };
 
   const handleTabChange = (tab: typeof activeTab) => {
+    // Site-settings feature toggles: a disabled feature's tab cannot open.
+    const featureKey =
+      tab === "challenges"
+        ? "challenges"
+        : tab === "fleets"
+          ? "fleets"
+          : tab === "discussions"
+            ? "discussions"
+            : tab === "blackholes"
+              ? "blackholes"
+              : null;
+    if (featureKey && siteSettings.features[featureKey] === false) {
+      setActiveTab("home");
+      return;
+    }
     if (isGuest && !(guestAllowedTabs as readonly string[]).includes(tab as string)) {
       setActiveTab("home");
       return;
@@ -399,6 +438,16 @@ export default function Dashboard({
       updateDoc(doc(db, "users", user.uid), { currentActivity: activity }).catch(() => {});
     }, 4000);
   };
+
+  // If the active tab's feature was turned off in site settings, fall back home.
+  useEffect(() => {
+    const disabled =
+      (activeTab === "challenges" && !siteSettings.features.challenges) ||
+      (activeTab === "fleets" && !siteSettings.features.fleets) ||
+      (activeTab === "discussions" && !siteSettings.features.discussions) ||
+      (activeTab === "blackholes" && !siteSettings.features.blackholes);
+    if (disabled) setActiveTab("home");
+  }, [activeTab, siteSettings.features]);
 
   return (
     <div className="min-h-screen relative flex flex-col font-sans overflow-x-hidden selection:bg-indigo-500/30 selection:text-indigo-200" dir={isAr ? "rtl" : "ltr"}>
@@ -469,16 +518,16 @@ export default function Dashboard({
                 <>
                   <NavPill icon={<LayoutDashboard size={14} />} label={t("nav.home", "المحطات")} active={activeTab === "home"} onClick={() => handleTabChange("home")} className="tour-step-home" />
                   {!isGuest && <NavPill icon={<Calendar size={14} />} label={t("nav.schedule", "الجدول")} active={activeTab === "schedule"} onClick={() => handleTabChange("schedule")} className="tour-step-schedule" />}
-                  {!isGuest && <NavPill icon={<Swords size={14} />} label={t("nav.challenges", "النزالات")} active={activeTab === "challenges"} onClick={() => handleTabChange("challenges")} />}
-                  <NavPill icon={<Target size={14} />} label={t("nav.blackholes", "الثقوب السوداء")} active={activeTab === "blackholes"} onClick={() => handleTabChange("blackholes")} />
+                  {!isGuest && siteSettings.features.challenges && <NavPill icon={<Swords size={14} />} label={t("nav.challenges", "النزالات")} active={activeTab === "challenges"} onClick={() => handleTabChange("challenges")} />}
+                  {siteSettings.features.blackholes && <NavPill icon={<Target size={14} />} label={t("nav.blackholes", "الثقوب السوداء")} active={activeTab === "blackholes"} onClick={() => handleTabChange("blackholes")} />}
                   {isMapOwner && <NavPill icon={<MapIcon size={14} />} label={t("nav.systemmap", "خريطة النظام")} active={activeTab === "systemmap"} onClick={() => handleTabChange("systemmap")} />}
                 </>
               )}
               {currentCategory === "community" && (
                 <>
                   {!isGuest && <NavPill icon={<Search size={14} />} label={t("nav.search", "بحث")} active={activeTab === "search"} onClick={() => handleTabChange("search")} />}
-                  <NavPill icon={<MessageCircle size={14} />} label={t("nav.discussions", "النقاشات")} active={activeTab === "discussions"} onClick={() => handleTabChange("discussions")} className="tour-step-discussions" />
-                  {!isGuest && <NavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} />}
+                  {siteSettings.features.discussions && <NavPill icon={<MessageCircle size={14} />} label={t("nav.discussions", "النقاشات")} active={activeTab === "discussions"} onClick={() => handleTabChange("discussions")} className="tour-step-discussions" />}
+                  {!isGuest && siteSettings.features.fleets && <NavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} />}
                   <NavPill icon={<Trophy size={14} />} label={t("nav.leaderboard", "لوحة الصدارة")} active={activeTab === "leaderboard"} onClick={() => handleTabChange("leaderboard")} className="tour-step-leaderboard" />
                   {/* قسم الوعي (Awareness) مخفي مؤقتاً — يمكن إرجاعه بإزالة التعليق:
                   <NavPill icon={<Radio size={14} />} label={t("nav.awareness", "الوعي")} active={activeTab === "awareness"} onClick={() => handleTabChange("awareness")} className="tour-step-awareness" />
@@ -598,6 +647,16 @@ export default function Dashboard({
           </div>
         </div>
       </nav>
+
+      {/* Global admin banner (site settings) */}
+      {siteSettings.banner.enabled && siteSettings.banner.text && (
+        <div className="relative z-40 px-4 pt-3">
+          <div className="max-w-5xl mx-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl border border-amber-400/30 bg-amber-500/10 backdrop-blur-xl text-amber-200 text-xs md:text-sm font-bold text-center shadow-[0_8px_32px_rgba(0,0,0,0.4)]">
+            <Info size={16} className="text-amber-300 shrink-0" />
+            <span>{siteSettings.banner.text}</span>
+          </div>
+        </div>
+      )}
 
       {/* Guest Mode Banner */}
       {isGuest && (
@@ -725,8 +784,8 @@ export default function Dashboard({
                 <>
                   <MobileNavPill icon={<LayoutDashboard size={14} />} label={t("nav.home", "المحطات")} active={activeTab === "home"} onClick={() => handleTabChange("home")} />
                   {!isGuest && <MobileNavPill icon={<Calendar size={14} />} label={t("nav.schedule", "الجدول")} active={activeTab === "schedule"} onClick={() => handleTabChange("schedule")} />}
-                  {!isGuest && <MobileNavPill icon={<Swords size={14} />} label={t("nav.challenges", "النزالات")} active={activeTab === "challenges"} onClick={() => handleTabChange("challenges")} className="tour-step-challenges-mobile" />}
-                  <MobileNavPill icon={<Target size={14} />} label={t("nav.blackholes", "الثقوب السوداء")} active={activeTab === "blackholes"} onClick={() => handleTabChange("blackholes")} />
+                  {!isGuest && siteSettings.features.challenges && <MobileNavPill icon={<Swords size={14} />} label={t("nav.challenges", "النزالات")} active={activeTab === "challenges"} onClick={() => handleTabChange("challenges")} className="tour-step-challenges-mobile" />}
+                  {siteSettings.features.blackholes && <MobileNavPill icon={<Target size={14} />} label={t("nav.blackholes", "الثقوب السوداء")} active={activeTab === "blackholes"} onClick={() => handleTabChange("blackholes")} />}
                   {isMapOwner && <MobileNavPill icon={<MapIcon size={14} />} label={t("nav.systemmap", "خريطة النظام")} active={activeTab === "systemmap"} onClick={() => handleTabChange("systemmap")} />}
                 </>
             )}
@@ -734,8 +793,8 @@ export default function Dashboard({
             {currentCategory === "community" && (
                 <>
                   {!isGuest && <MobileNavPill icon={<Search size={14} />} label={t("nav.search", "بحث")} active={activeTab === "search"} onClick={() => handleTabChange("search")} />}
-                  <MobileNavPill icon={<MessageCircle size={14} />} label={t("nav.discussions", "مجلس الحكماء")} active={activeTab === "discussions"} onClick={() => handleTabChange("discussions")} />
-                  {!isGuest && <MobileNavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} />}
+                  {siteSettings.features.discussions && <MobileNavPill icon={<MessageCircle size={14} />} label={t("nav.discussions", "مجلس الحكماء")} active={activeTab === "discussions"} onClick={() => handleTabChange("discussions")} />}
+                  {!isGuest && siteSettings.features.fleets && <MobileNavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} />}
                   <MobileNavPill icon={<Trophy size={14} />} label={t("nav.leaderboard", "لوحة الصدارة")} active={activeTab === "leaderboard"} onClick={() => handleTabChange("leaderboard")} />
                 </>
             )}
