@@ -121,9 +121,11 @@ describe("shouldRedirectLoggedOutToLanding", () => {
     expect(shouldRedirectLoggedOutToLanding("/no-such-page")).toBe(true);
   });
 
-  it("leaves the root, the landing itself, and station links alone", () => {
-    expect(shouldRedirectLoggedOutToLanding("/")).toBe(false);
-    expect(shouldRedirectLoggedOutToLanding("")).toBe(false);
+  it("redirects the root too, but leaves /landing and station links alone", () => {
+    // Root "/" is the in-app home for signed-in users; logged-out visitors
+    // there are sent to /landing (and restored to "/" after login).
+    expect(shouldRedirectLoggedOutToLanding("/")).toBe(true);
+    expect(shouldRedirectLoggedOutToLanding("")).toBe(true);
     expect(shouldRedirectLoggedOutToLanding("/landing")).toBe(false);
     expect(shouldRedirectLoggedOutToLanding("/station/station-9")).toBe(false);
   });

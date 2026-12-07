@@ -95,14 +95,13 @@ export interface ParsedRoute {
 }
 
 /**
- * Logged-out visitors opening a deep link are sent to /landing to sign in
- * first (their intended path is remembered and restored after login).
- * The root already IS the landing page, and /station/* keeps its own
- * capture-and-restore flow, so both are left alone.
+ * Logged-out visitors are sent to /landing to sign in first — including at
+ * the root "/", which is the in-app home for signed-in users (their intended
+ * path, "/" included, is remembered and restored after login). /station/*
+ * keeps its own capture-and-restore flow and is left alone.
  */
 export function shouldRedirectLoggedOutToLanding(pathname: string): boolean {
   const clean = (pathname || "/").replace(/\/+$/, "") || "/";
-  if (clean === "/") return false;
   const parsed = parseRoute(clean);
   if (parsed.landing || parsed.stationId) return false;
   return true;
