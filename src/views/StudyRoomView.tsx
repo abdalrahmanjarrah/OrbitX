@@ -586,13 +586,8 @@ function StudyRoomContent({
             <div className={cn("p-1 rounded-full", room.timerStatus === "focus" ? "bg-cyan-500/20" : room.timerStatus === "break" ? "bg-teal-500/20" : "bg-white/10")}>
               <CheckCircle size={16} />
             </div>
-            <span className="text-xs font-bold tracking-wide">
-              {room.timerStatus === "focus"
-                ? "التركيز مستمر"
-                : room.timerStatus === "break"
-                  ? "استراحة"
-                  : "المحطة جاهزة"}
-            </span>
+            {/* Status is conveyed by the colored icon only (owner request):
+                the text label next to station info looked cluttered. */}
           </div>
           <button
             type="button"
