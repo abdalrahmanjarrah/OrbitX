@@ -27,17 +27,9 @@ import {
   Search,
   Crosshair,
   Video,
+  LayoutDashboard,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
 import { cn } from "../lib/utils";
 import { db, handleFirestoreError, OperationType } from "../firebase";
 import {
@@ -72,6 +64,7 @@ import {
 import { UserData, Discussion } from "../shared";
 import { adminSetXP } from "../lib/xpSystem";
 import { showToast, confirmDialog } from "../lib/cosmicUI";
+import { getSupabase } from "../supabaseAdapter";
 
 // In-memory module cache to prevent aggressive Firestore read billing on Admin tab swaps / re-renders
 let lastAdminFetchTime = 0;
@@ -84,7 +77,15 @@ let cachedErrorLogs: any[] = [];
 
 import { useLanguage } from "../context/LanguageContext";
 
-export default function AdminView({ user }: { user: UserData }) {
+export default function AdminView({
+  user,
+  onSelectUser,
+  onOpenSupport,
+}: {
+  user: UserData;
+  onSelectUser?: (id: string) => void;
+  onOpenSupport?: () => void;
+}) {
   const { isAr, t } = useLanguage();
   const [users, setUsers] = useState<UserData[]>(() => cachedUsers);
   const [editingUser, setEditingUser] = useState<UserData | null>(null);
@@ -121,16 +122,26 @@ export default function AdminView({ user }: { user: UserData }) {
   const [updateDescription, setUpdateDescription] = useState("");
   const [replySuggestionId, setReplySuggestionId] = useState<string | null>(null);
   const [suggestionReplyText, setSuggestionReplyText] = useState("");
+  const [section, setSection] = useState<"overview" | "users" | "broadcast" | "system">("overview");
+  const [userSearch, setUserSearch] = useState("");
+  const [totalUsersExact, setTotalUsersExact] = useState<number | null>(null);
 
-  // Anomaly Data Simulation
-  const systemData = [
-    { time: "00:00", load: 30, anomalies: 0 },
-    { time: "04:00", load: 45, anomalies: 1 },
-    { time: "08:00", load: 80, anomalies: 5 },
-    { time: "12:00", load: 60, anomalies: 2 },
-    { time: "16:00", load: 90, anomalies: 8 },
-    { time: "20:00", load: 50, anomalies: 0 },
-  ];
+  // Exact total user count for the overview KPI (loaded list is capped).
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const sb = await getSupabase();
+        if (!sb) return;
+        const { count } = await sb.from("profiles").select("*", { count: "exact", head: true });
+        if (alive && typeof count === "number") setTotalUsersExact(count);
+      } catch {}
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
 
   const handleSendAnnouncement = async () => {
     if (!announcementText.trim()) return;
@@ -313,6 +324,20 @@ export default function AdminView({ user }: { user: UserData }) {
   const sysHealth = activeUsers > 50 ? 85 : 98;
   const openTickets = supportTickets.filter((t) => t.status === "open").length;
   const openSuggestions = suggestions.length;
+  const bannedCount = users.filter((u) => (u as any).banned).length;
+  const pendingSuggestions = suggestions.filter((sug) => !sug.reply).length;
+  const errorsLast24h = errorLogs.filter(
+    (e) => Date.now() - Number(e.ts || 0) < 24 * 60 * 60 * 1000
+  ).length;
+  const searchQ = userSearch.trim().toLowerCase();
+  const visibleUsers = searchQ
+    ? users.filter(
+        (u) =>
+          (u.displayName || "").toLowerCase().includes(searchQ) ||
+          (u.uid || "").includes(searchQ) ||
+          ((u as any).email || "").toLowerCase().includes(searchQ)
+      )
+    : users;
 
   const handleSuggestionReply = async (id: string) => {
     if (!suggestionReplyText.trim()) return;
@@ -416,912 +441,802 @@ export default function AdminView({ user }: { user: UserData }) {
     return new Date(n).toLocaleDateString();
   };
 
-  return (
-    <div
-      className="min-h-screen bg-[#020308] text-cyan-50 font-mono p-4 md:p-8 space-y-8 relative overflow-x-hidden"
-      dir="ltr"
-    >
-      {/* Background Grid & Scanlines */}
-      <div
-        className="absolute inset-0 pointer-events-none opacity-20"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(0, 255, 255, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 255, 255, 0.1) 1px, transparent 1px)",
-          backgroundSize: "40px 40px",
-        }}
-      />
-      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_center,transparent_0%,#020308_100%)] z-0" />
+  const adminCard = "bg-[#080b1a]/70 backdrop-blur-xl border border-white/10 rounded-[2rem] p-6";
+  const adminInput =
+    "w-full bg-[#0a0f25] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-400 transition-colors";
+  const adminPrimaryBtn =
+    "px-5 py-2.5 rounded-xl font-bold text-sm bg-gradient-to-l from-indigo-500 to-fuchsia-500 hover:from-indigo-400 hover:to-fuchsia-400 text-white transition-all inline-flex items-center gap-2 min-h-[44px]";
+  const severityChip: Record<string, string> = {
+    critical: "bg-red-500/20 text-red-300 border-red-500/40",
+    high: "bg-orange-500/20 text-orange-300 border-orange-500/40",
+    medium: "bg-yellow-500/20 text-yellow-300 border-yellow-500/40",
+    low: "bg-sky-500/20 text-sky-300 border-sky-500/40",
+  };
+  const tapeKindChip: Record<string, string> = {
+    click: "bg-cyan-500/20 text-cyan-300",
+    console: "bg-amber-500/20 text-amber-300",
+    key: "bg-indigo-500/20 text-indigo-300",
+  };
+  const adminSections = [
+    { id: "overview" as const, label: isAr ? "نظرة عامة" : "Overview", icon: LayoutDashboard },
+    { id: "users" as const, label: isAr ? "المستخدمون" : "Users", icon: Users },
+    { id: "broadcast" as const, label: isAr ? "البث" : "Broadcast", icon: Radio },
+    { id: "system" as const, label: isAr ? "النظام" : "System", icon: Server },
+  ];
+  const kpis = [
+    {
+      label: isAr ? "إجمالي المستخدمين" : "Total Users",
+      value: String(totalUsersExact ?? totalUsers),
+      icon: Users,
+      cls: "text-indigo-300 bg-indigo-500/15 border-indigo-400/30",
+    },
+    {
+      label: isAr ? "نشطون الآن" : "Active Now",
+      value: String(activeUsers),
+      icon: Activity,
+      cls: "text-emerald-300 bg-emerald-500/15 border-emerald-400/30",
+    },
+    {
+      label: isAr ? "محظورون" : "Banned",
+      value: String(bannedCount),
+      icon: Lock,
+      cls: "text-red-300 bg-red-500/15 border-red-400/30",
+    },
+    {
+      label: isAr ? "تذاكر مفتوحة" : "Open Tickets",
+      value: String(openTickets),
+      icon: MessageSquare,
+      cls: "text-amber-300 bg-amber-500/15 border-amber-400/30",
+    },
+    {
+      label: isAr ? "اقتراحات بانتظار رد" : "Pending Suggestions",
+      value: String(pendingSuggestions),
+      icon: MessageCircle,
+      cls: "text-fuchsia-300 bg-fuchsia-500/15 border-fuchsia-400/30",
+    },
+    {
+      label: isAr ? "أخطاء آخر ٢٤ ساعة" : "Errors (24h)",
+      value: String(errorsLast24h),
+      icon: AlertTriangle,
+      cls: "text-orange-300 bg-orange-500/15 border-orange-400/30",
+    },
+  ];
 
-      {/* Header */}
-      <header className="relative z-10 flex flex-col md:flex-row justify-between items-center border-b border-cyan-500/30 pb-6 mb-8 drop-shadow-[0_0_15px_rgba(0,255,255,0.3)]">
-        <div className="flex items-center gap-4">
-          <div className="relative">
-            <Shield className="w-12 h-12 text-cyan-400" />
-            <div className="absolute inset-0 animate-ping opacity-50">
-              <Shield className="w-12 h-12 text-cyan-400" />
-            </div>
+  return (
+    <div className="w-full max-w-7xl mx-auto pb-24 text-white" dir={isAr ? "rtl" : "ltr"}>
+      {/* Top bar */}
+      <header className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500/30 to-fuchsia-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
+            <Shield className="w-6 h-6 text-indigo-300" />
           </div>
           <div>
-            <h1 className="text-2xl md:text-3xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-600 drop-shadow-[0_0_10px_rgba(0,255,255,0.8)]">
-              ORBITX OVERSEER
+            <h1 className="text-2xl font-black font-display text-white">
+              {isAr ? "لوحة الإدارة" : "Admin Panel"}
             </h1>
-            <p className="text-cyan-500/80 text-sm tracking-widest uppercase">
-              {isAr ? "مركز القيادة والتحكم العام" : "Global Command & Control Hub"}
+            <p className="text-xs text-gray-400">
+              {isAr ? "مركز القيادة والتحكم العام" : "Command & Control Center"}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-6 mt-4 md:mt-0">
-          <div className="flex flex-col items-end">
-            <span className="text-xs text-cyan-600 uppercase">{isAr ? "توقيت النظام" : "System Time"}</span>
-            <span className="text-xl font-bold font-mono text-cyan-300">
-              {new Date().toLocaleTimeString("en-US", { hour12: false })}
-            </span>
-          </div>
-          <div className="flex flex-col items-end">
-            <span className="text-xs text-cyan-600 uppercase">
-              Admin Clearance
-            </span>
-            <span className="text-xl font-bold font-mono text-fuchsia-500">
-              LEVEL OMEGA
-            </span>
-          </div>
+        <div className="flex items-center gap-2">
+          <span className="px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-gray-300" dir="ltr">
+            {new Date().toLocaleTimeString("en-US", { hour12: false })}
+          </span>
+          <span className="px-3 py-1.5 rounded-full bg-fuchsia-500/15 border border-fuchsia-400/30 text-xs font-black text-fuchsia-300">
+            {isAr ? "أدمن" : "ADMIN"}
+          </span>
         </div>
       </header>
 
-      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {/* Core System Status */}
-        <div className="lg:col-span-1 space-y-6">
-          <div className="bg-[#050B14] border border-cyan-500/30 p-6 rounded-xl shadow-[0_0_30px_rgba(0,255,255,0.1)_inset]">
-            <h3 className="text-cyan-400 font-bold uppercase tracking-widest mb-6 flex items-center gap-2">
-              <Server size={18} /> Core Telemetry
-            </h3>
-            <div className="space-y-4">
-              <div className="flex justify-between items-center border-b border-cyan-500/20 pb-2">
-                <span className="text-cyan-600 uppercase text-xs">
-                  System Health
-                </span>
-                <span className="text-green-400 font-bold">{sysHealth}%</span>
-              </div>
-              <div className="flex justify-between items-center border-b border-cyan-500/20 pb-2">
-                <span className="text-cyan-600 uppercase text-xs">
-                  Active Sessions
-                </span>
-                <span className="text-cyan-400 font-bold">{activeUsers}</span>
-              </div>
-              <div className="flex justify-between items-center border-b border-cyan-500/20 pb-2">
-                <span className="text-cyan-600 uppercase text-xs">
-                  Total Users
-                </span>
-                <span className="text-blue-400 font-bold">{totalUsers}</span>
-              </div>
-              <div className="flex justify-between items-center border-b border-cyan-500/20 pb-2">
-                <span className="text-cyan-600 uppercase text-xs">
-                  Open Tickets
-                </span>
-                <span className="text-amber-400 font-bold">{openTickets}</span>
-              </div>
-              <div className="flex justify-between items-center border-b border-cyan-500/20 pb-2">
-                <span className="text-cyan-600 uppercase text-xs">
-                  Incoming Ideas
-                </span>
-                <span className="text-fuchsia-400 font-bold">{openSuggestions}</span>
-              </div>
-            </div>
+      {/* Section navigation */}
+      <nav aria-label={isAr ? "أقسام لوحة الإدارة" : "Admin sections"} className="flex gap-2 overflow-x-auto pb-2 mb-6">
+        {adminSections.map((item) => {
+          const Icon = item.icon;
+          const active = section === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={active ? "page" : undefined}
+              onClick={() => setSection(item.id)}
+              className={cn(
+                "flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-bold whitespace-nowrap transition-all min-h-[44px] cursor-pointer",
+                active
+                  ? "bg-gradient-to-l from-indigo-500 to-fuchsia-500 border-transparent text-white shadow-[0_0_20px_rgba(99,102,241,0.35)]"
+                  : "bg-white/5 border-white/10 text-gray-300 hover:bg-white/10 hover:text-white"
+              )}
+            >
+              <Icon size={16} />
+              {item.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {section === "overview" && (
+        <div className="space-y-6">
+          {/* KPI strip */}
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+            {kpis.map((kpi) => {
+              const Icon = kpi.icon;
+              return (
+                <div key={kpi.label} className={cn(adminCard, "p-5")}>
+                  <div className={cn("w-10 h-10 rounded-xl border flex items-center justify-center mb-3", kpi.cls)}>
+                    <Icon size={18} />
+                  </div>
+                  <p className="text-2xl font-black font-display text-white">{kpi.value}</p>
+                  <p className="text-[11px] text-gray-500 mt-1">{kpi.label}</p>
+                </div>
+              );
+            })}
           </div>
 
-          <div className="bg-[#050B14] border border-fuchsia-500/30 p-6 rounded-xl shadow-[0_0_30px_rgba(255,0,255,0.05)_inset]">
-            <h3 className="text-fuchsia-400 font-bold uppercase tracking-widest mb-4 flex items-center gap-2">
-              <Activity size={18} /> Server Anomaly Sensor
+          {/* Quick actions */}
+          <div className={adminCard}>
+            <h3 className="text-lg font-black font-display text-white mb-4">
+              {isAr ? "إجراءات سريعة" : "Quick Actions"}
             </h3>
-            <div className="h-40">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={systemData}>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke="#00FFFF"
-                    opacity={0.1}
-                  />
-                  <XAxis
-                    dataKey="time"
-                    stroke="#00FFFF"
-                    opacity={0.5}
-                    fontSize={10}
-                  />
-                  <YAxis stroke="#00FFFF" opacity={0.5} fontSize={10} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#050B14",
-                      borderColor: "#00FFFF",
-                      color: "#00FFFF",
-                    }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="anomalies"
-                    stroke="#FF00FF"
-                    strokeWidth={2}
-                    dot={{ r: 2, fill: "#FF00FF" }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="bg-[#050B14] border border-yellow-500/30 p-6 rounded-xl shadow-[0_0_30px_rgba(255,255,0,0.05)_inset]">
-            <h3 className="text-yellow-400 font-bold uppercase tracking-widest mb-4 flex items-center gap-2">
-              <Radio size={18} /> {isAr ? "البث العام" : "Global Broadcast"}
-            </h3>
-            <div className="space-y-4">
-              <textarea
-                value={announcementText}
-                onChange={(e) => setAnnouncementText(e.target.value)}
-                placeholder={isAr ? "اكتب رسالة البث..." : "Enter broadcast message..."}
-                className="w-full bg-[#020308] border border-yellow-900 rounded p-2 text-yellow-300 focus:outline-none focus:border-yellow-400 font-mono text-xs min-h-[80px]"
-              />
-              <button
-                onClick={handleSendAnnouncement}
-                className="w-full bg-yellow-600/20 text-yellow-400 border border-yellow-500 py-2 text-xs font-bold uppercase hover:bg-yellow-500 hover:text-[#020308] transition-all cursor-pointer"
-              >
-                Execute Broadcast
+            <div className="flex flex-wrap gap-3">
+              <button type="button" onClick={() => setSection("broadcast")} className={adminPrimaryBtn}>
+                <Radio size={16} /> {isAr ? "بث إعلان" : "Broadcast"}
               </button>
               <button
-                onClick={handleEmergencyAlert}
-                className="w-full mt-2 bg-red-600/20 text-red-500 border border-red-600 py-2 text-xs font-bold uppercase hover:bg-red-600 hover:text-white transition-all shadow-[0_0_15px_rgba(220,38,38,0.3)] animate-pulse cursor-pointer"
+                type="button"
+                onClick={() => setSection("users")}
+                className="px-5 py-2.5 rounded-xl font-bold text-sm bg-white/5 border border-white/10 hover:bg-white/10 text-gray-200 transition-all inline-flex items-center gap-2 min-h-[44px]"
               >
-                TRIGGER EMERGENCY ALERT
+                <Users size={16} /> {isAr ? "إدارة المستخدمين" : "Manage Users"}
               </button>
+              <button
+                type="button"
+                onClick={() => setSection("system")}
+                className="px-5 py-2.5 rounded-xl font-bold text-sm bg-white/5 border border-white/10 hover:bg-white/10 text-gray-200 transition-all inline-flex items-center gap-2 min-h-[44px]"
+              >
+                <Server size={16} /> {isAr ? "النظام والأخطاء" : "System & Errors"}
+              </button>
+              {onOpenSupport && (
+                <button
+                  type="button"
+                  onClick={onOpenSupport}
+                  className="px-5 py-2.5 rounded-xl font-bold text-sm bg-white/5 border border-white/10 hover:bg-white/10 text-gray-200 transition-all inline-flex items-center gap-2 min-h-[44px]"
+                >
+                  <MessageSquare size={16} /> {isAr ? "فتح صفحة الدعم" : "Open Support Page"}
+                </button>
+              )}
             </div>
-          </div>
-
-          {/* New Cosmic App Updates Deployer Card */}
-          <div
-            className="bg-[#050B14] border border-fuchsia-500/30 p-6 rounded-xl shadow-[0_0_30px_rgba(236,72,153,0.05)_inset] space-y-4"
-            dir={isAr ? "rtl" : "ltr"}
-          >
-            <h3 className={cn("text-fuchsia-400 font-bold tracking-widest flex items-center gap-2 text-sm sm:text-base", isAr ? "text-right justify-end" : "text-left justify-start")}>
-              <span>{isAr ? "بث تحديث جديد للمنصة" : "Broadcast Platform Update"}</span>
-              <Zap size={18} className="text-fuchsia-400 animate-pulse" />
-            </h3>
-            <p className={cn("text-[11px] text-gray-400 border-b border-fuchsia-950 pb-2", isAr ? "text-right" : "text-left")}>
+            <p className="text-xs text-gray-500 mt-4">
               {isAr
-                ? "سيظهر هذا التحديث لجميع المستخدمين في منتصف الشاشة ولن يتكرر بمجرد إغلاقه."
-                : "This update will pop up in the center screen for all users, only once."}
+                ? "الدعم والاقتراحات يعيشون بصفحة الدعم الخاصة — اللوحة هنا للتحكم والمراقبة."
+                : "Support & suggestions live on their own page — this panel is for control & monitoring."}
             </p>
-            <div className={cn("space-y-3", isAr ? "text-right" : "text-left")}>
-              <div>
-                <label className="text-fuchsia-300 text-xs font-bold block mb-1">
-                  {isAr ? "عنوان التحديث الرئيسي 🚀" : "Primary Update Title 🚀"}
-                </label>
-                <input
-                  type="text"
-                  value={updateTitle}
-                  onChange={(e) => setUpdateTitle(e.target.value)}
-                  placeholder={isAr ? "مثال: إضافة قسم تحدي الفضاء والمجلس المطور" : "e.g. Added Galactic Space Challenges"}
-                  className={cn("w-full bg-[#020308] border border-fuchsia-900/60 rounded p-2 text-fuchsia-200 focus:outline-none focus:border-fuchsia-500 text-xs font-sans placeholder-gray-600", isAr ? "text-right" : "text-left")}
-                />
-              </div>
-              <div>
-                <label className="text-fuchsia-300 text-xs font-bold block mb-1">
-                  {isAr ? "رقم الإصدار والترميز 🏷️" : "Version Number & Code 🏷️"}
-                </label>
-                <input
-                  type="text"
-                  value={updateVersion}
-                  onChange={(e) => setUpdateVersion(e.target.value)}
-                  placeholder={isAr ? "مثال: الإصدار الجديد v2.1.0" : "e.g. New Release v2.1.0"}
-                  className={cn("w-full bg-[#020308] border border-fuchsia-900/60 rounded p-2 text-fuchsia-200 focus:outline-none focus:border-fuchsia-500 text-xs font-sans placeholder-gray-600", isAr ? "text-right" : "text-left")}
-                />
-              </div>
-              <div>
-                <label className="text-fuchsia-300 text-xs font-bold block mb-1">
-                  {isAr ? "مميزات التحديث (كل ميزة بسطر جديد) ✨" : "Update Features (one per line) ✨"}
-                </label>
-                <textarea
-                  value={updateDescription}
-                  onChange={(e) => setUpdateDescription(e.target.value)}
-                  placeholder={isAr ? "مثال:\n• قمنا بحل مشكلة الإعجابات المزيفة بالنقاشات\n• أضفنا إمكانية حذف النقاشات والردود فوراً" : "e.g.\n• Added personal task lists\n• Built multi-lingual language support context"}
-                  className={cn("w-full bg-[#020308] border border-fuchsia-900/60 rounded p-2 text-fuchsia-200 focus:outline-none focus:border-fuchsia-500 text-xs font-sans min-h-[120px] leading-relaxed placeholder-gray-600", isAr ? "text-right" : "text-left")}
-                />
-              </div>
-              <button
-                onClick={handlePublishUpdate}
-                className="w-full bg-fuchsia-600/25 hover:bg-fuchsia-600 text-fuchsia-300 hover:text-white border border-fuchsia-500 py-2.5 rounded text-xs font-black transition-all shadow-[0_2px_12px_rgba(236,72,153,0.15)] hover:shadow-[0_4px_20px_rgba(236,72,153,0.35)] cursor-pointer"
-              >
-                {isAr ? "إطلاق ونشر مصفوفة التحديث 🌌" : "Publish & Launch Update Matrix 🌌"}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Global User Monitoring */}
-        <div className="lg:col-span-3 bg-[#050B14] border border-cyan-500/30 p-6 rounded-xl shadow-[0_0_30px_rgba(0,255,255,0.1)_inset] flex flex-col">
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-cyan-400 font-bold uppercase tracking-widest flex items-center gap-2">
-              <Crosshair size={18} /> {isAr ? "تتبع الطواقم النشطة" : "Active Personnel Tracking"}
-            </h3>
-            <div className="relative border border-cyan-500/50 rounded flex items-center">
-              <Search className="absolute left-2 w-4 h-4 text-cyan-500" />
-              <input
-                type="text"
-                placeholder={isAr ? "معرف التتبع أو الاسم..." : "Trace ID or Handle..."}
-                className="bg-[#020308] text-cyan-300 w-full pl-8 pr-2 py-1 text-sm focus:outline-none focus:shadow-[0_0_10px_rgba(0,255,255,0.5)] transition-all rounded"
-              />
-            </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 space-y-2 max-h-[460px]">
-            {users.map((u) => (
-              <div
-                key={u.uid}
-                className="bg-[#020308] border border-cyan-900 hover:border-cyan-500 transition-colors rounded p-3 flex items-center justify-between group"
-              >
-                <div className="flex items-center gap-4">
-                  <div className="relative">
-                    <img
-                      src={
-                        u.photoURL ||
-                        `https://api.dicebear.com/7.x/bottts/svg?seed=${u.uid}`
-                      }
-                      alt="Avatar"
-                      className="w-10 h-10 rounded border border-cyan-700 object-cover"
-                    />
-                    {Date.now() - (u.lastActiveTime || 0) < 300000 && (
-                      <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full animate-pulse shadow-[0_0_10px_lime]"></div>
-                    )}
-                  </div>
-                  <div>
-                    <div className="font-bold text-cyan-100 flex items-center gap-2">
-                      {u.displayName}
-                      <span className="text-[11px] px-1.5 py-0.5 border border-cyan-800 rounded bg-cyan-950 text-cyan-400">
-                        LVL {u.level}
-                      </span>
-                    </div>
-                    <div className="text-xs text-cyan-600 font-mono mt-1">
-                      {isAr ? "الحالة:" : "STATUS:"}{" "}
-                      <span className="text-cyan-400">
-                        {u.currentActivity || (isAr ? "خامل" : "IDLE")}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setEditingUser(u)}
-                    className="p-2 border border-blue-900 text-blue-500 hover:border-blue-400 hover:text-blue-300 hover:bg-blue-900/30 rounded transition-all"
-                    title={isAr ? "تعديل الصلاحيات" : "Modify Clearance"}
-                  >
-                    <Settings size={16} />
-                  </button>
-                  <button
-                    onClick={() => handleBanUser(u.uid, !!u.banned)}
-                    className={cn(
-                      "p-2 border rounded transition-all",
-                      u.banned
-                        ? "border-green-900 text-green-500 hover:bg-green-900/30"
-                        : "border-red-900 text-red-500 hover:bg-red-900/30 hover:border-red-500",
-                    )}
-                    title={u.banned ? (isAr ? "إعادة الوصول" : "Restore Access") : isAr ? "إلغاء الوصول" : "Revoke Access"}
-                  >
-                    {u.banned ? <Unlock size={16} /> : <Lock size={16} />}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* SIGNALS INTERCEPT (suggestions + support tickets) — temporarily removed from admin panel.
-        Signals Intercept card
-        <div className="bg-[#050B14] border border-cyan-500/30 p-6 rounded-xl shadow-[0_0_30px_rgba(0,255,255,0.1)_inset] lg:col-span-2">
-          <h3 className="text-cyan-400 font-bold uppercase tracking-widest mb-4 flex items-center gap-2">
-            <Radio size={18} /> Signals Intercept (Reports & Ideas)
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2">
-              <h4 className="text-[10px] text-orange-600 uppercase border-b border-orange-900 pb-1 mb-2 space-y-2">
-                Support Tickets
-              </h4>
-              {supportTickets.map((s) => (
-                <div
-                  key={s.id}
-                  className="bg-[#020308] border-l-2 border-l-orange-500 p-2 text-xs flex justify-between group"
-                >
-                  <div className="truncate pr-4 w-full">
-                    <span className="text-orange-300 font-bold block mb-1">
-                      {s.userName} ({s.userEmail})
-                    </span>
-                    <span className="text-cyan-300 block whitespace-pre-wrap leading-relaxed">
-                      {s.text}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() => handleDeleteDoc("support_tickets", s.id)}
-                    className="text-red-500 opacity-0 group-hover:opacity-100 transition-opacity ml-2 shrink-0"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                </div>
-              ))}
-              {supportTickets.length === 0 && (
-                <span className="text-xs text-orange-800">
-                  NO SUPPORT TICKETS
-                </span>
-              )}
-            </div>
-
-            <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2">
-              <h4 className="text-[10px] text-cyan-600 uppercase border-b border-cyan-900 pb-1 mb-2 space-y-2">
-                Suggestions Stream
-              </h4>
-              {suggestions.map((s) => (
-                <div
-                  key={s.id}
-                  className="bg-[#020308] border-l-2 border-l-yellow-500 p-2 text-xs flex flex-col gap-1 group"
-                >
-                  <div className="flex justify-between gap-2">
-                    <span className="text-cyan-300 break-words">{s.text}</span>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => {
-                          setReplySuggestionId(s.id);
-                          setSuggestionReplyText(s.reply || "");
-                        }}
-                        className="text-cyan-400 opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="Reply"
-                      >
-                        <MessageSquare size={12} />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteDoc("suggestions", s.id)}
-                        className="text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-                  </div>
-                  {replySuggestionId === s.id && (
-                    <div className="flex items-center gap-1.5 mt-1">
-                      <input
-                        type="text"
-                        value={suggestionReplyText}
-                        onChange={(e) => setSuggestionReplyText(e.target.value)}
-                        onKeyDown={(e) =>
-                          e.key === "Enter" && handleSuggestionReply(s.id)
-                        }
-                        placeholder="Reply..."
-                        className="flex-1 bg-[#0a1120] border border-cyan-800 rounded px-2 py-1 text-cyan-200 text-[11px] outline-none focus:border-cyan-500"
-                        dir="ltr"
-                      />
-                      <button
-                        onClick={() => handleSuggestionReply(s.id)}
-                        className="text-[10px] bg-cyan-600 hover:bg-cyan-500 text-white px-2 py-1 rounded font-bold"
-                      >
-                        OK
-                      </button>
-                    </div>
-                  )}
-                  {s.reply && (
-                    <div className="mt-1 pl-2 border-l-2 border-cyan-500 text-cyan-400">
-                      <span className="font-bold">ADMIN:</span> {s.reply}
-                    </div>
-                  )}
-                </div>
-              ))}
-              {suggestions.length === 0 && (
-                <span className="text-xs text-cyan-800">
-                  NO INCOMING SIGNALS
-                </span>
-              )}
-            </div>
-            <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2">
-              <h4 className="text-[10px] text-cyan-600 uppercase border-b border-cyan-900 pb-1 mb-2">
-                Hivemind Nexus (Discussions)
-              </h4>
-              {discussions.map((d) => (
-                <div
-                  key={d.id}
-                  className="bg-[#020308] border-l-2 border-l-blue-500 p-2 text-xs flex justify-between group"
-                >
-                  <span className="text-cyan-300 truncate pr-4">{d.title}</span>
-                  <button
-                    onClick={() => handleDeleteDoc("discussions", d.id)}
-                    className="text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                </div>
-              ))}
-              {discussions.length === 0 && (
-                <span className="text-xs text-cyan-800">
-                  NO INCOMING SIGNALS
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-*/}
-
-        {/* Error Queue — الفلتر المركزي للأخطاء (حل سريع دونك ما تغوص بالتفاصيل) */}
-        <div className="bg-[#050B14] border border-amber-500/30 p-6 rounded-xl shadow-[0_0_30px_rgba(255,150,0,0.08)_inset] lg:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2">
-              <h3 className="text-amber-400 font-bold uppercase tracking-widest flex items-center gap-2">
-                <AlertTriangle size={18} /> {isAr ? "فلتر الأخطاء المركزي" : "Central Error Queue"}
+          {/* Recent errors preview */}
+          <div className={adminCard}>
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <h3 className="text-lg font-black font-display text-white flex items-center gap-2">
+                <AlertTriangle size={18} className="text-amber-400" />
+                {isAr ? "أحدث الأخطاء" : "Latest Errors"}
               </h3>
-              <span className="text-[9px] text-amber-300/60 border border-amber-500/30 rounded px-1.5 py-0.5">
-                {isAr ? "متجمعات + عدّادات" : "aggregated"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="flex gap-1">
-                {(["critical", "high", "medium", "low"] as const).map((sev) => {
-                  if (!queue.some((e) => e.severity === sev)) return null;
-                  const colors: Record<string, string> = {
-                    critical: "bg-red-500/20 text-red-300 border-red-500/40",
-                    high: "bg-orange-500/20 text-orange-300 border-orange-500/40",
-                    medium: "bg-yellow-500/20 text-yellow-300 border-yellow-500/40",
-                    low: "bg-sky-500/20 text-sky-300 border-sky-500/40",
-                  };
-                  return (
-                    <span key={sev} className={`text-[9px] px-1.5 py-0.5 rounded border font-bold ${colors[sev]}`}>
-                      {sev} {queue.filter((e) => e.severity === sev).length}
-                    </span>
-                  );
-                })}
-              </div>
               <button
-                onClick={() => {
-                  clearQueue();
-                  showToast("تم مسح فلتر الأخطاء", "success");
-                }}
-                disabled={queue.length === 0}
-                className="text-[10px] bg-red-600 hover:bg-red-500 text-white px-2 py-1 rounded font-bold transition-colors disabled:opacity-30"
+                type="button"
+                onClick={() => setSection("system")}
+                className="text-xs font-bold text-indigo-300 hover:text-indigo-200"
               >
-                {isAr ? "مسح الفلتر" : "Clear"}
-              </button>
-              <button
-                onClick={() => downloadQueue()}
-                disabled={queue.length === 0}
-                className="text-[10px] bg-sky-600 hover:bg-sky-500 text-white px-2 py-1 rounded font-bold transition-colors disabled:opacity-30"
-              >
-                {isAr ? "تنزيل تقرير" : "Download"}
-              </button>
-              <button
-                onClick={() => {
-                  const next = !errorNotify;
-                  const ok = setErrorNotificationsEnabled(next);
-                  if (ok) {
-                    setErrorNotify(next);
-                    showToast(
-                      next
-                        ? "سأصلك إشعار فوري عند أي خطأ حرج/عالٍ"
-                        : "أُطفئت إشعارات الأخطاء",
-                      "success",
-                    );
-                  }
-                }}
-                className={`text-[10px] px-2 py-1 rounded font-bold transition-colors ${
-                  errorNotify
-                    ? "bg-emerald-600 hover:bg-emerald-500 text-white"
-                    : "bg-gray-700 hover:bg-gray-600 text-gray-200"
-                }`}
-              >
-                {errorNotify
-                  ? (isAr ? "🔔 الإشعارات مفعّلة" : "🔔 Notifications ON")
-                  : (isAr ? "🔕 فعّل الإشعارات" : "🔕 Enable alerts")}
+                {isAr ? "عرض الكل" : "View all"}
               </button>
             </div>
-          </div>
-
-          <div className="space-y-2 max-h-96 overflow-y-auto custom-scrollbar pr-1">
-            {queue.length === 0 && (
-              <div className="text-center py-8">
-                <Shield size={28} className="mx-auto mb-2 text-emerald-500" />
-                <p className="text-emerald-400 text-xs font-bold">
-                  {isAr ? "الفلتر نظيف. كل شيء تحت السيطرة 🚀" : "Queue is clean. All under control 🚀"}
-                </p>
-              </div>
-            )}
-            {queue.map((e) => (
-              <div
-                key={e.id}
-                className={`bg-[#020308] border p-3 text-xs group ${
-                  e.dismissed ? "opacity-40 border-gray-800" : "border-amber-900/40"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <button
-                    onClick={() => setExpandedErrorId(expandedErrorId === e.id ? null : e.id)}
-                    className="text-left flex-1 min-w-0"
-                  >
-                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span
-                        className={`text-[9px] uppercase px-1.5 py-0.5 rounded font-bold ${
-                          e.severity === "critical"
-                            ? "bg-red-500/25 text-red-300"
-                            : e.severity === "high"
-                              ? "bg-orange-500/25 text-orange-300"
-                              : e.severity === "medium"
-                                ? "bg-yellow-500/20 text-yellow-300"
-                                : "bg-sky-500/20 text-sky-300"
-                        }`}
-                      >
-                        {e.severity}
-                      </span>
-                      <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
-                        {e.source}
-                      </span>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300 font-bold">
-                        ×{e.count}
-                      </span>
-                      <span className="text-[9px] text-gray-500">
-                        {formatErrorTime(e.lastAt)}
-                      </span>
-                      {e.dismissed && (
-                        <span className="text-[9px] text-gray-500">({isAr ? "مخفِ" : "dismissed"})</span>
-                      )}
-                    </div>
-                    <div className="text-amber-100 break-words leading-relaxed" dir="ltr">
-                      {e.message}
-                    </div>
-                  </button>
-                  <button
-                    onClick={() => dismissError(e.id)}
-                    className="text-gray-500 hover:text-amber-300 shrink-0 mt-1"
-                    title={isAr ? "إخفاء" : "Dismiss"}
-                  >
-                    <Eye size={13} />
-                  </button>
-                </div>
-                {expandedErrorId === e.id && (
-                  <div className="mt-2 pt-2 border-t border-amber-900/40 space-y-1">
-                    {e.stack && (
-                      <pre
-                        className="mt-1 p-2 bg-black/40 rounded text-[9px] text-orange-300 overflow-x-auto whitespace-pre-wrap max-h-40 overflow-y-auto custom-scrollbar"
-                        dir="ltr"
-                      >
-                        {e.stack}
-                      </pre>
-                    )}
-                    {e.context && (
-                      <pre className="text-[9px] text-gray-500 overflow-x-auto whitespace-pre-wrap" dir="ltr">
-                        {JSON.stringify(e.context, null, 2)}
-                      </pre>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* كاميرا الجلسة — شريط واحد يرصد كل ما عمله المستخدم */}
-        <div className="bg-[#050B14] border border-cyan-500/30 p-6 rounded-xl shadow-[0_0_30px_rgba(0,255,255,0.06)_inset] lg:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2">
-              <h3 className="text-cyan-400 font-bold uppercase tracking-widest flex items-center gap-2">
-                <Video size={18} /> {isAr ? "كاميرا الجلسة (الإثبات)" : "Session Camera"}
-              </h3>
-              <span className="text-[9px] text-cyan-300/60 border border-cyan-500/30 rounded px-1.5 py-0.5">
-                {isAr ? "آخر ما صار بالموقع" : "recent actions"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] text-cyan-300/60">
-                {sessionEvts.length} {isAr ? "حدث" : "events"}
-              </span>
-              <button
-                onClick={() => {
-                  clearSessionTape();
-                  showToast("تم مسح شريط الكاميرا", "success");
-                }}
-                disabled={sessionEvts.length === 0}
-                className="text-[10px] bg-gray-700 hover:bg-gray-600 text-gray-200 px-2 py-1 rounded font-bold transition-colors disabled:opacity-30"
-              >
-                {isAr ? "مسح الشريط" : "Clear"}
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-1.5 max-h-80 overflow-y-auto custom-scrollbar pr-1">
-            {sessionEvts.length === 0 && (
-              <div className="text-center py-8">
-                <Eye size={26} className="mx-auto mb-2 text-cyan-500" />
-                <p className="text-cyan-400/80 text-xs font-bold">
-                  {isAr
-                    ? "الشريط فاضي حالياً — أي كبسة أو تنقل أو تنبيه رح يُسجّل لحظياً."
-                    : "Tape is empty — clicks, navigation and warnings will be recorded live."}
-                </p>
-              </div>
-            )}
-            {[...sessionEvts].reverse().map((ev, i) => (
-              <div
-                key={`${ev.at}-${i}`}
-                className="flex items-start gap-2 bg-[#020308] border border-cyan-900/30 p-2 text-[11px] group"
-              >
-                <span className="text-[9px] text-gray-500 mt-0.5 shrink-0 tabular-nums">
-                  {formatErrorTime(ev.at)}
-                </span>
-                <span
-                  className={`text-[9px] uppercase px-1.5 py-0.5 rounded shrink-0 font-bold ${
-                    ev.kind === "click"
-                      ? "bg-cyan-500/20 text-cyan-300"
-                      : ev.kind === "console"
-                        ? "bg-amber-500/20 text-amber-300"
-                        : ev.kind === "key"
-                          ? "bg-indigo-500/20 text-indigo-300"
-                          : "bg-gray-600/20 text-gray-300"
-                  }`}
-                >
-                  {ev.kind}
-                </span>
-                <span className="text-gray-300 break-words leading-relaxed" dir="auto">
-                  {ev.detail}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Error Log — كاميرا الأمان للتطبيق */}
-        <div className="bg-[#050B14] border border-red-500/30 p-6 rounded-xl shadow-[0_0_30px_rgba(255,0,0,0.1)_inset] lg:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h3 className="text-red-400 font-bold uppercase tracking-widest flex items-center gap-2">
-              <AlertTriangle size={18} /> {isAr ? "سجل الأخطاء" : "Error Log"}
-            </h3>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] text-red-300/60">
-                {errorLogs.length} {isAr ? "خطأ مسجّل" : "errors"}
-              </span>
-              <button
-                onClick={() => window.location.reload()}
-                className="text-[10px] bg-red-600/30 hover:bg-red-500/40 text-red-200 px-2 py-1 rounded font-bold transition-colors"
-              >
-                {isAr ? "تحديث" : "Refresh"}
-              </button>
-              <button
-                onClick={handleClearErrorLog}
-                disabled={errorLogs.length === 0}
-                className="text-[10px] bg-red-600 hover:bg-red-500 text-white px-2 py-1 rounded font-bold transition-colors disabled:opacity-30"
-              >
-                {isAr ? "مسح السجل" : "Clear"}
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-2 max-h-96 overflow-y-auto custom-scrollbar pr-1">
-            {errorLogs.length === 0 && (
-              <div className="text-center py-8">
-                <Shield size={28} className="mx-auto mb-2 text-emerald-500" />
-                <p className="text-emerald-400 text-xs font-bold">
-                  {isAr ? "لا أخطاء مسجّلة. النظام يعمل بسلاسة 🚀" : "No errors logged. System running smooth 🚀"}
-                </p>
-              </div>
-            )}
-            {errorLogs.map((err) => (
-              <div
-                key={err.id}
-                className="bg-[#020308] border border-red-900/40 p-3 text-xs group"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <button
-                    onClick={() =>
-                      setExpandedErrorId(expandedErrorId === err.id ? null : err.id)
-                    }
-                    className="text-left flex-1 min-w-0"
-                  >
-                    <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 font-bold">
+            {errorLogs.length === 0 ? (
+              <p className="text-sm text-emerald-400 font-bold text-center py-6">
+                {isAr ? "لا أخطاء مسجّلة. النظام يعمل بسلاسة" : "No errors logged. System running smooth"}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {errorLogs.slice(0, 5).map((err) => (
+                  <div key={err.id} className="flex items-start justify-between gap-3 bg-black/30 border border-red-500/20 rounded-xl p-3">
+                    <div className="min-w-0">
+                      <span className="inline-block text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 font-bold mb-1">
                         {err.source || "unknown"}
                       </span>
-                      {err.count > 1 && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300 font-bold">
-                          ×{err.count}
-                        </span>
-                      )}
-                      <span className="text-[9px] text-gray-500">
-                        {formatErrorTime(err.ts)}
-                      </span>
-                      {err.userName && (
-                        <span className="text-[9px] text-cyan-500 truncate">
-                          {err.userName}
-                        </span>
-                      )}
+                      <p className="text-xs text-red-100 break-words leading-relaxed" dir="ltr">{err.message}</p>
                     </div>
-                    <div className="text-red-200 break-words leading-relaxed" dir="ltr">
-                      {err.message}
-                    </div>
-                  </button>
-                  <button
-                    onClick={() => handleDeleteDoc("errors", err.id)}
-                    className="text-red-500 hover:text-red-400 shrink-0 mt-1"
-                    title={isAr ? "حذف" : "Delete"}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-                {expandedErrorId === err.id && (
-                  <div className="mt-2 pt-2 border-t border-red-900/40 space-y-1">
-                    {err.url && (
-                      <div className="text-[9px] text-gray-500 truncate" dir="ltr">
-                        {err.url}
-                      </div>
-                    )}
-                    {err.uid && (
-                      <div className="text-[9px] text-gray-500 truncate" dir="ltr">
-                        uid: {err.uid}
-                      </div>
-                    )}
-                    {err.stack && (
-                      <pre
-                        className="mt-1 p-2 bg-black/40 rounded text-[9px] text-orange-300 overflow-x-auto whitespace-pre-wrap max-h-40 overflow-y-auto custom-scrollbar"
-                        dir="ltr"
-                      >
-                        {err.stack}
-                      </pre>
-                    )}
-                    {err.context && (
-                      <pre
-                        className="mt-1 p-2 bg-black/40 rounded text-[9px] text-cyan-300 overflow-x-auto whitespace-pre-wrap max-h-40 overflow-y-auto custom-scrollbar"
-                        dir="ltr"
-                      >
-                        {JSON.stringify(err.context, null, 2)}
-                      </pre>
-                    )}
+                    <span className="text-[10px] text-gray-500 shrink-0">{formatErrorTime(err.ts)}</span>
                   </div>
-                )}
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Media Surveillance */}
-        <div className="bg-[#050B14] border border-cyan-500/30 p-6 rounded-xl shadow-[0_0_30px_rgba(0,255,255,0.1)_inset]">
-          <h3 className="text-cyan-400 font-bold uppercase tracking-widest mb-4 flex items-center gap-2">
-            <Eye size={18} /> {isAr ? "مراقبة الوسائط" : "Media Surveillance"}
-          </h3>
-          <div className="grid grid-cols-3 gap-2 h-60 overflow-y-auto custom-scrollbar pr-1">
-            {exhibitions.map((ex) => (
-              <div
-                key={ex.id}
-                className="relative group aspect-square border border-cyan-900 overflow-hidden rounded"
-              >
-                <img
-                  src={ex.url || undefined}
-                  alt="Media"
-                  className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity"
-                  referrerPolicy="no-referrer"
-                />
-                <div className="absolute inset-0 bg-transparent border-2 border-transparent group-hover:border-cyan-400 pointer-events-none transition-all rounded"></div>
-                <button
-                  onClick={() => handleDeleteDoc("exhibitions", ex.id)}
-                  className="absolute top-1 right-1 bg-red-900/80 text-white p-1 rounded opacity-0 group-hover:opacity-100"
-                >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
-            {exhibitions.length === 0 && (
-              <span className="text-xs text-cyan-800 col-span-3">
-                {isAr ? "لا يوجد وسائط" : "NO MEDIA DETECTED"}
-              </span>
             )}
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Editor Modal */}
+      {section === "users" && (
+        <div className={adminCard}>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h3 className="text-lg font-black font-display text-white flex items-center gap-2">
+              <Users size={18} className="text-indigo-300" />
+              {isAr ? "المستخدمون" : "Users"}
+              <span className="text-xs text-gray-500 font-sans">({visibleUsers.length})</span>
+            </h3>
+            <div className="relative w-full sm:w-72">
+              <Search size={16} className="absolute top-1/2 -translate-y-1/2 start-3 text-gray-500 pointer-events-none" />
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder={isAr ? "ابحث بالاسم أو المعرف..." : "Search by name or id..."}
+                className={cn(adminInput, "ps-9 py-2.5")}
+                aria-label={isAr ? "بحث المستخدمين" : "Search users"}
+              />
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[680px]">
+              <thead>
+                <tr className="text-start text-gray-500 text-xs border-b border-white/10">
+                  <th scope="col" className="py-2.5 px-3 text-start font-bold">{isAr ? "المستخدم" : "User"}</th>
+                  <th scope="col" className="py-2.5 px-3 text-start font-bold">{isAr ? "المستوى" : "Level"}</th>
+                  <th scope="col" className="py-2.5 px-3 text-start font-bold">XP</th>
+                  <th scope="col" className="py-2.5 px-3 text-start font-bold">{isAr ? "الحالة" : "Status"}</th>
+                  <th scope="col" className="py-2.5 px-3 text-start font-bold">{isAr ? "إجراءات" : "Actions"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleUsers.map((u) => {
+                  const online = Date.now() - (u.lastActiveTime || 0) < 300000;
+                  const banned = !!(u as any).banned;
+                  return (
+                    <tr key={u.uid} className="border-b border-white/5 hover:bg-white/[0.03] transition-colors">
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="relative shrink-0">
+                            <img
+                              src={u.photoURL || "https://api.dicebear.com/7.x/bottts/svg?seed=" + u.uid}
+                              alt=""
+                              className="w-10 h-10 rounded-full border border-white/15 object-cover"
+                              referrerPolicy="no-referrer"
+                            />
+                            {online && <span className="absolute bottom-0 end-0 w-2.5 h-2.5 bg-emerald-400 rounded-full border-2 border-[#080b1a]" />}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-bold text-white truncate flex items-center gap-2">
+                              {u.displayName}
+                              {u.role === "admin" && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-fuchsia-500/20 border border-fuchsia-400/30 text-fuchsia-300 font-bold shrink-0">
+                                  {isAr ? "أدمن" : "ADMIN"}
+                                </span>
+                              )}
+                              {banned && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/20 border border-red-400/30 text-red-300 font-bold shrink-0">
+                                  {isAr ? "محظور" : "BANNED"}
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-[11px] text-gray-500 truncate">
+                              {u.currentActivity || (online ? (isAr ? "متصل الآن" : "Online") : isAr ? "خامل" : "Idle")}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-gray-200 font-bold">LVL {u.level ?? 1}</td>
+                      <td className="py-3 px-3 text-gray-300 tabular-nums">{(u.xp || 0).toLocaleString()}</td>
+                      <td className="py-3 px-3">
+                        <span className={cn("text-[11px] font-bold px-2 py-1 rounded-full border", online ? "text-emerald-300 bg-emerald-500/10 border-emerald-400/30" : "text-gray-400 bg-white/5 border-white/10")}>
+                          {online ? (isAr ? "متصل" : "Online") : (isAr ? "غير متصل" : "Offline")}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-2">
+                          {onSelectUser && (
+                            <button
+                              type="button"
+                              onClick={() => onSelectUser(u.uid)}
+                              title={isAr ? "عرض البروفايل" : "View profile"}
+                              aria-label={isAr ? "عرض البروفايل" : "View profile"}
+                              className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10 hover:text-white transition-all min-w-[40px] min-h-[40px] flex items-center justify-center cursor-pointer"
+                            >
+                              <Eye size={16} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setEditingUser(u)}
+                            title={isAr ? "تعديل المستخدم" : "Edit user"}
+                            aria-label={isAr ? "تعديل المستخدم" : "Edit user"}
+                            className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 hover:bg-indigo-500/25 transition-all min-w-[40px] min-h-[40px] flex items-center justify-center cursor-pointer"
+                          >
+                            <Settings size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleBanUser(u.uid, banned)}
+                            title={banned ? (isAr ? "فك الحظر" : "Unban") : (isAr ? "حظر المستخدم" : "Ban user")}
+                            aria-label={banned ? (isAr ? "فك الحظر" : "Unban") : (isAr ? "حظر المستخدم" : "Ban user")}
+                            className={cn(
+                              "p-2.5 rounded-xl border transition-all min-w-[40px] min-h-[40px] flex items-center justify-center cursor-pointer",
+                              banned
+                                ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/25"
+                                : "bg-red-500/10 border-red-400/30 text-red-300 hover:bg-red-500/20"
+                            )}
+                          >
+                            {banned ? <Unlock size={16} /> : <Lock size={16} />}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {visibleUsers.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-sm text-gray-500">
+                      {isAr ? "لا مستخدمين مطابقين للبحث" : "No users match the search"}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          {users.length >= 100 && (
+            <p className="text-[11px] text-gray-500 mt-3">
+              {isAr ? "يعرض أحدث ١٠٠ مستخدم فقط — ابحث للوصول لغيرهم." : "Showing the latest 100 users — search to find others."}
+            </p>
+          )}
+        </div>
+      )}
+
+      {section === "broadcast" && (
+        <div className="space-y-6">
+          <div className={adminCard}>
+            <h3 className="text-lg font-black font-display text-white flex items-center gap-2 mb-2">
+              <Radio size={18} className="text-amber-300" />
+              {isAr ? "إعلان عام وتنبيه طارئ" : "Announcement & Emergency Alert"}
+            </h3>
+            <p className="text-xs text-gray-500 mb-4">
+              {isAr
+                ? "الإعلان العادي يصل بمنطقة الإشعارات. التنبيه الطارئ يقاطع شاشة الجميع فورًا لمدة ١٠ دقائق."
+                : "A normal announcement lands in notifications. An emergency alert interrupts everyone's screen for 10 minutes."}
+            </p>
+            <textarea
+              value={announcementText}
+              onChange={(e) => setAnnouncementText(e.target.value)}
+              placeholder={isAr ? "اكتب الرسالة..." : "Write the message..."}
+              className={cn(adminInput, "min-h-[90px] resize-y mb-4")}
+              aria-label={isAr ? "نص الرسالة" : "Message text"}
+            />
+            <div className="flex flex-wrap gap-3">
+              <button type="button" onClick={handleSendAnnouncement} className={adminPrimaryBtn}>
+                <Radio size={16} /> {isAr ? "إرسال إعلان للجميع" : "Send announcement"}
+              </button>
+              <button
+                type="button"
+                onClick={handleEmergencyAlert}
+                className="px-5 py-2.5 rounded-xl font-bold text-sm bg-red-500/15 border border-red-400/40 text-red-300 hover:bg-red-500/25 transition-all inline-flex items-center gap-2 min-h-[44px]"
+              >
+                <AlertTriangle size={16} /> {isAr ? "إطلاق تنبيه طارئ" : "Trigger emergency alert"}
+              </button>
+            </div>
+          </div>
+
+          <div className={adminCard}>
+            <h3 className="text-lg font-black font-display text-white flex items-center gap-2 mb-2">
+              <Zap size={18} className="text-fuchsia-300" />
+              {isAr ? "نشر تحديث للمنصة" : "Publish Platform Update"}
+            </h3>
+            <p className="text-xs text-gray-500 mb-4">
+              {isAr
+                ? "سيظهر هذا التحديث لجميع المستخدمين في منتصف الشاشة، ولن يتكرر بمجرد إغلاقه."
+                : "This update pops up for all users once, in the center of the screen."}
+            </p>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-update-title">
+                  {isAr ? "عنوان التحديث" : "Update title"}
+                </label>
+                <input id="admin-update-title" type="text" value={updateTitle} onChange={(e) => setUpdateTitle(e.target.value)} placeholder={isAr ? "مثال: إضافة قسم جديد" : "e.g. New section added"} className={adminInput} />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-update-version">
+                  {isAr ? "رقم الإصدار" : "Version"}
+                </label>
+                <input id="admin-update-version" type="text" value={updateVersion} onChange={(e) => setUpdateVersion(e.target.value)} placeholder={isAr ? "مثال: الإصدار الجديد v2.1.0" : "e.g. New release v2.1.0"} className={adminInput} />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-update-desc">
+                  {isAr ? "مميزات التحديث (كل ميزة بسطر جديد)" : "Features (one per line)"}
+                </label>
+                <textarea id="admin-update-desc" value={updateDescription} onChange={(e) => setUpdateDescription(e.target.value)} placeholder={isAr ? "مثال:\n• أصلحنا مشكلة كذا\n• أضفنا ميزة كذا" : "e.g.\n• Fixed issue X\n• Added feature Y"} className={cn(adminInput, "min-h-[120px] leading-relaxed resize-y")} />
+              </div>
+              <button type="button" onClick={handlePublishUpdate} className={adminPrimaryBtn}>
+                <Zap size={16} /> {isAr ? "نشر التحديث للجميع" : "Publish update"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {section === "system" && (
+        <div className="space-y-6">
+          {/* Central error queue */}
+          <div className={adminCard}>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h3 className="text-lg font-black font-display text-white flex items-center gap-2">
+                <AlertTriangle size={18} className="text-amber-400" />
+                {isAr ? "فلتر الأخطاء المركزي" : "Central Error Queue"}
+                {queue.length > 0 && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 font-bold">
+                    {queue.length}
+                  </span>
+                )}
+              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                {(["critical", "high", "medium", "low"] as const).map((sev) =>
+                  queue.some((e) => e.severity === sev) ? (
+                    <span key={sev} className={cn("text-[10px] px-2 py-1 rounded-full border font-bold", severityChip[sev])}>
+                      {sev} {queue.filter((e) => e.severity === sev).length}
+                    </span>
+                  ) : null
+                )}
+                <button
+                  type="button"
+                  onClick={() => { clearQueue(); showToast("تم مسح فلتر الأخطاء", "success"); }}
+                  disabled={queue.length === 0}
+                  className="text-[11px] font-bold px-3 py-2 rounded-lg bg-red-500/15 border border-red-400/30 text-red-300 hover:bg-red-500/25 transition-colors disabled:opacity-30 min-h-[36px]"
+                >
+                  {isAr ? "مسح الفلتر" : "Clear filter"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadQueue()}
+                  disabled={queue.length === 0}
+                  className="text-[11px] font-bold px-3 py-2 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-300 hover:bg-sky-500/25 transition-colors disabled:opacity-30 min-h-[36px]"
+                >
+                  {isAr ? "تنزيل تقرير" : "Download report"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !errorNotify;
+                    const ok = setErrorNotificationsEnabled(next);
+                    if (ok) {
+                      setErrorNotify(next);
+                      showToast(next ? "سأصلك إشعار فوري عند أي خطأ حرج/عالٍ" : "أُطفئت إشعارات الأخطاء", "success");
+                    }
+                  }}
+                  className={cn(
+                    "text-[11px] font-bold px-3 py-2 rounded-lg border transition-colors min-h-[36px]",
+                    errorNotify
+                      ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-200"
+                      : "bg-white/5 border-white/10 text-gray-300 hover:bg-white/10"
+                  )}
+                >
+                  {errorNotify ? (isAr ? "الإشعارات مفعّلة" : "Notifications ON") : (isAr ? "فعّل إشعارات الأخطاء" : "Enable error alerts")}
+                </button>
+              </div>
+            </div>
+            <div className="space-y-2 max-h-96 overflow-y-auto custom-scrollbar">
+              {queue.length === 0 ? (
+                <p className="text-center py-8 text-sm font-bold text-emerald-400">
+                  {isAr ? "الفلتر نظيف — كل شيء تحت السيطرة" : "Queue is clean — all under control"}
+                </p>
+              ) : (
+                queue.map((e) => (
+                  <div key={e.id} className={cn("bg-black/30 border rounded-xl p-3", e.dismissed ? "opacity-40 border-white/10" : "border-amber-400/20")}>
+                    <div className="flex items-start justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedErrorId(expandedErrorId === e.id ? null : e.id)}
+                        className="flex-1 min-w-0 text-start cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2 flex-wrap mb-1">
+                          <span className={cn("text-[10px] uppercase px-1.5 py-0.5 rounded font-bold border", severityChip[e.severity] || severityChip.low)}>{e.severity}</span>
+                          <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-gray-300 font-bold">{e.source}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300 font-bold">×{e.count}</span>
+                          <span className="text-[10px] text-gray-500">{formatErrorTime(e.lastAt)}</span>
+                          {e.dismissed && <span className="text-[10px] text-gray-500">({isAr ? "مخفِ" : "dismissed"})</span>}
+                        </span>
+                        <span className="block text-xs text-amber-50 break-words leading-relaxed" dir="ltr">{e.message}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => dismissError(e.id)}
+                        title={isAr ? "إخفاء" : "Dismiss"}
+                        aria-label={isAr ? "إخفاء" : "Dismiss"}
+                        className="p-2 rounded-lg text-gray-500 hover:text-amber-300 hover:bg-white/5 shrink-0 transition-colors cursor-pointer"
+                      >
+                        <Eye size={14} />
+                      </button>
+                    </div>
+                    {expandedErrorId === e.id && (
+                      <div className="mt-2 pt-2 border-t border-white/10 space-y-1">
+                        {e.stack && (
+                          <pre className="p-2 bg-black/50 rounded-lg text-[10px] text-orange-300 overflow-x-auto whitespace-pre-wrap max-h-40 overflow-y-auto custom-scrollbar" dir="ltr">{e.stack}</pre>
+                        )}
+                        {e.context && (
+                          <pre className="text-[10px] text-gray-400 overflow-x-auto whitespace-pre-wrap" dir="ltr">{JSON.stringify(e.context, null, 2)}</pre>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Session tape (this browser) */}
+          <div className={adminCard}>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h3 className="text-lg font-black font-display text-white flex items-center gap-2">
+                <Video size={18} className="text-cyan-300" />
+                {isAr ? "شريط الجلسة — هذا المتصفح" : "Session Tape — This Browser"}
+              </h3>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-gray-500">{sessionEvts.length} {isAr ? "حدث" : "events"}</span>
+                <button
+                  type="button"
+                  onClick={() => { clearSessionTape(); showToast("تم مسح شريط الجلسة", "success"); }}
+                  disabled={sessionEvts.length === 0}
+                  className="text-[11px] font-bold px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10 transition-colors disabled:opacity-30 min-h-[36px]"
+                >
+                  {isAr ? "مسح الشريط" : "Clear tape"}
+                </button>
+              </div>
+            </div>
+            <p className="text-[11px] text-gray-500 mb-3">
+              {isAr
+                ? "يسجّل أحداث متصفحك الحالي (نقرات وتنقّل وتنبيهات) — ليس تتبعًا لمستخدمين آخرين."
+                : "Records this browser's events (clicks, navigation, warnings) — not other users."}
+            </p>
+            <div className="space-y-1.5 max-h-80 overflow-y-auto custom-scrollbar">
+              {sessionEvts.length === 0 ? (
+                <p className="text-center py-8 text-xs font-bold text-gray-400">
+                  {isAr ? "الشريط فاضي حاليًا — أي كبسة أو تنقل أو تنبيه رح يُسجّل لحظيًا." : "Tape is empty — clicks, navigation and warnings will be recorded live."}
+                </p>
+              ) : (
+                [...sessionEvts].reverse().map((ev, i) => (
+                  <div key={String(ev.at) + "-" + i} className="flex items-start gap-2 bg-black/30 border border-white/5 rounded-lg p-2 text-[11px]">
+                    <span className="text-[10px] text-gray-500 mt-0.5 shrink-0 tabular-nums">{formatErrorTime(ev.at)}</span>
+                    <span className={cn("text-[10px] uppercase px-1.5 py-0.5 rounded shrink-0 font-bold", tapeKindChip[ev.kind] || "bg-gray-600/20 text-gray-300")}>{ev.kind}</span>
+                    <span className="text-gray-300 break-words leading-relaxed" dir="auto">{ev.detail}</span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Error log */}
+          <div className={adminCard}>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h3 className="text-lg font-black font-display text-white flex items-center gap-2">
+                <AlertTriangle size={18} className="text-red-400" />
+                {isAr ? "سجل الأخطاء" : "Error Log"}
+              </h3>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-gray-500">{errorLogs.length} {isAr ? "خطأ مسجّل" : "logged"}</span>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="text-[11px] font-bold px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-gray-300 hover:bg-white/10 transition-colors min-h-[36px]"
+                >
+                  {isAr ? "تحديث" : "Refresh"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearErrorLog}
+                  disabled={errorLogs.length === 0}
+                  className="text-[11px] font-bold px-3 py-2 rounded-lg bg-red-500/15 border border-red-400/30 text-red-300 hover:bg-red-500/25 transition-colors disabled:opacity-30 min-h-[36px]"
+                >
+                  {isAr ? "مسح السجل" : "Clear log"}
+                </button>
+              </div>
+            </div>
+            <div className="space-y-2 max-h-96 overflow-y-auto custom-scrollbar">
+              {errorLogs.length === 0 ? (
+                <p className="text-center py-8 text-sm font-bold text-emerald-400">
+                  {isAr ? "لا أخطاء مسجّلة — النظام يعمل بسلاسة" : "No errors logged — system running smooth"}
+                </p>
+              ) : (
+                errorLogs.map((err) => (
+                  <div key={err.id} className="bg-black/30 border border-red-500/20 rounded-xl p-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedErrorId(expandedErrorId === err.id ? null : err.id)}
+                        className="flex-1 min-w-0 text-start cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2 flex-wrap mb-1">
+                          <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 font-bold">{err.source || "unknown"}</span>
+                          {err.count > 1 && <span className="text-[10px] px-1.5 py-0.5 rounded bg-yellow-500/20 text-yellow-300 font-bold">×{err.count}</span>}
+                          <span className="text-[10px] text-gray-500">{formatErrorTime(err.ts)}</span>
+                          {err.userName && <span className="text-[10px] text-cyan-400 truncate">{err.userName}</span>}
+                        </span>
+                        <span className="block text-xs text-red-100 break-words leading-relaxed" dir="ltr">{err.message}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDoc("errors", err.id)}
+                        title={isAr ? "حذف" : "Delete"}
+                        aria-label={isAr ? "حذف" : "Delete"}
+                        className="p-2 rounded-lg text-red-400 hover:bg-red-500/15 shrink-0 transition-colors cursor-pointer"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                    {expandedErrorId === err.id && (
+                      <div className="mt-2 pt-2 border-t border-white/10 space-y-1">
+                        {err.url && <div className="text-[10px] text-gray-500 truncate" dir="ltr">{err.url}</div>}
+                        {err.uid && <div className="text-[10px] text-gray-500 truncate" dir="ltr">uid: {err.uid}</div>}
+                        {err.stack && (
+                          <pre className="p-2 bg-black/50 rounded-lg text-[10px] text-orange-300 overflow-x-auto whitespace-pre-wrap max-h-40 overflow-y-auto custom-scrollbar" dir="ltr">{err.stack}</pre>
+                        )}
+                        {err.context && (
+                          <pre className="p-2 bg-black/50 rounded-lg text-[10px] text-cyan-300 overflow-x-auto whitespace-pre-wrap max-h-40 overflow-y-auto custom-scrollbar" dir="ltr">{JSON.stringify(err.context, null, 2)}</pre>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Content moderation */}
+          <div className={adminCard}>
+            <h3 className="text-lg font-black font-display text-white flex items-center gap-2 mb-4">
+              <Eye size={18} className="text-indigo-300" />
+              {isAr ? "إشراف المحتوى" : "Content Moderation"}
+            </h3>
+            <h4 className="text-sm font-bold text-gray-200 mb-2 flex items-center gap-2">
+              <ImageIcon size={15} className="text-fuchsia-300" />
+              {isAr ? "صور المعرض" : "Gallery media"} ({exhibitions.length})
+            </h4>
+            {exhibitions.length === 0 ? (
+              <p className="text-xs text-gray-500 mb-5">{isAr ? "لا وسائط حاليًا" : "No media yet"}</p>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2 mb-5 max-h-72 overflow-y-auto custom-scrollbar">
+                {exhibitions.map((ex) => (
+                  <div key={ex.id} className="relative group aspect-square overflow-hidden rounded-xl border border-white/10 bg-black">
+                    <img src={ex.url || undefined} alt="" className="w-full h-full object-cover opacity-70 group-hover:opacity-100 transition-opacity" referrerPolicy="no-referrer" />
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteDoc("exhibitions", ex.id)}
+                      title={isAr ? "حذف" : "Delete"}
+                      aria-label={isAr ? "حذف" : "Delete"}
+                      className="absolute top-1.5 end-1.5 bg-red-900/85 hover:bg-red-700 text-white p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <h4 className="text-sm font-bold text-gray-200 mb-2 flex items-center gap-2">
+              <MessageCircle size={15} className="text-sky-300" />
+              {isAr ? "النقاشات" : "Discussions"} ({discussions.length})
+            </h4>
+            {discussions.length === 0 ? (
+              <p className="text-xs text-gray-500">{isAr ? "لا نقاشات حاليًا" : "No discussions yet"}</p>
+            ) : (
+              <div className="space-y-2 max-h-64 overflow-y-auto custom-scrollbar">
+                {discussions.map((d) => (
+                  <div key={d.id} className="flex items-center justify-between gap-3 bg-black/30 border border-white/5 rounded-xl px-3 py-2.5">
+                    <span className="text-xs text-gray-200 truncate">{d.title}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteDoc("discussions", d.id)}
+                      title={isAr ? "حذف" : "Delete"}
+                      aria-label={isAr ? "حذف" : "Delete"}
+                      className="p-2 rounded-lg text-red-400 hover:bg-red-500/15 shrink-0 transition-colors cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Editor modal */}
       <AnimatePresence>
         {editingUser && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
             <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
+              initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className="bg-[#050B14] border border-cyan-400 p-6 rounded-xl shadow-[0_0_50px_rgba(0,255,255,0.2)] w-full max-w-md space-y-4"
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-[#080b1a] border border-indigo-400/30 rounded-[2rem] p-6 shadow-[0_0_60px_rgba(99,102,241,0.25)] w-full max-w-md space-y-4 max-h-[90dvh] overflow-y-auto"
+              dir={isAr ? "rtl" : "ltr"}
             >
-              <div className="flex justify-between items-center border-b border-cyan-900 pb-2 mb-4">
-                <h3 className="text-cyan-300 font-bold uppercase tracking-widest">
-                  Override Parameter: {editingUser.displayName}
+              <div className="flex justify-between items-center border-b border-white/10 pb-3">
+                <h3 className="font-black font-display text-white">
+                  {isAr ? "تعديل" : "Edit"}: {editingUser.displayName}
                 </h3>
                 <button
+                  type="button"
                   onClick={() => setEditingUser(null)}
-                  className="text-cyan-600 hover:text-cyan-300"
+                  aria-label={isAr ? "إغلاق" : "Close"}
+                  className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                 >
-                  <X size={20} />
+                  <X size={18} />
                 </button>
               </div>
 
-              <div className="space-y-3 font-mono text-sm">
+              <div className="space-y-4">
                 <div>
-                  <label className="text-cyan-600 text-xs uppercase block mb-1">
-                    XP Value (Focus Minutes)
+                  <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-edit-xp">
+                    {isAr ? "نقاط الخبرة (XP)" : "XP Value"}
                   </label>
                   <input
+                    id="admin-edit-xp"
                     type="number"
                     value={editingUser.xp}
-                    onChange={(e) =>
-                      setEditingUser({
-                        ...editingUser,
-                        xp: parseInt(e.target.value) || 0,
-                      })
-                    }
-                    className="w-full bg-[#020308] border border-cyan-900 rounded p-2 text-cyan-300 focus:outline-none focus:border-cyan-400"
+                    onChange={(e) => setEditingUser({ ...editingUser, xp: parseInt(e.target.value) || 0 })}
+                    className={adminInput}
                   />
                 </div>
                 <div>
-                  <label className="text-cyan-600 text-xs uppercase block mb-1">
-                    Clearance Level (LVL)
+                  <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-edit-level">
+                    {isAr ? "المستوى" : "Level"}
                   </label>
                   <input
+                    id="admin-edit-level"
                     type="number"
                     value={editingUser.level}
-                    onChange={(e) =>
-                      setEditingUser({
-                        ...editingUser,
-                        level: parseInt(e.target.value) || 1,
-                      })
-                    }
-                    className="w-full bg-[#020308] border border-cyan-900 rounded p-2 text-cyan-300 focus:outline-none focus:border-cyan-400"
+                    onChange={(e) => setEditingUser({ ...editingUser, level: parseInt(e.target.value) || 1 })}
+                    className={adminInput}
                   />
                 </div>
                 <div>
-                  <label className="text-cyan-600 text-xs uppercase block mb-1">
-                    Total Focus Sessions
+                  <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-edit-sessions">
+                    {isAr ? "جلسات التركيز الكلية" : "Total Focus Sessions"}
                   </label>
                   <input
+                    id="admin-edit-sessions"
                     type="number"
                     value={editingUser.totalFocusSessions || 0}
-                    onChange={(e) =>
-                      setEditingUser({
-                        ...editingUser,
-                        totalFocusSessions: parseInt(e.target.value) || 0,
-                      })
-                    }
-                    className="w-full bg-[#020308] border border-cyan-900 rounded p-2 text-cyan-300 focus:outline-none focus:border-cyan-400"
+                    onChange={(e) => setEditingUser({ ...editingUser, totalFocusSessions: parseInt(e.target.value) || 0 })}
+                    className={adminInput}
                   />
                 </div>
                 <div>
-                  <label className="text-cyan-600 text-xs uppercase block mb-1">
-                    Status Override (Activity)
+                  <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-edit-activity">
+                    {isAr ? "الحالة الحالية (نشاط)" : "Status Override (Activity)"}
                   </label>
                   <input
+                    id="admin-edit-activity"
                     type="text"
                     value={editingUser.currentActivity || ""}
-                    onChange={(e) =>
-                      setEditingUser({
-                        ...editingUser,
-                        currentActivity: e.target.value,
-                      })
-                    }
-                    className="w-full bg-[#020308] border border-cyan-900 rounded p-2 text-cyan-300 focus:outline-none focus:border-cyan-400"
+                    onChange={(e) => setEditingUser({ ...editingUser, currentActivity: e.target.value })}
+                    className={adminInput}
                   />
                 </div>
               </div>
 
-              <div className="pt-4 flex gap-4">
+              <div className="pt-2 flex gap-3">
                 <button
+                  type="button"
                   onClick={async () => {
                     await adminSetXP(
                       editingUser.uid,
                       editingUser.xp,
                       editingUser.level,
                       editingUser.currentActivity,
-                      editingUser.totalFocusSessions,
+                      editingUser.totalFocusSessions
                     );
                     setEditingUser(null);
                   }}
-                  className="flex-1 bg-cyan-600/20 border border-cyan-500 text-cyan-400 py-2 uppercase font-bold hover:bg-cyan-500 hover:text-[#020308] transition-all shadow-[0_0_15px_rgba(0,255,255,0.3)]"
+                  className={cn(adminPrimaryBtn, "flex-1 justify-center")}
                 >
-                  Execute Protocol
+                  {isAr ? "حفظ التعديلات" : "Save changes"}
                 </button>
                 <button
+                  type="button"
                   onClick={() => setEditingUser(null)}
-                  className="px-4 border border-cyan-900 text-cyan-600 hover:border-cyan-500 hover:text-cyan-400 uppercase text-xs transition-all"
+                  className="px-4 rounded-xl border border-white/10 text-gray-300 hover:bg-white/10 transition-all text-sm font-bold min-h-[44px]"
                 >
-                  Cancel
+                  {isAr ? "إلغاء" : "Cancel"}
                 </button>
               </div>
             </motion.div>

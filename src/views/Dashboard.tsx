@@ -681,7 +681,11 @@ export default function Dashboard({
               )}
               {activeTab === "admin" && (
                 <FeatureBoundary name="admin">
-                  <AdminView user={user} />
+                  <AdminView
+                    user={user}
+                    onSelectUser={setSelectedUserId}
+                    onOpenSupport={() => handleTabChange("support")}
+                  />
                 </FeatureBoundary>
               )}
               {activeTab === "support" && (
