@@ -125,7 +125,7 @@ export const ChallengesHero: React.FC<ChallengesHeroProps> = ({
       {Array.from({ length: 26 }).map((_, i) => (
         <div
           key={i}
-          className="absolute rounded-full bg-rose-300 opacity-25 animate-pulse"
+          className="absolute rounded-full bg-fuchsia-300 opacity-25 animate-pulse"
           style={{
             width: `${Math.random() * 2 + 1}px`,
             height: `${Math.random() * 2 + 1}px`,
@@ -143,7 +143,7 @@ export const ChallengesHero: React.FC<ChallengesHeroProps> = ({
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/12 text-rose-400 text-xs font-medium mb-4 border border-rose-500/25 tracking-wide"
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/15 text-indigo-300 text-xs font-medium mb-4 border border-indigo-500/25 tracking-wide"
           >
             <Swords size={12} className="animate-pulse" />
             قسم النزالات · OrbitX
@@ -156,7 +156,7 @@ export const ChallengesHero: React.FC<ChallengesHeroProps> = ({
             className="text-3xl md:text-4xl font-black text-white tracking-tight mb-2"
           >
             حلبة{" "}
-            <span className="bg-gradient-to-r from-rose-400 via-amber-300 to-rose-400 bg-clip-text text-transparent drop-shadow-[0_0_25px_rgba(244,63,94,0.35)]">
+            <span className="bg-gradient-to-r from-indigo-400 via-fuchsia-300 to-indigo-400 bg-clip-text text-transparent drop-shadow-[0_0_25px_rgba(129,140,248,0.35)]">
               نزالات التركيز
             </span>
           </motion.h1>
@@ -180,7 +180,7 @@ export const ChallengesHero: React.FC<ChallengesHeroProps> = ({
           >
             <button
               onClick={onStartChallengeClick}
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-gradient-to-l from-rose-500 to-amber-600 border border-rose-400/40 text-white text-lg font-black shadow-[0_0_25px_rgba(244,63,94,0.3)] hover:from-rose-500/90 hover:to-amber-500/90 hover:shadow-[0_0_35px_rgba(244,63,94,0.45)] transition-all active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-gradient-to-l from-indigo-600 to-fuchsia-600 border border-indigo-400/40 text-white text-lg font-black shadow-[0_0_25px_rgba(129,140,248,0.35)] hover:from-indigo-500 hover:to-fuchsia-500 hover:shadow-[0_0_35px_rgba(217,70,249,0.45)] transition-all active:scale-95 cursor-pointer"
             >
               <Rocket size={20} />
               إطلاق نزال جديد
@@ -195,7 +195,8 @@ export const ChallengesHero: React.FC<ChallengesHeroProps> = ({
           </motion.div>
         </div>
 
-        {/* لوحة العدادات */}
+        {/* لوحة العدادات — تُخفى عند صفر كامل حتى لا تتصدّر الواجهة أصفار */}
+      {stats.some((s) => Number(s.value) > 0) && (
         <motion.div
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
@@ -217,9 +218,11 @@ export const ChallengesHero: React.FC<ChallengesHeroProps> = ({
           ))}
           <div className="lg:hidden col-span-3" />
         </motion.div>
+        )}
       </div>
 
-      {/* GIF ساحة النزال — شخصان يتبارزان (الأدمن قادر على تغييره بضغطة) */}
+      {/* GIF ساحة النزال — يظهر فقط عند وجود صورة أو للأدمن للرفع */}
+      {(loadingGif || gifUrl || isAdmin) && (
       <motion.div
         initial={{ opacity: 0, scale: 0.97 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -228,7 +231,8 @@ export const ChallengesHero: React.FC<ChallengesHeroProps> = ({
           if (isAdmin && !uploadingGif) fileInputRef.current?.click();
         }}
         className={cn(
-          "relative z-10 mt-6 rounded-3xl overflow-hidden border border-white/10 shadow-[0_0_50px_rgba(244,63,94,0.2)] aspect-video md:aspect-[21/9] bg-black",
+          "relative z-10 mt-6 rounded-3xl overflow-hidden border border-white/10 shadow-[0_0_50px_rgba(244,63,94,0.2)] bg-black",
+          !gifUrl && !loadingGif ? "h-28 md:h-32" : "aspect-video md:aspect-[21/9]",
           isAdmin && "cursor-pointer group/gif",
         )}
       >
@@ -286,6 +290,7 @@ export const ChallengesHero: React.FC<ChallengesHeroProps> = ({
           onChange={handleGifSelected}
         />
       </motion.div>
+      )}
 
       {/* بطاقات شرح القسم - How it works */}
       <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6">
@@ -295,21 +300,21 @@ export const ChallengesHero: React.FC<ChallengesHeroProps> = ({
             step: "1",
             title: "اختر خصمك",
             desc: "أطلق نزالاً جديداً على صديق أو رائد فضاء آخر، وحدد مدة النزال التي تناسبكما.",
-            accent: "text-rose-400 bg-rose-500/10 border-rose-500/20",
+            accent: "text-indigo-400 bg-indigo-500/10 border-indigo-500/20",
           },
           {
             icon: Flame,
             step: "2",
             title: "ركز واجمع النقاط",
             desc: "كل دقيقة تركيز حقيقية بأي محطة تضيف نقطة إلى رصيدك داخل النزال.",
-            accent: "text-amber-400 bg-amber-500/10 border-amber-500/20",
+            accent: "text-fuchsia-400 bg-fuchsia-500/10 border-fuchsia-500/20",
           },
           {
             icon: Medal,
             step: "3",
             title: "اربح الجائزة",
             desc: "من يجمع أكبر عدد من النقاط قبل انتهاء المدة يفوز بالنزال ويكسب المكافآت.",
-            accent: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
+            accent: "text-cyan-400 bg-cyan-500/10 border-cyan-500/20",
           },
         ].map((c) => (
           <motion.div

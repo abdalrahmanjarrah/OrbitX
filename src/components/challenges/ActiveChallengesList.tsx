@@ -210,8 +210,8 @@ export const ActiveChallengesList: React.FC<ActiveChallengesListProps> = ({
         </p>
         <div className="flex flex-wrap lg:flex-nowrap justify-center gap-3">
           <button
-            onClick={onStartChallengeClick}
-            className="px-8 py-3.5 bg-gradient-to-l from-rose-500 to-amber-600 hover:from-rose-600 hover:to-amber-700 text-white rounded-xl font-bold text-sm shadow-lg transition-all flex items-center gap-2 transform active:scale-95"
+            onClick={() => document.getElementById("challenges-command-center")?.scrollIntoView({ behavior: "smooth" })}
+            className="px-8 py-3.5 bg-gradient-to-l from-indigo-600 to-fuchsia-600 hover:from-indigo-500 hover:to-fuchsia-500 text-white rounded-xl font-bold text-sm shadow-lg transition-all flex items-center gap-2 transform active:scale-95"
           >
             <Swords size={16} />
             <span>إطلاق نزال جديد</span>

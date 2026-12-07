@@ -332,7 +332,8 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
 
       {/* الطلبات */}
       <div className="lg:col-span-7 space-y-6">
-        {/* طلبات واردة */}
+        {/* طلبات واردة — تُخفى عند الفراغ حتى لا تزحم الواجهة */}
+        {incomingInvites.length > 0 && (
         <div className="p-6 rounded-3xl border border-white/5 bg-space-dark/30">
           <h4 className="text-sm font-bold text-white flex items-center gap-2 mb-4">
             <Mail size={15} className="text-fuchsia-400" />
@@ -397,8 +398,10 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
             </div>
           )}
         </div>
+        )}
 
-        {/* طلبات مرسلة */}
+        {/* طلبات مرسلة — تُخفى عند الفراغ */}
+        {outgoingInvites.length > 0 && (
         <div className="p-6 rounded-3xl border border-white/5 bg-space-dark/30">
           <h4 className="text-sm font-bold text-white flex items-center gap-2 mb-4">
             <Send size={15} className="text-amber-400" />
@@ -445,6 +448,7 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );
