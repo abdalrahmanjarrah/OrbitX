@@ -122,6 +122,30 @@ export default function AdminView({
       setSessionEvts(getRecentSession(60));
     });
   }, []);
+  // Retractable broadcasts: live lists of what the admin has published.
+  useEffect(() => {
+    const subs = [
+      onSnapshot(
+        query(collection(db, "global_notifications"), orderBy("timestamp", "desc"), limit(15)),
+        (s) => setRecentBroadcasts(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+        () => {},
+      ),
+      onSnapshot(
+        query(collection(db, "admin_alerts"), orderBy("createdAt", "desc"), limit(5)),
+        (s) => setRecentAlerts(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+        () => {},
+      ),
+      onSnapshot(
+        query(collection(db, "app_updates"), orderBy("timestamp", "desc"), limit(10)),
+        (s) => setRecentUpdates(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+        () => {},
+      ),
+    ];
+    return () => subs.forEach((u) => u());
+  }, []);
+  const [recentBroadcasts, setRecentBroadcasts] = useState<any[]>([]);
+  const [recentAlerts, setRecentAlerts] = useState<any[]>([]);
+  const [recentUpdates, setRecentUpdates] = useState<any[]>([]);
   const [announcementText, setAnnouncementText] = useState("");
   const [updateTitle, setUpdateTitle] = useState("");
   const [updateVersion, setUpdateVersion] = useState("");
@@ -217,6 +241,27 @@ export default function AdminView({
       showToast("🎉 تم نشر وتعميم التحديث الجديد بنجاح على جميع الأعضاء!", "success");
     } catch (e) {
       handleFirestoreError(e, OperationType.CREATE, "app_updates");
+    }
+  };
+
+  const handleRetractPost = async (
+    kind: "global_notifications" | "admin_alerts" | "app_updates",
+    id: string,
+  ) => {
+    if (
+      !(await confirmDialog(
+        isAr
+          ? "سحب هذا المنشور نهائيًّا؟ سيختفي من جميع المستخدمين فورًا ولا يمكن التراجع."
+          : "Retract this post permanently? It will disappear for all users immediately.",
+        { title: isAr ? "سحب المنشور" : "Retract post", danger: true },
+      ))
+    )
+      return;
+    try {
+      await deleteDoc(doc(db, kind, id));
+      showToast(isAr ? "تم سحب المنشور وإخفاؤه عن الجميع" : "Post retracted for everyone", "success");
+    } catch (e) {
+      handleFirestoreError(e, OperationType.DELETE, `${kind}/${id}`);
     }
   };
 
@@ -1009,6 +1054,42 @@ export default function AdminView({
                 <Zap size={16} /> {isAr ? "نشر التحديث للجميع" : "Publish update"}
               </button>
             </div>
+          </div>
+
+          <div className={adminCard}>
+            <h3 className="text-lg font-black font-display text-white flex items-center gap-2 mb-2">
+              <Radio size={18} className="text-cyan-300" />
+              {isAr ? "المنشورات الأخيرة — السحب والحذف" : "Recent posts — retract & delete"}
+            </h3>
+            <p className="text-xs text-gray-500 mb-4">
+              {isAr
+                ? "حذف أي منشور هنا يخفيه فورًا من جميع المستخدمين."
+                : "Deleting any post here hides it immediately for all users."}
+            </p>
+            {[
+              { titleAr: "إعلانات عامة", titleEn: "Announcements", items: recentBroadcasts, textOf: (d: any) => d.text || "", dateOf: (d: any) => d.timestamp, kind: "global_notifications" as const },
+              { titleAr: "تنبيهات طارئة", titleEn: "Emergency alerts", items: recentAlerts, textOf: (d: any) => d.message || "", dateOf: (d: any) => d.createdAt, kind: "admin_alerts" as const },
+              { titleAr: "تحديثات المنصة", titleEn: "Platform updates", items: recentUpdates, textOf: (d: any) => d.title || "", dateOf: (d: any) => d.timestamp, kind: "app_updates" as const },
+            ].map((group) => (
+              <div key={group.kind} className="mb-5 last:mb-0">
+                <h4 className="text-xs font-black text-gray-400 mb-2">{isAr ? group.titleAr : group.titleEn}</h4>
+                {group.items.length === 0 ? (
+                  <p className="text-[11px] text-gray-600 py-2">{isAr ? "لا منشورات بعد." : "No posts yet."}</p>
+                ) : (
+                  group.items.map((d: any) => (
+                    <div key={d.id} className="flex items-center gap-3 py-2.5 border-b border-white/5 last:border-0">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-gray-200 truncate">{group.textOf(d)}</p>
+                        <p className="text-[11px] text-gray-500">{new Date(group.dateOf(d) || Date.now()).toLocaleString(isAr ? "ar-EG" : "en-GB", { hour12: false })}</p>
+                      </div>
+                      <button type="button" onClick={() => handleRetractPost(group.kind, d.id)} aria-label={isAr ? "سحب المنشور" : "Retract post"} className="shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/25 transition-all hover:scale-110 active:scale-90">
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            ))}
           </div>
         </div>
       )}
