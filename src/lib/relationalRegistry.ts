@@ -452,17 +452,28 @@ const notificationsRowToDoc = (row: any): any => {
   return doc;
 };
 
-const friendsDocToRow = (doc: any, path?: string): any => ({
-  user_id: parentOf(path) || doc.userId || "",
-  friend_id: doc.id,
-  timestamp: toMs(doc.timestamp) ?? 0,
-  extra: {},
-});
-const friendsRowToDoc = (row: any): any => ({
-  id: row.friend_id,
-  userId: row.user_id,
-  timestamp: row.timestamp ?? 0,
-});
+const friendsDocToRow = (doc: any, path?: string): any => {
+  const extra: any = {};
+  for (const k of Object.keys(doc)) {
+    if (!["id", "userId", "timestamp"].includes(k)) extra[k] = doc[k];
+  }
+  return {
+    user_id: parentOf(path) || doc.userId || "",
+    friend_id: doc.id,
+    timestamp: toMs(doc.timestamp) ?? 0,
+    extra,
+  };
+};
+const friendsRowToDoc = (row: any): any => {
+  const doc: any = {
+    id: row.friend_id,
+    userId: row.user_id,
+    timestamp: row.timestamp ?? 0,
+  };
+  if (row.extra && typeof row.extra === "object")
+    for (const k of Object.keys(row.extra)) if (!(k in doc)) doc[k] = row.extra[k];
+  return doc;
+};
 
 const scheduleDocToRow = (doc: any, path?: string): any => {
   const row: any = {
