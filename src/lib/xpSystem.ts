@@ -47,8 +47,8 @@
  * ==========================================
  */
 
-import { db, runTransaction, updateDoc } from '../firebase';
-import { doc, increment } from 'firebase/firestore';
+import { db, updateDoc } from '../firebase';
+import { doc } from 'firebase/firestore';
 import { Debugger } from '../firebaseDebug';
 import { callRpc, isRpcUnavailable } from '../supabaseAdapter';
 import { getLevelFromXp } from './levelConfig';
@@ -111,102 +111,12 @@ export const requestXpGrant = async (
   forceBypassLock: boolean = false
 ) => {
   if (amount === 0) return 0;
-
-  if (xpRpcAvailable !== false) {
-    const rpcResult = await rpcGrantXp(userId, fleetId, roomChallengeId, isPlayer1, amount, source, forceBypassLock);
-    if (rpcResult !== 0) return rpcResult;
-    if (xpRpcAvailable) return 0; // RPC succeeded but returned "not granted"
-    // xpRpcAvailable === false -> RPC not deployed, use the legacy path below
-  }
-  
-  const userRef = doc(db, 'users', userId);
-  
-  try {
-    const skew = (Debugger as any).getClockOffset ? (Debugger as any).getClockOffset() : 0;
-    const now = Date.now() + skew;
-    let updatedXp = false;
-    let blocked = false;
-    let oldXp = 0;
-    let newXp = 0;
-    
-    await runTransaction(db, async (transaction) => {
-       const userDoc = await transaction.get(userRef);
-       if (!userDoc.exists()) return;
-       const uData = userDoc.data();
-       
-       const isFocusLoop = source.includes("Focus Interval Loop");
-       
-       if (!forceBypassLock && amount > 0) {
-         if (isFocusLoop) {
-           const uLastFocusXpUpdate = uData.lastFocusXpUpdate || 0;
-           const uTimeSinceLastFocusGrant = now - uLastFocusXpUpdate;
-           if (uTimeSinceLastFocusGrant < 45000) {
-             Debugger.logSuspicious(`Transaction Blocked XP grant of ${amount} from ${source}. Only ${Math.round(uTimeSinceLastFocusGrant/1000)}s passed. (${userId})`);
-             Debugger.logXPBlocked(amount, source, "Cooldown lock applied due to focus interval check");
-             blocked = true;
-             return;
-           }
-         } else {
-           const uLastXpUpdate = uData.lastXpUpdate || 0;
-           const uTimeSinceLastGrant = now - uLastXpUpdate;
-           if (uTimeSinceLastGrant < 45000) {
-             Debugger.logSuspicious(`Transaction Blocked XP grant of ${amount} from ${source}. Only ${Math.round(uTimeSinceLastGrant/1000)}s passed. (${userId})`);
-             Debugger.logXPBlocked(amount, source, "Cooldown lock applied due to general interval check");
-             blocked = true;
-             return;
-           }
-         }
-       }
-       
-       oldXp = uData.xp || 0;
-       newXp = oldXp + amount;
-       
-        let levelUpdates = {};
-        const calculatedLevel = getLevelFromXp(newXp);
-        if (calculatedLevel !== (uData.level || 1)) {
-            levelUpdates = { level: calculatedLevel };
-        }
-        
-        const updates: any = {
-           xp: increment(amount),
-           ...(amount > 0 ? { lastXpUpdate: now } : {}),
-           ...levelUpdates
-       };
-       if (isFocusLoop) {
-           if (amount > 0) updates.lastFocusXpUpdate = now;
-       }
-       
-       transaction.update(userRef, updates);
-       updatedXp = true;
-    });
-    
-    if (blocked) return -1;
-    if (!updatedXp) return 0;
-
-    Debugger.logXP(amount, source, oldXp, newXp);
-    
-    // Update Fleet if needed
-    if (fleetId) {
-       updateDoc(doc(db, "fleets", fleetId), {
-           xp: increment(amount),
-       }).catch(() => {});
-    }
-    
-    // Update Challenge if needed
-    if (roomChallengeId) {
-        const updateField = isPlayer1 ? "progressPlayer1" : "progressPlayer2";
-        updateDoc(doc(db, "challenges", roomChallengeId), {
-             [updateField]: increment(amount)
-        }).catch((e) => console.error("Failed to update challenge progress:", e));
-    }
-    
-    return amount;
-    
-  } catch(e) {
-    console.error("XP Grant Error:", e);
-    return 0;
-  }
-}
+  // Fail-closed: XP only ever moves through the server-verified grant_xp
+  // RPC. The legacy client-side transaction path silently diverged from
+  // the server (phantom grants dropped by the relational layer) — a
+  // failed/blocked RPC is a hard no, never a local fallback.
+  return rpcGrantXp(userId, fleetId, roomChallengeId, isPlayer1, amount, source, forceBypassLock);
+};
 
 /**
  * purchaseItemXpDeduction
@@ -228,45 +138,7 @@ export const purchaseItemXpDeduction = async (userId: string, price: number): Pr
     return false; // insufficient / invalid — server decision is final
   }
 
-  const userRef = doc(db, 'users', userId);
-  
-  try {
-     let success = false;
-     let oldXp = 0;
-     
-     await runTransaction(db, async (transaction) => {
-         const userDoc = await transaction.get(userRef);
-         if (!userDoc.exists()) return;
-         const data = userDoc.data();
-         oldXp = data.xp || 0;
-         
-         if (oldXp < price) {
-             return; // Insufficient funds
-         }
-         
-          const newXp = oldXp - price;
-          let levelUpdates = {};
-          const calculatedLevel = getLevelFromXp(newXp);
-          if (calculatedLevel !== (data.level || 1)) {
-             levelUpdates = { level: calculatedLevel };
-         }
-         
-         transaction.update(userRef, {
-             xp: increment(-price),
-             ...levelUpdates
-         });
-         success = true;
-     });
-     
-     if (success) {
-         Debugger.logXP(-price, "store_purchase", oldXp, oldXp - price);
-     }
-     
-     return success;
-  } catch(e) {
-     console.error("Purchase XP Deduction Error:", e);
-     return false;
-  }
+  return false;
 }
 
 /**
@@ -300,29 +172,7 @@ export const adminSetXP = async (userId: string, newXp: number, newLevel?: numbe
       return false; // forbidden etc. — server decision is final
     }
 
-    // Legacy fallback while the security migration isn't deployed yet
-    try {
-       const userRef = doc(db, "users", userId);
-       const profileRef = doc(db, "profiles", userId);
-       
-       const updates: any = { xp: newXp };
-       if (newLevel !== undefined) updates.level = newLevel;
-       if (currentActivity !== undefined) updates.currentActivity = currentActivity;
-       if (totalFocusSessions !== undefined) updates.totalFocusSessions = totalFocusSessions;
-       
-       const profileUpdates: any = { xp: newXp };
-       if (newLevel !== undefined) profileUpdates.level = newLevel;
-       if (totalFocusSessions !== undefined) profileUpdates.totalFocusSessions = totalFocusSessions;
-
-       await updateDoc(userRef, updates);
-       await updateDoc(profileRef, profileUpdates);
-       
-       Debugger.logXP(newXp, "admin_override", 0, newXp); // Logs with old=0 because it was overwritten
-       return true;
-    } catch(e) {
-       console.error("Admin XP Set Error:", e);
-       return false;
-    }
+    return false;
 }
 
 /**
@@ -340,21 +190,5 @@ export const grantChallengeReward = async (challengeId: string, winnerId: string
     return !!data?.success;
   }
 
-  // Legacy fallback (only works while the DB is still wide-open)
-  const { arrayUnion } = await import("firebase/firestore");
-  const uRef = doc(db, "users", winnerId);
-  const pRef = doc(db, "profiles", winnerId);
-  await updateDoc(uRef, {
-    coins: increment(50),
-    badges: arrayUnion("challenge_champ"),
-    challengeChampExpiry: Date.now() + 7 * 24 * 60 * 60 * 1000,
-    xp: increment(100)
-  }).catch(() => {});
-  await updateDoc(pRef, {
-    badges: arrayUnion("challenge_champ"),
-    challengeChampExpiry: Date.now() + 7 * 24 * 60 * 60 * 1000,
-    xp: increment(100)
-  }).catch(() => {});
-  return true;
+  return false;
 }
-
