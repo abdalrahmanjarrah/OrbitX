@@ -301,10 +301,18 @@ function StudyRoomContent({
     : undefined;
 
   return (
+    // Single right-side scroller: this container scrolls (direction:ltr puts
+    // its scrollbar on the right), while the inner wrapper keeps the app's
+    // RTL/LTR direction for layout. Previously the window scroller (left in
+    // RTL) plus this div's implicit overflow created two scrollbars.
     <div
-      className="min-h-screen relative flex flex-col overflow-x-hidden"
-      dir={isAr ? "rtl" : "ltr"}
+      className="relative h-[100dvh] overflow-y-auto overflow-x-hidden"
+      style={{ direction: "ltr" }}
     >
+      <div
+        className="min-h-full relative flex flex-col"
+        dir={isAr ? "rtl" : "ltr"}
+      >
       <StarBackground />
       <div className="atmosphere-bg" />
 
@@ -876,6 +884,7 @@ function StudyRoomContent({
           />
         )}
       </AnimatePresence>
+      </div>
     </div>
   );
 }
