@@ -9,6 +9,10 @@
 
 import { Component, type ReactNode } from "react";
 import { enqueueError } from "../lib/errorQueue";
+import {
+  isChunkLoadErrorMessage,
+  reloadOnceForChunkError,
+} from "../lib/chunkReload";
 
 interface FeatureBoundaryProps {
   name: string;
@@ -36,6 +40,12 @@ export default class FeatureBoundary extends Component<FeatureBoundaryProps, Fea
     });
 
     // لا نُرجع الخطأ لأعلى حتى لا يسقط الـ ErrorBoundary الرئيسي — القسم فقط يُعزل.
+
+    // Stale chunk after a deploy: retrying this boundary can never succeed
+    // (the hashed file is gone), so heal with one full reload instead.
+    if (isChunkLoadErrorMessage(error?.message)) {
+      if (reloadOnceForChunkError()) window.location.reload();
+    }
   }
 
   render() {

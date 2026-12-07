@@ -5,6 +5,7 @@ import { checkAndRewardReferrals, REFERRAL_REWARD_XP } from "./lib/referrals";
 import { shouldShowWhatsNew, markWhatsNewSeen, APP_VERSION } from "./lib/versionConfig";
 import { prefsFromUser, queueUserPrefs } from "./lib/userPrefs";
 import { isSoftwareOnlyRendering } from "./lib/graphicsTier";
+import { installChunkErrorAutoReload } from "./lib/chunkReload";
 import { useTheme } from "./context/ThemeContext";
 /**
  * @license
@@ -226,6 +227,10 @@ function App() {
       document.documentElement.classList.add("orbitx-low-power");
     }
   }, []);
+
+  // Stale hashed chunks after a deploy: reload once to pick up the fresh
+  // index instead of dying on a deleted chunk (see lib/chunkReload.ts).
+  useEffect(() => installChunkErrorAutoReload(), []);
 
   useEffect(() => {
     const uid = userData?.uid;
