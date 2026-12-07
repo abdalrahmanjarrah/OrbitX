@@ -597,13 +597,11 @@ function StudyRoomContent({
           <button
             type="button"
             onClick={() => setShowStationInfo(true)}
-            className="flex items-center gap-2 text-gray-500 hover:text-white transition-colors cursor-pointer rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="flex items-center gap-2 text-gray-300 hover:text-white transition-colors cursor-pointer rounded-full border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 min-h-[36px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
             aria-haspopup="dialog"
             aria-expanded={showStationInfo}
           >
-            <span className="text-[10px] font-medium uppercase tracking-widest hidden md:block">
-              معلومات المحطة
-            </span>
+            <span className="text-xs font-bold">معلومات المحطة</span>
             <Info size={16} />
           </button>
         </div>

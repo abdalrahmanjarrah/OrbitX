@@ -198,11 +198,43 @@ class InterstellarSynthEngine {
   }
 }
 
+const QURAN_POSITION_KEY = "orbitx_quran_position_v1";
+
+interface SavedQuranPosition {
+  reciterIndex: number;
+  surahIndex: number;
+  currentTime: number;
+  volume?: number;
+}
+
+function loadSavedQuranPosition(): SavedQuranPosition | null {
+  try {
+    const raw = localStorage.getItem(QURAN_POSITION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      typeof parsed?.reciterIndex !== "number" ||
+      typeof parsed?.surahIndex !== "number" ||
+      typeof parsed?.currentTime !== "number" ||
+      parsed.reciterIndex < 0 ||
+      parsed.reciterIndex >= RECITERS.length ||
+      parsed.surahIndex < 0 ||
+      parsed.surahIndex >= SURAHS.length
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export default function QuranPlayer() {
-  const [reciterIndex, setReciterIndex] = useState(0);
-  const [surahIndex, setSurahIndex] = useState(0);
+  const [savedPosition] = useState<SavedQuranPosition | null>(loadSavedQuranPosition);
+  const [reciterIndex, setReciterIndex] = useState(savedPosition?.reciterIndex ?? 0);
+  const [surahIndex, setSurahIndex] = useState(savedPosition?.surahIndex ?? 0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [volume, setVolume] = useState(0.6);
+  const [volume, setVolume] = useState(savedPosition?.volume ?? 0.6);
   const [isOpen, setIsOpen] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [reciterMenuOpen, setReciterMenuOpen] = useState(false);
@@ -222,6 +254,31 @@ export default function QuranPlayer() {
   if (!synthEngineRef.current) {
     synthEngineRef.current = new InterstellarSynthEngine();
   }
+
+  // Playback position persistence: closing/reloading the player must resume
+  // where playback stopped, for the same reciter+surah.
+  const indexesRef = useRef({ reciterIndex, surahIndex });
+  const volumeRef = useRef(volume);
+  const lastSavedTimeRef = useRef(0);
+  const restoredForKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    indexesRef.current = { reciterIndex, surahIndex };
+  }, [reciterIndex, surahIndex]);
+  useEffect(() => {
+    volumeRef.current = volume;
+  }, [volume]);
+  const saveQuranPosition = (currentTime: number) => {
+    try {
+      const position: SavedQuranPosition = {
+        reciterIndex: indexesRef.current.reciterIndex,
+        surahIndex: indexesRef.current.surahIndex,
+        currentTime,
+        volume: volumeRef.current,
+      };
+      localStorage.setItem(QURAN_POSITION_KEY, JSON.stringify(position));
+      lastSavedTimeRef.current = currentTime;
+    } catch {}
+  };
 
   // Handle volume changes
   useEffect(() => {
@@ -243,10 +300,14 @@ export default function QuranPlayer() {
   // Clean up synth engine on unmount
   useEffect(() => {
     return () => {
+      if (audioRef.current && audioRef.current.currentTime > 0) {
+        saveQuranPosition(audioRef.current.currentTime);
+      }
       if (synthEngineRef.current) {
         synthEngineRef.current.stop();
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleModeChange = async (mode: "quran" | "interstellar") => {
@@ -385,6 +446,36 @@ export default function QuranPlayer() {
         ref={audioRef}
         src={getAudioUrl()}
         preload="none"
+        onLoadedMetadata={() => {
+          const audio = audioRef.current;
+          if (!audio) return;
+          const key = `${reciterIndex}:${surahIndex}`;
+          if (restoredForKeyRef.current === key) return;
+          restoredForKeyRef.current = key;
+          const saved = loadSavedQuranPosition();
+          if (
+            saved &&
+            saved.reciterIndex === reciterIndex &&
+            saved.surahIndex === surahIndex &&
+            saved.currentTime > 1 &&
+            Number.isFinite(audio.duration) &&
+            saved.currentTime < audio.duration - 1
+          ) {
+            audio.currentTime = saved.currentTime;
+          }
+        }}
+        onTimeUpdate={() => {
+          const audio = audioRef.current;
+          if (audio && Math.abs(audio.currentTime - lastSavedTimeRef.current) >= 2) {
+            saveQuranPosition(audio.currentTime);
+          }
+        }}
+        onPause={() => {
+          const audio = audioRef.current;
+          if (audio && audio.currentTime > 0) {
+            saveQuranPosition(audio.currentTime);
+          }
+        }}
         onEnded={() => setIsPlaying(false)}
         onError={() => {
           setIsPlaying(false);
