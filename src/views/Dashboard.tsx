@@ -176,6 +176,7 @@ const BlackHolesView = React.lazy(() => import('./BlackHolesView'));
 const AwarenessView = React.lazy(() => import('./AwarenessView'));
 const ChallengesHubView = React.lazy(() => import('./ChallengesHubView'));
 const FleetsView = React.lazy(() => import('./FleetsView'));
+const FriendsView = React.lazy(() => import('./FriendsView').then((m) => ({ default: m.FriendsView })));
 const UserSearchView = React.lazy(() => import('../components/UserSearchView').then((m) => ({ default: m.UserSearchView })));
 
 export default function Dashboard({
@@ -208,6 +209,7 @@ export default function Dashboard({
     | "blackholes"
     | "fleets"
     | "support"
+    | "friends"
     | "challenges"
   >(() => {
     const parsed = parseRoute(window.location.pathname).tab ?? "home";
@@ -354,7 +356,7 @@ export default function Dashboard({
     : ["home", "schedule", "challenges", "blackholes"];
   const communityTabs = isGuest
     ? ["discussions", "leaderboard"]
-    : ["search", "discussions", "fleets", "leaderboard", "awareness"];
+    : ["search", "discussions", "fleets", "friends", "leaderboard", "awareness"];
   const profileTabs = isGuest ? [] : ["profile", "admin", "support"];
 
   let currentCategory = "focus";
@@ -679,6 +681,7 @@ export default function Dashboard({
                   {!isGuest && <NavPill icon={<Search size={14} />} label={t("nav.search", "بحث")} active={activeTab === "search"} onClick={() => handleTabChange("search")} />}
                   {siteSettings.features.discussions && <NavPill icon={<MessageCircle size={14} />} label={t("nav.discussions", "النقاشات")} active={activeTab === "discussions"} onClick={() => handleTabChange("discussions")} className="tour-step-discussions" />}
                   {!isGuest && siteSettings.features.fleets && <NavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} className="tour-step-fleets" />}
+                  {!isGuest && <NavPill icon={<UserPlus size={14} />} label={t("nav.friends", "الأصدقاء")} active={activeTab === "friends"} onClick={() => handleTabChange("friends")} className="tour-step-friends" />}
                   <NavPill icon={<Trophy size={14} />} label={t("nav.leaderboard", "لوحة الصدارة")} active={activeTab === "leaderboard"} onClick={() => handleTabChange("leaderboard")} className="tour-step-leaderboard" />
                   {/* قسم الوعي (Awareness) مخفي مؤقتاً — يمكن إرجاعه بإزالة التعليق:
                   <NavPill icon={<Radio size={14} />} label={t("nav.awareness", "الوعي")} active={activeTab === "awareness"} onClick={() => handleTabChange("awareness")} className="tour-step-awareness" />
@@ -867,7 +870,7 @@ export default function Dashboard({
               )}
               {activeTab === "profile" && (
                 <FeatureBoundary name="profile">
-                  <ProfileView user={user} />
+                  <ProfileView user={user} onOpenFriends={() => handleTabChange("friends")} />
                 </FeatureBoundary>
               )}
               {activeTab === "discussions" && (
@@ -927,6 +930,11 @@ export default function Dashboard({
                   />
                 </FeatureBoundary>
               )}
+              {activeTab === "friends" && (
+                <FeatureBoundary name="friends">
+                  <FriendsView user={user} onSelectUser={setSelectedUserId} />
+                </FeatureBoundary>
+              )}
             </React.Suspense>
           </motion.div>
         </AnimatePresence>
@@ -967,6 +975,7 @@ export default function Dashboard({
                   {!isGuest && <MobileNavPill icon={<Search size={14} />} label={t("nav.search", "بحث")} active={activeTab === "search"} onClick={() => handleTabChange("search")} />}
                   {siteSettings.features.discussions && <MobileNavPill icon={<MessageCircle size={14} />} label={t("nav.discussions", "مجلس الحكماء")} active={activeTab === "discussions"} onClick={() => handleTabChange("discussions")} className="tour-step-discussions" />}
                   {!isGuest && siteSettings.features.fleets && <MobileNavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} className="tour-step-fleets" />}
+                  {!isGuest && <MobileNavPill icon={<UserPlus size={14} />} label={t("nav.friends", "الأصدقاء")} active={activeTab === "friends"} onClick={() => handleTabChange("friends")} className="tour-step-friends" />}
                   <MobileNavPill icon={<Trophy size={14} />} label={t("nav.leaderboard", "لوحة الصدارة")} active={activeTab === "leaderboard"} onClick={() => handleTabChange("leaderboard")} className="tour-step-leaderboard" />
                 </>
             )}

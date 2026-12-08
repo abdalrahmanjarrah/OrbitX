@@ -1,5 +1,6 @@
 import { playSound } from "../lib/sound";
 import { queueUserPrefs } from "../lib/userPrefs";
+import { declineFriendRequest, getLocalBlockedIds } from "../lib/friends";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -301,6 +302,15 @@ export default function NotificationsDropdown({
     if (friendBusyIds.has(notif.id)) return;
     setFriendBusyIds((prev) => new Set(prev).add(notif.id));
     try {
+      if (getLocalBlockedIds(userId).includes(notif.senderId)) {
+        await declineFriendRequest(
+          { uid: userId, displayName: userName, photoURL: userPhoto },
+          notif.senderId,
+          notif.id,
+        );
+        showToast("تم رفض الطلب (المستخدم محظور)", "info");
+        return;
+      }
       const batch = writeBatch(db);
       const myFriendRef = doc(db, "users", userId, "friends", notif.senderId);
       const otherFriendRef = doc(

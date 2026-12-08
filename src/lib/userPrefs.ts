@@ -26,6 +26,7 @@ export interface UserPrefs {
   whatsNewVersion?: string;
   readGlobalNotifs?: string[];
   seenAdminAlerts?: string[];
+  blockedUserIds?: string[];
 }
 
 const PREF_KEYS: (keyof UserPrefs)[] = [
@@ -38,6 +39,7 @@ const PREF_KEYS: (keyof UserPrefs)[] = [
   "whatsNewVersion",
   "readGlobalNotifs",
   "seenAdminAlerts",
+  "blockedUserIds",
 ];
 
 export function prefsFromUser(user: any): UserPrefs {

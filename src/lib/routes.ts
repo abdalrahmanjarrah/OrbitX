@@ -24,6 +24,7 @@ export type DashboardTab =
   | "blackholes"
   | "fleets"
   | "support"
+  | "friends"
   | "challenges";
 
 const TAB_PATHS: Record<DashboardTab, string> = {
@@ -38,6 +39,7 @@ const TAB_PATHS: Record<DashboardTab, string> = {
   blackholes: "/blackholes",
   fleets: "/fleets",
   support: "/support",
+  friends: "/friends",
   challenges: "/challenges",
 };
 

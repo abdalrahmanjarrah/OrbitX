@@ -52,6 +52,7 @@ export default function ProfileView({
   user,
   isStudying,
   readOnly = false,
+  onOpenFriends,
 }: {
   user: UserData;
   isStudying?: boolean;
@@ -59,6 +60,8 @@ export default function ProfileView({
   // same design/sections as the owner's own view, but owner-only controls
   // (edit, logout, photo/exhibition changes, today's personal tasks) hidden.
   readOnly?: boolean;
+  // Owner-only: friends stat card opens the friends page.
+  onOpenFriends?: () => void;
 }) {
   const { isAr, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
@@ -636,7 +639,20 @@ export default function ProfileView({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.1 }}
                 key={i}
-                className={`p-5 rounded-3xl bg-[#080b1a]/40 backdrop-blur-md border ${stat.border} hover:bg-[#080b1a]/80 transition-all active:scale-95 group relative overflow-hidden`}
+                role={stat.title === "الأصدقاء" && onOpenFriends && !readOnly ? "button" : undefined}
+                tabIndex={stat.title === "الأصدقاء" && onOpenFriends && !readOnly ? 0 : undefined}
+                onClick={stat.title === "الأصدقاء" && onOpenFriends && !readOnly ? onOpenFriends : undefined}
+                onKeyDown={
+                  stat.title === "الأصدقاء" && onOpenFriends && !readOnly
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onOpenFriends();
+                        }
+                      }
+                    : undefined
+                }
+                className={`p-5 rounded-3xl bg-[#080b1a]/40 backdrop-blur-md border ${stat.border} hover:bg-[#080b1a]/80 transition-all active:scale-95 group relative overflow-hidden ${stat.title === "الأصدقاء" && onOpenFriends && !readOnly ? "cursor-pointer focus-visible:ring-2 focus-visible:ring-emerald-300" : ""}`}
               >
                 <div
                   className={`absolute top-0 right-0 w-24 h-24 rounded-bl-full ${stat.bg} -translate-y-8 translate-x-8 group-hover:scale-150 transition-transform duration-700 ease-out`}

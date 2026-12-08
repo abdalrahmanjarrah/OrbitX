@@ -25,6 +25,7 @@ import {
   User as UserIcon,
   Heart,
   ShieldAlert,
+  Ban,
   AlertTriangle,
   Volume2,
   VolumeX,
@@ -81,6 +82,7 @@ import StarBackground from "../components/StarBackground";
 
 import { cn } from "../lib/utils";
 import { showToast } from "../lib/cosmicUI";
+import { blockUser, getLocalBlockedIds, unblockUser } from "../lib/friends";
 import {
   auth,
   db,
@@ -176,6 +178,10 @@ export default function UserModal({
   const [userData, setUserData] = useState<UserData | null>(null);
   const [isFriend, setIsFriend] = useState(false);
   const [requestSent, setRequestSent] = useState(false);
+  const [blockedList, setBlockedList] = useState<string[]>(
+    () => (currentUser as any)?.blockedUserIds ?? getLocalBlockedIds(currentUserId),
+  );
+  const isBlocked = blockedList.includes(userId);
   const [friendBusy, setFriendBusy] = useState(false);
   const [myFleet, setMyFleet] = useState<Fleet | null>(null);
   const [showChallengeModal, setShowChallengeModal] = useState(false);
@@ -285,8 +291,42 @@ export default function UserModal({
     }
   };
 
+  const handleToggleBlock = async () => {
+    if (!currentUser || friendBusy) return;
+    setFriendBusy(true);
+    try {
+      if (isBlocked) {
+        setBlockedList(unblockUser(currentUserId, userId, blockedList));
+        showToast("تم فك الحظر", "success");
+      } else {
+        const next = await blockUser(
+          {
+            uid: currentUserId,
+            displayName: currentUser.displayName,
+            photoURL: currentUser.photoURL || null,
+          },
+          userId,
+          blockedList,
+        );
+        setBlockedList(next);
+        setIsFriend(false);
+        setRequestSent(false);
+        showToast("تم حظر المستخدم", "warning");
+      }
+    } catch (e) {
+      console.error(e);
+      showToast("حدث خطأ، حاول مرة أخرى", "error");
+    } finally {
+      setFriendBusy(false);
+    }
+  };
+
   const handleSendFriendRequest = async () => {
     if (!userData || !currentUser || friendBusy) return;
+    if (isBlocked) {
+      showToast("هذا المستخدم محظور — فك الحظر أولًا", "warning");
+      return;
+    }
     if (currentUser.isGuest) {
       showToast("وضع المشاهدة — هذه الإجراءات تتطلب حساباً مسجلاً.", "warning");
       return;
@@ -353,7 +393,21 @@ export default function UserModal({
         >
           {/* The same profile the owner sees on their own account, read-only.
               Visitor actions (friend / challenge / fleet invite) stay on top. */}
-          {userId !== currentUserId && !currentUser?.isGuest && (
+          {userId !== currentUserId && !currentUser?.isGuest && isBlocked && (
+            <div className="flex flex-wrap justify-center md:justify-end gap-4">
+              <span className="px-6 py-2 rounded-xl font-bold text-sm flex items-center gap-2 min-h-[44px] bg-rose-500/10 border border-rose-400/30 text-rose-200">
+                <Ban size={16} /> محظور
+              </span>
+              <button
+                onClick={handleToggleBlock}
+                disabled={friendBusy}
+                className="px-6 py-2 rounded-xl font-bold text-sm flex items-center gap-2 min-h-[44px] bg-white/5 border border-white/10 hover:bg-white/10 transition-all active:scale-95 disabled:opacity-50"
+              >
+                فك الحظر
+              </button>
+            </div>
+          )}
+          {userId !== currentUserId && !currentUser?.isGuest && !isBlocked && (
             <div className="flex flex-wrap justify-center md:justify-end gap-4">
               <button
                 onClick={handleSendFriendRequest}
@@ -387,6 +441,13 @@ export default function UserModal({
                     <Shield size={16} /> دعوة للأسطول
                   </button>
                 )}
+              <button
+                onClick={handleToggleBlock}
+                disabled={friendBusy}
+                className="px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2 min-h-[44px] bg-rose-500/10 border border-rose-400/30 text-rose-200 hover:bg-rose-500/20 transition-all active:scale-95 disabled:opacity-50"
+              >
+                <Ban size={15} /> حظر
+              </button>
             </div>
           )}
           <ProfileView user={userData} readOnly />
