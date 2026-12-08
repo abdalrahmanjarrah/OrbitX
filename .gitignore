@@ -7,6 +7,7 @@ coverage/
 .env*
 !.env.example
 secrets.env
+backups/
 
 __pycache__/
 *.pyc

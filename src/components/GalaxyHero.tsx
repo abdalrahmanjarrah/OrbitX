@@ -60,7 +60,10 @@ export default function GalaxyHero({
   }, [intersected]);
 
   const blocked = tier === "blocked" && !forced;
-  const shouldLoad = intersected && tier !== null && !blocked;
+  // Lite tier (mobile / weak device / save-data): never auto-download the
+  // heavy scene — the visitor launches it explicitly, reusing the same
+  // manual pattern as the blocked tier. Full tier auto-loads as before.
+  const shouldLoad = intersected && tier !== null && !blocked && (tier === "full" || forced);
   const lite = tier === "lite" || (forced && tier === "blocked");
 
   // Pause/resume bridge: stop the render loop while the hero is off-screen.
@@ -111,7 +114,7 @@ export default function GalaxyHero({
     };
   }, [shouldLoad]);
 
-  const showLoading = !iframeReady && !(tier === "blocked" && !forced);
+  const showLoading = shouldLoad && !iframeReady;
 
   return (
     <div
@@ -133,12 +136,16 @@ export default function GalaxyHero({
           onLoad={() => setIframeReady(true)}
         />
       )}
-      {!shouldLoad && tier === "blocked" && intersected && (
+      {!shouldLoad && tier !== null && intersected && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/45 px-6 text-center">
           <p className="text-sm text-gray-200 max-w-md leading-relaxed">
-            {isAr
-              ? "المجرة ثلاثية الأبعاد تحتاج تسريع رسوميات — يمكنك تشغيلها يدويًا إن رغبت."
-              : "The 3D galaxy needs graphics acceleration — you can launch it manually if you wish."}
+            {tier === "blocked"
+              ? isAr
+                ? "المجرة ثلاثية الأبعاد تحتاج تسريع رسوميات — يمكنك تشغيلها يدويًا إن رغبت."
+                : "The 3D galaxy needs graphics acceleration — you can launch it manually if you wish."
+              : isAr
+                ? "المجرة ثقيلة على الجوال — شغّلها يدويًا لتوفير البيانات، أو تابع بدونها."
+                : "The galaxy is heavy on mobile — launch it manually to save data, or continue without it."}
           </p>
           <button
             type="button"
