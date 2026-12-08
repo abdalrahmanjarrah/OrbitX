@@ -38,7 +38,7 @@ import {
 } from "firebase/firestore";
 import { ScheduleItem, UserData } from "../shared";
 import { requestXpGrant } from "../lib/xpSystem";
-import { callRpc } from "../supabaseAdapter";
+import { callRpc, patchCachedUserXp } from "../supabaseAdapter";
 import { confirmDialog, showToast } from "../lib/cosmicUI";
 import { useLanguage } from "../context/LanguageContext";
 
@@ -281,6 +281,9 @@ export default function ScheduleView({ user }: { user: UserData }) {
         const claim = await callRpc("claim_task_reward", { p_task_id: item.id });
         if (claim.success) {
           granted = claim.data?.paid ? 10 : 0;
+          if (granted && typeof claim.data?.xp === "number") {
+            patchCachedUserXp(user.uid, claim.data.xp, claim.data.level);
+          }
         } else {
           granted = await requestXpGrant(
             user.uid,

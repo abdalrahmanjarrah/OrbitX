@@ -196,6 +196,10 @@ export const grantChallengeReward = async (challengeId: string, winnerId: string
     p_winner_id: winnerId,
   });
   if (success) {
+    // Reflect the paid balance immediately instead of waiting for the sweep.
+    if (data?.success && typeof data.xp === 'number') {
+      patchCachedUserXp(winnerId, data.xp, data.level);
+    }
     return !!data?.success;
   }
 

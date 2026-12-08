@@ -352,7 +352,11 @@ export function useSessionChallenge(
       const now = Date.now();
       if (pulseActiveRef.current) {
         if (document.visibilityState === "visible") {
-          pulseRemainingMsRef.current -= now - lastPulseTickRef.current;
+          // Cap one tick at 1s: a frozen tab (mobile app switch) otherwise
+          // subtracts the whole hidden period on the first tick back and
+          // voids the pulse instantly.
+          const delta = Math.min(now - lastPulseTickRef.current, 1000);
+          pulseRemainingMsRef.current -= delta;
           if (pulseRemainingMsRef.current <= 0) {
             resolveDuelPulse(false);
           } else {
@@ -378,6 +382,27 @@ export function useSessionChallenge(
 
   // Milestone announcements driven by the engine's 1s XP loop. Fired only when
   // XP was actually granted this tick.
+  // A completed duel must still pay if the first payment call failed
+  // (network drop / tab closed): retry from the snapshot instead of losing it.
+  const rewardRetryRef = useRef<string>("");
+  useEffect(() => {
+    const c = challengeData;
+    if (!c || c.status !== "completed") return;
+    if ((c as any).rewardClaimedAt) return;
+    const winner = c.winnerId;
+    if (!winner || winner === "draw" || winner === "tie") return;
+    if (rewardRetryRef.current === c.id) return;
+    rewardRetryRef.current = c.id;
+    import("../lib/xpSystem")
+      .then(({ grantChallengeReward }) => grantChallengeReward(c.id, winner))
+      .then((ok) => {
+        if (!ok) rewardRetryRef.current = "";
+      })
+      .catch(() => {
+        rewardRetryRef.current = "";
+      });
+  }, [challengeData]);
+
   const notifyChallengeMilestones = useCallback(
     async (xpGranted: number) => {
       const currentRoom = shared.roomSnapshotRef.current;

@@ -66,6 +66,10 @@ export function useSessionEngine(
   const [sharedNotes, setSharedNotes] = useState("");
   const [isEditingNotes, setIsEditingNotes] = useState(false);
   const [showAFKCheck, setShowAFKCheck] = useState(false);
+  // The XP interval below is created once per focus round; reading the AFK
+  // flag through a ref keeps it live instead of a stale closure value.
+  const showAFKCheckRef = useRef(showAFKCheck);
+  showAFKCheckRef.current = showAFKCheck;
   const [isWatchingClass, setIsWatchingClass] = useState(false);
   const [afkTimeLeft, setAfkTimeLeft] = useState(60);
   const [afkRetryTick, setAfkRetryTick] = useState(0);
@@ -768,18 +772,18 @@ export function useSessionEngine(
           // beyond the per-tick bound, minutes the server derived as not
           // yet due) stays in the ref for the next tick / settle-up.
           lastXpUpdateTimeRef.current =
-            (prevLastXpUpdateTime || now) + xpToGrant * 60000;
+            (prevLastXpUpdateTime || now) + result * 60000;
           lastXpGrantTimestampRef.current = now;
-          sessionXpAccumRef.current += xpToGrant;
+          sessionXpAccumRef.current += result;
           // Credit the same minutes to the documented counters. They used to
           // only move on completed focus cycles, so they read ~0 for anyone
           // who leaves early — now they track every credited focus minute.
           const weekKey = getWeekStartISO();
           const isSameWeek = userRef.current.weekStart === weekKey;
           const creditedWeekMinutes =
-            (isSameWeek ? userRef.current.weekFocusMinutes || 0 : 0) + xpToGrant;
+            (isSameWeek ? userRef.current.weekFocusMinutes || 0 : 0) + result;
           const creditedTotalMinutes =
-            (userRef.current.totalFocusMinutes || 0) + xpToGrant;
+            (userRef.current.totalFocusMinutes || 0) + result;
           updateDoc(doc(db, "users", userRef.current.uid), {
             weekStart: weekKey,
             weekFocusMinutes: creditedWeekMinutes,
@@ -795,8 +799,8 @@ export function useSessionEngine(
           }
           // Duel progress follows the same settled minutes (previously only
           // completed cycles credited duels, so leaving early read as 0).
-          creditFocusToActiveChallenges(userRef.current.uid, xpToGrant);
-          return xpToGrant;
+          creditFocusToActiveChallenges(userRef.current.uid, result);
+          return result;
         }
       }
       return 0;
@@ -825,7 +829,7 @@ export function useSessionEngine(
 
     xpIntervalRef.current = setInterval(async () => {
       const now = Date.now() + clockOffsetRef.current;
-      const xpGranted = await grantPendingFocusXp(false, showAFKCheck);
+      const xpGranted = await grantPendingFocusXp(false, showAFKCheckRef.current);
 
       // Challenge tracking milestones (only fire when XP was actually granted)
       if (xpGranted > 0) {
@@ -834,6 +838,9 @@ export function useSessionEngine(
     }, 1000);
 
     return () => {
+      // Settle partial focus minutes before the round stops (manual stop,
+      // break switch, or station exit) instead of silently dropping them.
+      void grantPendingFocusXp(true);
       if (xpIntervalRef.current) {
         clearInterval(xpIntervalRef.current);
         xpIntervalRef.current = null;
@@ -914,6 +921,14 @@ export function useSessionEngine(
       customExitMessage: `💤 غادر ${user.displayName} المحطة بسبب عدم الاستجابة (AFK). تم حفظ نقاطه المسجلة حتى الآن.`
     });
   };
+
+  // A successful answer closes the check: reset the failure streak so the
+  // NEXT check starts with its full 15s grace instead of kicking instantly.
+  const prevAFKOpenRef = useRef(false);
+  useEffect(() => {
+    if (prevAFKOpenRef.current && !showAFKCheck) afkFailCountRef.current = 0;
+    prevAFKOpenRef.current = showAFKCheck;
+  }, [showAFKCheck]);
 
   // 2. AUTHORITATIVE & SYNCHRONIZED TIMER TRANSITION
   useEffect(() => {

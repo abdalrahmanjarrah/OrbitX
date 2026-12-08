@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { MutableRefObject, Dispatch, SetStateAction } from "react";
 import { arrayUnion, arrayRemove, deleteField, doc, serverTimestamp } from "firebase/firestore";
-import { auth, db, updateDoc, getDoc, setDoc, deleteDoc } from "../firebase";
+import { auth, db, getDoc, setDoc, deleteDoc } from "../firebase";
 import { Room, UserData } from "../shared";
 import { setUserActivity } from "./userStatus";
 import { callRpc } from "../supabaseAdapter";
@@ -420,7 +420,17 @@ export function useSessionPresence(
             });
           };
 
-          return updateDoc(roomRef, updates).then(async () => {
+          // Ghost removal + handover run server-side: members cannot
+          // delete each other under RLS, and the RPC re-verifies staleness.
+          const rpcHost = (updates.hostId as string) || null;
+          const rpcResetTimer = updates.timerStatus === "idle";
+          return callRpc("sweep_room", {
+            p_room_id: stationId,
+            p_remove: removeUids,
+            p_host: rpcHost,
+            p_reset_timer: rpcResetTimer,
+          }).then(async (rpcRes: any) => {
+            if (!rpcRes?.success || !(rpcRes.data as any)?.success) return undefined;
             // Removed users' presence docs die with their membership.
             if (removeUids.length > 0) {
               await Promise.allSettled(
