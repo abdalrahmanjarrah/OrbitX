@@ -612,7 +612,10 @@ function App() {
                 );
               }
 
-              // Immediately transition user state to prevent lockouts on realtime subscription delays
+              // Immediately transition user state to prevent lockouts on realtime subscription delays.
+              // Skip if the account changed or the effect was cleaned up while awaiting:
+              // a late write used to resurrect the old account as a ghost dashboard.
+              if (auth.currentUser?.uid !== user.uid) return;
               setUserData(userData);
               setView("dashboard");
 
@@ -833,7 +836,9 @@ function App() {
 
   // /landing always shows the public landing page (shareable preview link),
   // even for signed-in users; its login actions route back to the app.
-  if (parseRoute(routePath).landing) {
+  // Logged-out visitors fall through to the landing branch below, which
+  // also renders the login-error overlay (it used to be unreachable here).
+  if (parseRoute(routePath).landing && user) {
     return (
       <LandingPage
         onLogin={() => {

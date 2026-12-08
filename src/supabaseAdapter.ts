@@ -460,7 +460,9 @@ const refreshFromServer = async () => {
     const noteFetchedStamp = (rows: any[] | undefined, stampOf: (row: any) => any) => {
       if (!rows?.length) return;
       const stamp = toMs(stampOf(rows[rows.length - 1]));
-      if (stamp != null && stamp < nextSyncTime) nextSyncTime = stamp;
+      // -1ms: the next sweep uses `.gt`, so a row written in the same
+      // millisecond as the watermark would otherwise never be fetched.
+      if (stamp != null && stamp - 1 < nextSyncTime) nextSyncTime = stamp - 1;
     };
     const tableScopes = Array.from(loadedScopes).filter(
       (s) => RELATIONAL_MAP[s] || !!getTableBridge(s)

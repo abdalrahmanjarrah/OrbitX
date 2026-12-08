@@ -254,6 +254,15 @@ export default function Dashboard({
     setSelectedUserId(null);
   }, []);
 
+  // Closing a user modal must not push a new history entry (Back used to
+  // reopen the same profile): rewrite the /u/<id> entry in place.
+  const closeSelectedUser = useCallback(() => {
+    setSelectedUserId(null);
+    if (window.location.pathname.startsWith("/u/")) {
+      window.history.replaceState({}, "", pathForTab(activeTab));
+    }
+  }, [activeTab]);
+
   // Automatically pull the user back into their active station if they are already in one (e.g., opened in a new tab or recovered session)
   useEffect(() => {
     if (!user?.uid) return;
@@ -494,6 +503,7 @@ export default function Dashboard({
     // tab again (stale discussion/fleet ids otherwise pin the URL forever).
     if (tab !== "discussions") setDiscussionId(null);
     if (tab !== "fleets") setFleetLink(null);
+    setSelectedUserId(null);
     setActiveTab(tab);
     let activity = "في لوحة القيادة المركزية";
     if (tab === "profile") activity = "يعاين الهوية الفضائية";
@@ -658,7 +668,7 @@ export default function Dashboard({
               userId={selectedUserId}
               currentUserId={user.uid}
               currentUser={user}
-              onClose={() => setSelectedUserId(null)}
+              onClose={closeSelectedUser}
             />
           )}
         </AnimatePresence>
@@ -766,7 +776,7 @@ export default function Dashboard({
             userId={selectedUserId}
             currentUserId={user.uid}
             currentUser={user}
-            onClose={() => setSelectedUserId(null)}
+            onClose={closeSelectedUser}
           />
         )}
       </AnimatePresence>
