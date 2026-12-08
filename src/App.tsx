@@ -570,7 +570,10 @@ function App() {
               }
 
               const userData = restored ?? newUserData;
-              await setDoc(userRef, userData).catch((e) =>
+              // Merge, never overwrite: a users row the snapshot missed can
+              // still hold server prefs (hasSeenTour, onboardingDismissed)
+              // that a blind write would wipe.
+              await setDoc(userRef, userData, { merge: true }).catch((e) =>
                 handleFirestoreError(
                   e,
                   OperationType.WRITE,

@@ -295,7 +295,12 @@ export default function Dashboard({
     return id ? { id } : null;
   });
   const [runTour, setRunTour] = useState(false);
+  const [tourRunKey, setTourRunKey] = useState(0);
   const tourAutoStartedRef = useRef(false);
+  const tourMissingStepsRef = useRef(0);
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const tourLiveRef = useRef({ station: false, seenTour: false, wizardDone: false });
   const [scrolled, setScrolled] = useState(false);
   const activityTimeoutRef = useRef<any>(null);
 
@@ -318,36 +323,113 @@ export default function Dashboard({
   // Removed automatically forced onboarding tutorial round/flow.
   // Optional button in top bar triggers tour manually.
 
-  const handleJoyrideCallback = (data: any) => {
-    const { status, step } = data;
-    if (["finished", "skipped"].includes(status)) {
-      setRunTour(false);
-      localStorage.setItem("hasSeenTour_v3", "true");
-      if (user?.uid && !user.isGuest) {
-        // Persist server-side NOW (not debounced) so a refresh right after
-        // finishing never resurrects the tour on any device.
+  const TOUR_TAB_BY_TARGET: Record<string, string> = {
+    ".tour-step-home": "home",
+    ".tour-step-create-station": "home",
+    ".tour-step-schedule": "schedule",
+    ".tour-step-challenges": "challenges",
+    ".tour-step-blackholes": "blackholes",
+    ".tour-step-discussions": "discussions",
+    ".tour-step-fleets": "fleets",
+    ".tour-step-leaderboard": "leaderboard",
+    ".tour-step-profile": "profile",
+    ".tour-step-support": "support",
+  };
+  const TOUR_FEATURE_BY_TARGET: Record<string, string> = {
+    ".tour-step-challenges": "challenges",
+    ".tour-step-blackholes": "blackholes",
+    ".tour-step-discussions": "discussions",
+    ".tour-step-fleets": "fleets",
+  };
+
+  // Ending the tour is the ONLY path that writes "seen" (local + server).
+  // A run where steps went missing (target_not_found) is NOT marked seen:
+  // the user never actually saw those steps, so the tour may offer itself
+  // again instead of silently burning the one chance.
+  const endTour = (markSeen: boolean) => {
+    setRunTour(false);
+    if (!markSeen) return;
+    localStorage.setItem("hasSeenTour_v3", "true");
+    if (user?.uid && !user.isGuest) {
+      // Persist server-side NOW (not debounced) so a refresh right after
+      // finishing never resurrects the tour on any device.
+      queueUserPrefs(user.uid, { hasSeenTour: true });
+      flushUserPrefs();
+      // shortcut: the prefs writer resolves even when the server write
+      // fails, so re-send once shortly after (idempotent merge) instead
+      // of trusting a single flight.
+      window.setTimeout(() => {
         queueUserPrefs(user.uid, { hasSeenTour: true });
         flushUserPrefs();
-      }
+      }, 1500);
+    }
+  };
+
+  // Fresh remount per launch (key bump): a tour left stuck at a beacon
+  // otherwise resumes mid-tour on relaunch instead of starting over.
+  const startTour = (delayMs = 0) => {
+    tourMissingStepsRef.current = 0;
+    setTourRunKey((k) => k + 1);
+    setRunTour(false);
+    window.setTimeout(() => setRunTour(true), Math.max(delayMs, 60));
+  };
+
+  // Desktop pills and the mobile bottom bar share tour-step classes; the
+  // resolver picks the VISIBLE copy (a display:none ancestor can never be
+  // spotlit, and joyride polls the first match forever).
+  const visibleTourTarget = (selector: string): HTMLElement | null =>
+    (Array.from(document.querySelectorAll(selector)).find(
+      (el) => el.getClientRects().length > 0,
+    ) as HTMLElement | undefined) ?? null;
+
+  // Live snapshot for the delayed auto-start recheck below.
+  useEffect(() => {
+    tourLiveRef.current = {
+      station: !!activeStation,
+      seenTour: !!(user as any)?.hasSeenTour,
+      wizardDone: !!(user as any)?.completedWizard,
+    };
+  }, [user, activeStation]);
+
+  // Entering a station unmounts the tour UI; without this the tour would
+  // silently resume from step 0 on exit and yank the user out of place.
+  useEffect(() => {
+    if (activeStation) setRunTour(false);
+  }, [activeStation]);
+
+  // Esc must END the tour: joyride's own dismiss actions only close the
+  // current tooltip and advance (continuous mode), which users read as
+  // "it keeps kicking me out".
+  useEffect(() => {
+    if (!runTour) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") endTour(tourMissingStepsRef.current === 0);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runTour, user?.uid]);
+
+  const handleJoyrideCallback = (data: any) => {
+    const { status, step } = data;
+    if (status === "target_not_found") {
+      tourMissingStepsRef.current += 1;
       return;
     }
-    // Switch to the tab that owns the upcoming step's target. Derived from
-    // the step target itself (not array index): mobile/desktop step lists
-    // differ in length, and index maps silently pointed at wrong tabs.
-    const tabByTarget: Record<string, string> = {
-      ".tour-step-home": "home",
-      ".tour-step-create-station": "home",
-      ".tour-step-schedule": "schedule",
-      ".tour-step-challenges": "challenges",
-      ".tour-step-blackholes": "blackholes",
-      ".tour-step-discussions": "discussions",
-      ".tour-step-fleets": "fleets",
-      ".tour-step-leaderboard": "leaderboard",
-      ".tour-step-profile": "profile",
-      ".tour-step-support": "support",
-    };
-    const tab = step?.target ? tabByTarget[step.target] : undefined;
-    if (tab && tab !== activeTab) handleTabChange(tab as typeof activeTab);
+    if (["finished", "skipped"].includes(status)) {
+      endTour(tourMissingStepsRef.current === 0);
+      return;
+    }
+    // Fallback tab switch (the per-step `before` hook does this BEFORE the
+    // step renders). Targets may be resolver functions now, hence the
+    // string guard. Derived from the target itself, not array index:
+    // mobile/desktop step lists differ in length.
+    const tab =
+      typeof step?.target === "string"
+        ? TOUR_TAB_BY_TARGET[step.target]
+        : undefined;
+    if (tab && tab !== activeTabRef.current)
+      handleTabChange(tab as typeof activeTab);
   };
 
   const focusTabs = isGuest
@@ -516,8 +598,13 @@ export default function Dashboard({
     if (!isNewUser) return;
     tourAutoStartedRef.current = true;
     const t = setTimeout(() => {
-      handleTabChange("home");
-      setRunTour(true);
+      // Re-check at fire time: 1.2s is enough for a station deep-link to
+      // load, the wizard to open, or hydration to deliver hasSeenTour.
+      const live = tourLiveRef.current;
+      if (live.station || live.seenTour || live.wizardDone) return;
+      if (localStorage.getItem("hasSeenTour_v3") === "true") return;
+      if (activeTabRef.current !== "home") handleTabChange("home");
+      startTour(400);
     }, 1200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -598,6 +685,46 @@ export default function Dashboard({
     );
   }
 
+  // Steps rebuilt per render from the live DOM contract:
+  // - target is a resolver picking the VISIBLE copy (shared classes).
+  // - `before` switches tab BEFORE joyride polls for the target (waiting
+  //   for the step event meant the first step of each category was always
+  //   swallowed: its pill only renders inside that category).
+  // - steps for features the admin turned off are dropped (their pills do
+  //   not render and the tab guard would bounce the tour home).
+  // Width threshold matches the CSS `md:` breakpoint (768), not 1024.
+  const tourSteps = getTourSteps(window.innerWidth < 768)
+    .filter((s: any) => {
+      const fk = TOUR_FEATURE_BY_TARGET[s.target as string];
+      if (fk && siteSettings.features?.[fk] === false) return false;
+      if (!isGuest) return true;
+      return ["body", ".tour-step-home", ".tour-step-discussions", ".tour-step-leaderboard", ".tour-step-blackholes", ".tour-step-stats"].includes(s.target);
+    })
+    .map((s: any) => {
+      const selector =
+        typeof s.target === "string" && s.target !== "body"
+          ? (s.target as string)
+          : null;
+      const tab = selector ? TOUR_TAB_BY_TARGET[selector] : undefined;
+      return {
+        ...s,
+        ...(selector ? { target: () => visibleTourTarget(selector) } : {}),
+        ...(selector === ".tour-step-create-station"
+          ? { targetWaitTimeout: 4000 }
+          : {}),
+        ...(tab
+          ? {
+              before: async () => {
+                if (tab !== activeTabRef.current) {
+                  handleTabChange(tab as typeof activeTab);
+                  await new Promise((r) => setTimeout(r, 450));
+                }
+              },
+            }
+          : {}),
+      };
+    });
+
   return (
     <div className="min-h-screen relative flex flex-col font-sans overflow-x-hidden selection:bg-indigo-500/30 selection:text-indigo-200" dir={isAr ? "rtl" : "ltr"}>
       {/* Background Ambience */}
@@ -611,14 +738,17 @@ export default function Dashboard({
 
       <React.Suspense fallback={null}>
         <Joyride
-        steps={getTourSteps(window.innerWidth < 1024).filter((s: any) => {
-          if (!isGuest) return true;
-          return ["body", ".tour-step-home", ".tour-step-discussions", ".tour-step-leaderboard", ".tour-step-blackholes", ".tour-step-stats"].includes(s.target);
-        })}
+        key={tourRunKey}
+        steps={tourSteps}
         run={runTour}
         continuous
-        showSkipButton
-        showProgress
+        options={{
+          buttons: ["back", "skip", "close", "primary"],
+          showProgress: true,
+          closeButtonAction: "skip",
+          dismissKeyAction: false,
+          overlayClickAction: false,
+        }}
         onEvent={handleJoyrideCallback}
         styles={{
            // @ts-ignore
@@ -728,7 +858,7 @@ export default function Dashboard({
           <button
             onClick={() => {
               if (activeTab !== "home") handleTabChange("home");
-              window.setTimeout(() => setRunTour(true), 350);
+              startTour(400);
               playSound("timer");
             }}
             className="p-1.5 sm:p-2 hover:bg-white/10 text-gray-400 hover:text-indigo-400 rounded-full transition-all hover:scale-110 active:scale-90 flex items-center justify-center relative group"

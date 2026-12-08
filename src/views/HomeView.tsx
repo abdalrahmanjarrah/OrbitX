@@ -220,6 +220,11 @@ export default function HomeView({
   const [onboardingDismissed, setOnboardingDismissed] = useState(
     () => localStorage.getItem("orbitx_onboarding_dismissed") === "true",
   );
+  // Server hydration may land after first render; honor it so the card
+  // does not flash for users who dismissed it on another device.
+  useEffect(() => {
+    if ((user as any)?.onboardingDismissed) setOnboardingDismissed(true);
+  }, [user]);
   const [newRoomName, setNewRoomName] = useState("");
   const [newRoomTask, setNewRoomTask] = useState("");
   const [newRoomImageUrl, setNewRoomImageUrl] = useState("");
