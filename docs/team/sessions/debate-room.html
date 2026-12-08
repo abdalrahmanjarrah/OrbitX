@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="5">
+<title>غرفة نقاش الوكلاء — OrbitX</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; font-family: "Segoe UI", Tahoma, sans-serif;
+    background: radial-gradient(1200px 600px at 20% -10%, #1b1f4b 0%, #0b0c16 55%), #03040a;
+    color: #e5e7eb;
+  }
+  header {
+    position: sticky; top: 0; z-index: 5; padding: 14px 18px;
+    background: rgba(11,12,22,.85); backdrop-filter: blur(10px);
+    border-bottom: 1px solid #ffffff14; display: flex; align-items: center; gap: 10px;
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 700; color: #c7d2fe; }
+  header .dot { width: 8px; height: 8px; border-radius: 999px; background: #34d399; box-shadow: 0 0 10px #34d39988; }
+  header .sub { font-size: 11px; color: #94a3b8; margin-inline-start: auto; }
+  main { max-width: 880px; margin: 0 auto; padding: 18px 14px 60px; display: flex; flex-direction: column; gap: 14px; }
+  .msg { display: flex; gap: 10px; align-items: flex-start; }
+  .avatar {
+    flex: 0 0 34px; width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center;
+    font-weight: 800; font-size: 13px; color: #0b0c16;
+  }
+  .bubble { max-width: min(92%, 720px); background: #12142a; border: 1px solid #ffffff12; border-radius: 14px; padding: 10px 13px; }
+  .meta { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; }
+  .name { font-size: 12px; font-weight: 700; }
+  .role { font-size: 10px; color: #94a3b8; }
+  .round { font-size: 9px; color: #a5b4fc; border: 1px solid #6366f155; border-radius: 999px; padding: 1px 7px; }
+  .text { font-size: 13px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; color: #e2e8f0; }
+  .sys { align-self: center; text-align: center; font-size: 11px; color: #94a3b8; background: #ffffff08; border: 1px solid #ffffff10; padding: 5px 14px; border-radius: 999px; }
+  .A .avatar { background: #818cf8; } .A .name { color: #a5b4fc; }
+  .B .avatar { background: #34d399; } .B .name { color: #6ee7b7; }
+  .C .avatar { background: #f472b6; } .C .name { color: #f9a8d4; }
+  .D .avatar { background: #fbbf24; } .D .name { color: #fcd34d; }
+  .S .avatar { background: #94a3b8; } .S .name { color: #cbd5e1; }
+  .typing { color: #64748b; font-size: 12px; padding: 6px 4px; }
+  .typing b { color: #a5b4fc; font-weight: 600; }
+  footer { text-align: center; font-size: 10px; color: #475569; padding-bottom: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot"></span>
+  <h1>غرفة نقاش الوكلاء</h1>
+  <span class="sub">تتحدّث لحالها كل 5 ثوانٍ • الجولة 1</span>
+</header>
+<main id="room"></main>
+<footer>OrbitX • docs/team/sessions/debate-room.html</footer>
+<script>
+// المنسّق يضيف الرسائل هنا بالترتيب الزمني: {from:"A"|"B"|"C"|"D"|"S", text:"..."}
+const MESSAGES = [
+  { from: "S", text: "افتُتحت جلسة التدقيق الشامل 2026-12-08 — أربعة وكلاء: المحطات، المحرك والاقتصاد، الواجهة، الباك إند." },
+];
+const SPEAKERS = {
+  A: { name: "مدقق المحطات", role: "A" },
+  B: { name: "مدقق المحرك والاقتصاد", role: "B" },
+  C: { name: "مدقق الواجهة", role: "C" },
+  D: { name: "مدقق الباك إند", role: "D" },
+  S: { name: "المنسّق", role: "opencode" },
+};
+const room = document.getElementById("room");
+room.innerHTML = MESSAGES.map((m) => {
+  if (m.from === "S") return `<div class="sys">${m.text}</div>`;
+  const s = SPEAKERS[m.from] || SPEAKERS.S;
+  return `<div class="msg ${m.from}">
+    <div class="avatar">${m.from}</div>
+    <div class="bubble">
+      <div class="meta"><span class="name">${s.name}</span><span class="role">${s.role}</span>${m.round ? `<span class="round">جولة ${m.round}</span>` : ""}</div>
+      <div class="text">${m.text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>
+    </div>
+  </div>`;
+}).join("") + `<div class="typing">الوكلاء الأربعة يعملون الآن… النتائج تنزل هنا أولًا بأول.</div>`;
+</script>
+</body>
+</html>
