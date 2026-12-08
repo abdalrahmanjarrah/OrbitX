@@ -33,6 +33,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { cn } from "../lib/utils";
 import { db, handleFirestoreError, OperationType } from "../firebase";
 import { callRpc } from "../supabaseAdapter";
+import { getLevelFromXp } from "../lib/levelConfig";
 import {
   getQueueSnapshot,
   subscribeToErrorQueue,
@@ -1595,14 +1596,15 @@ export default function AdminView({
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-300 mb-1.5" htmlFor="admin-edit-level">
-                    {isAr ? "المستوى" : "Level"}
+                    {isAr ? "المستوى (يُحسب تلقائيًا من الـXP)" : "Level (derived from XP automatically)"}
                   </label>
                   <input
                     id="admin-edit-level"
                     type="number"
-                    value={editingUser.level}
-                    onChange={(e) => setEditingUser({ ...editingUser, level: parseInt(e.target.value) || 1 })}
-                    className={adminInput}
+                    value={getLevelFromXp(editingUser.xp || 0)}
+                    readOnly
+                    aria-readonly="true"
+                    className={adminInput + " opacity-70 cursor-not-allowed"}
                   />
                 </div>
                 <div>
@@ -1638,7 +1640,7 @@ export default function AdminView({
                     await adminSetXP(
                       editingUser.uid,
                       editingUser.xp,
-                      editingUser.level,
+                      undefined,
                       editingUser.currentActivity,
                       editingUser.totalFocusSessions
                     );

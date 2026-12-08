@@ -154,10 +154,13 @@ export const purchaseItemXpDeduction = async (userId: string, price: number): Pr
  */
 export const adminSetXP = async (userId: string, newXp: number, newLevel?: number, currentActivity?: string, totalFocusSessions?: number) => {
     // Server-verified path first
+    // Level is ALWAYS derived from XP (migration 000025 enforces it
+    // server-side too); any caller-supplied level is ignored so the
+    // stored level can never drift from the balance again.
     const { success, data } = await callRpc('admin_set_xp', {
       p_user_id: userId,
       p_xp: Math.round(newXp),
-      p_level: newLevel !== undefined ? Math.round(newLevel) : null,
+      p_level: getLevelFromXp(Math.round(newXp)),
     });
     if (success) {
       if (data?.success) {
