@@ -10,6 +10,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "../firebase";
+import { callRpc, patchCachedUserXp } from "../supabaseAdapter";
 import { UserData } from "../shared";
 import { getWeekStartISO } from "./utils";
 
@@ -73,6 +74,23 @@ export async function claimBlackHolePrize(user: UserData): Promise<boolean> {
 
   const uid = user.uid ?? "";
   if (!uid) return false;
+
+  // Server-verified claim first (migration 000026): the gate reads
+  // server-owned weekly counters and stamps the claim atomically.
+  const claim = await callRpc("claim_bounty", {});
+  if (claim.success) {
+    if (!claim.data?.claimed) return false;
+    if (typeof claim.data.xp === "number") {
+      patchCachedUserXp(uid, claim.data.xp, claim.data.level);
+    }
+    await addDoc(collection(db, "users", uid, "notifications"), {
+      type: "black_hole_bounty",
+      content: `🕳️🏆 تم فك شفرة الثقب الأسود هذا الأسبوع! حصلت على ${BLACK_HOLE_PRIZE_XP} XP كمكافأة جماعية لمساهمتك.`,
+      read: false,
+      timestamp: serverTimestamp(),
+    }).catch(() => {});
+    return true;
+  }
 
   // Reserve the claim first to prevent double-grant on concurrent calls.
   await updateDoc(doc(db, "users", uid), { blackHoleClaimedWeek: weekKey }).catch(() => {});

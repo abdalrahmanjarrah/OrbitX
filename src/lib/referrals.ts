@@ -9,6 +9,7 @@ import {
   limit,
 } from "../firebase";
 import { requestXpGrant } from "./xpSystem";
+import { callRpc, patchCachedUserXp } from "../supabaseAdapter";
 import type { UserData } from "../shared";
 
 export const REFERRAL_REWARD_XP = 100;
@@ -84,15 +85,29 @@ export async function checkAndRewardReferrals(
       continue;
     }
 
-    const granted = await requestXpGrant(
-      user.uid,
-      user.fleetId || null,
-      null,
-      false,
-      REFERRAL_REWARD_XP,
-      "invite_referral",
-      true,
-    );
+    // Server-verified claim RPC first (migration 000026): unique-invitee
+    // ledger + daily cap live server-side. Legacy grant is only the
+    // pre-migration fallback.
+    let granted = 0;
+    const claim = await callRpc("claim_referral_reward", { p_invitee: inviteeUid });
+    if (claim.success) {
+      if (claim.data?.paid) {
+        granted = REFERRAL_REWARD_XP;
+        if (typeof claim.data.xp === "number") {
+          patchCachedUserXp(user.uid, claim.data.xp, claim.data.level);
+        }
+      }
+    } else {
+      granted = await requestXpGrant(
+        user.uid,
+        user.fleetId || null,
+        null,
+        false,
+        REFERRAL_REWARD_XP,
+        "invite_referral",
+        true,
+      );
+    }
     if (granted > 0) {
       already.add(inviteeUid);
       rewarded++;

@@ -38,6 +38,7 @@ import {
 } from "firebase/firestore";
 import { ScheduleItem, UserData } from "../shared";
 import { requestXpGrant } from "../lib/xpSystem";
+import { callRpc } from "../supabaseAdapter";
 import { confirmDialog, showToast } from "../lib/cosmicUI";
 import { useLanguage } from "../context/LanguageContext";
 
@@ -276,15 +277,21 @@ export default function ScheduleView({ user }: { user: UserData }) {
       await updateDoc(doc(db, "users", user.uid, "schedule", item.id), updates);
 
       if (willReward) {
-        const granted = await requestXpGrant(
-          user.uid,
-          user.fleetId,
-          null,
-          false,
-          10,
-          "task_completed",
-          true,
-        );
+        let granted = 0;
+        const claim = await callRpc("claim_task_reward", { p_task_id: item.id });
+        if (claim.success) {
+          granted = claim.data?.paid ? 10 : 0;
+        } else {
+          granted = await requestXpGrant(
+            user.uid,
+            user.fleetId,
+            null,
+            false,
+            10,
+            "task_completed",
+            true,
+          );
+        }
         if (!(granted > 0)) {
           restoreLocal();
           showToast(

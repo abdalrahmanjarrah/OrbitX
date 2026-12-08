@@ -11,8 +11,13 @@ export function getWeekStartISO(date: Date = new Date()): string {
   const day = d.getDay(); // 0=Sunday ... 6=Saturday
   const daysSinceMonday = (day + 6) % 7; // Monday=0 ... Sunday=6
   d.setDate(d.getDate() - daysSinceMonday);
-  d.setHours(0, 0, 0, 0);
-  return d.toISOString();
+  // Local Monday as YYYY-MM-DD — matches the server-side week stamps
+  // written by grant_xp (date_trunc('week') at UTC) closely enough that
+  // equality checks line up for the whole week in every timezone.
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
 }
 
 export function getWeekLabel(date: Date = new Date()): string {

@@ -240,16 +240,11 @@ function StudyRoomDialogsComponent({
               <div className="flex flex-col gap-3 w-full relative z-10">
                 <button
                   onClick={() => {
+                    // No XP bonus anymore: afk_check was removed from
+                    // grant_xp's allowlist (migration 000026) because the
+                    // server cannot verify attention claims — the button
+                    // only confirms presence and resumes earning.
                     setShowAFKCheck(false);
-                    requestXpGrant(
-                      user.uid,
-                      user.fleetId,
-                      null,
-                      false,
-                      5,
-                      "afk_check",
-                      true,
-                    );
                   }}
                   className="w-full bg-gradient-to-r from-indigo-600 to-fuchsia-500 hover:from-indigo-500 hover:to-fuchsia-400 text-white font-bold py-4 px-8 rounded-xl shadow-lg transition-transform hover:scale-105 active:scale-95 text-lg"
                 >

@@ -10,6 +10,7 @@
 // بنفس الوسائط، بنفس الخطوات.
 
 import { db } from "../firebase";
+import { callRpc } from "../supabaseAdapter";
 import {
   doc,
   collection,
@@ -196,6 +197,13 @@ export async function listVisibleStations(uid: string): Promise<Array<Room & { i
 export async function findStationByJoinCode(
   code: string,
 ): Promise<{ id: string } | null> {
+  // Preferred path (migration 000026): the definer RPC verifies the code
+  // and joins the caller server-side — private-room joincodes are no
+  // longer readable by non-members through plain queries.
+  const joined = await callRpc("join_room_by_code", { p_code: code });
+  if (joined.success) {
+    return joined.data?.room_id ? { id: joined.data.room_id } : null;
+  }
   const q = query(roomCollection(), where("joinCode", "==", code), limit(1));
   const snap = await getDocs(q);
   if (snap.empty) return null;

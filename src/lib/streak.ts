@@ -13,7 +13,7 @@
 import { db, updateDoc } from "../firebase";
 import { doc } from "firebase/firestore";
 import { requestXpGrant } from "./xpSystem";
-import { callRpc } from "../supabaseAdapter";
+import { callRpc, patchCachedUserXp } from "../supabaseAdapter";
 import { todayDateString, computeStreak } from "./streakCore";
 
 export { todayDateString } from "./streakCore";
@@ -67,10 +67,21 @@ export async function claimDailyReward(user: StreakUser): Promise<boolean> {
   const grantDailyXp = () =>
     requestXpGrant(user.uid, user.fleetId, null, false, DAILY_REWARD_XP, "daily_reward", true);
 
-  // Atomic server-side once-per-day mark is the ONLY path now: the RPC is
-  // deployed and verified live. Fail closed on any mark error — the legacy
-  // grant-first fallback allowed a second same-day payout whenever the
-  // mark call hiccuped, because it never checked the server marker.
+  // Preferred path: atomic claim RPC (migration 000026) — marks the day
+  // AND pays server-side, so no client-side double-claim window exists.
+  const claim = await callRpc("claim_daily_reward", { p_day: today });
+  if (claim.success) {
+    if (claim.data?.claimed) {
+      if (typeof claim.data.xp === "number") {
+        patchCachedUserXp(user.uid, claim.data.xp, claim.data.level);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // Fallback only while the claim RPC is not deployed yet: atomic
+  // server-side once-per-day mark, fail closed on any mark error.
   const mark = await callRpc("mark_daily_reward", { p_day: today });
   if (!mark.success) {
     return false;
