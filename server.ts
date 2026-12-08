@@ -347,29 +347,9 @@ async function startServer() {
       trackBackendError("Auth.verifyUserToken", e);
     }
 
-    // Last resort: verify a Supabase JWT using the public anon key as the HS256 secret.
-    // Works even when the service-role key is not configured (e.g. local/preview runs).
-    try {
-      const parts = token.split(".");
-      if (parts.length !== 3) return null;
-      const header = JSON.parse(Buffer.from(parts[0], "base64url").toString());
-      if (header.alg !== "HS256") return null;
-      const secret = process.env.VITE_SUPABASE_ANON_KEY || "";
-      if (!secret) return null;
-      const expected = crypto.createHmac("sha256", secret).update(`${parts[0]}.${parts[1]}`).digest("base64url");
-      if (expected !== parts[2]) return null;
-      const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString());
-      if (payload.exp && Date.now() / 1000 > payload.exp) return null;
-      if (!payload.sub) return null;
-      return {
-        uid: payload.sub,
-        email: payload.email || null,
-        name: payload.user_metadata?.full_name || payload.user_metadata?.name || "رائد فضاء",
-        picture: payload.user_metadata?.avatar_url || "",
-      };
-    } catch (e) {
-      return null;
-    }
+    // No anon-key fallback: the anon key is public, so treating it as an
+    // HS256 secret let anyone forge a token for any uid (audit 2026-12-08).
+    return null;
   }
 
   // Daily.co API Key

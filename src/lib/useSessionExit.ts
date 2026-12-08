@@ -1,10 +1,10 @@
 import { useCallback, useRef } from "react";
 import type { MutableRefObject, Dispatch, SetStateAction } from "react";
-import { arrayRemove, deleteField, serverTimestamp } from "firebase/firestore";
-import { getDoc, updateDoc } from "../firebase";
+import { getDoc } from "../firebase";
 import { Room, UserData } from "../shared";
 import { setUserActivity } from "./userStatus";
-import { roomDoc, addRoomMessage, deleteRoom } from "./stationRepo";
+import { roomDoc, deleteRoom } from "./stationRepo";
+import { callRpc } from "../supabaseAdapter";
 import { isFocusRound } from "./sessionCore";
 
 // Shared context owned by the engine orchestrator but read/written by the exit
@@ -107,56 +107,38 @@ export function useSessionExit(
 
       if (!options.skipFirebaseUpdate) {
         try {
-          // Broadcast exit message if there's someone to read it
-          // (skipped for serverSyncOnly emergency exits to avoid duplicates)
-          if (!options.serverSyncOnly && shared.participantsCountRef.current > 1) {
-            await addRoomMessage(stationId, {
-              text: options.customExitMessage || (options.isPenalty 
-                ? `🚀 غادر المحرك (${shared.userRef.current.displayName}) المحطة والتايمر يعمل بوضع الدراسة.`
-                : `🚀 غادر المحرك (${shared.userRef.current.displayName}) المحطة.`),
-              userId: "system",
-              userName: "نظام التنبيه",
-              userPhoto: "",
-              timestamp: serverTimestamp(),
-              type: "text",
-            });
-          }
+          // Membership removal is a server-side RPC: the rooms RLS policy
+          // rejects a client that removes itself, and a full-row upsert
+          // from a stale cache erased other members' changes. The RPC also
+          // writes the exit message (system sender, not spoofable) and only
+          // when someone remains to read it.
+          const exitMessage =
+            options.serverSyncOnly || shared.participantsCountRef.current <= 1
+              ? null
+              : options.customExitMessage ||
+                (options.isPenalty
+                  ? `🚀 غادر المحرك (${shared.userRef.current.displayName}) المحطة والتايمر يعمل بوضع الدراسة.`
+                  : `🚀 غادر المحرك (${shared.userRef.current.displayName}) المحطة.`);
 
-          // Get snapshot of current room to update host or delete empty room correctly
-          const roomSnap = await getDoc(roomRef);
-          if (roomSnap.exists()) {
-            const rData = roomSnap.data() as Room;
-            const rem = (rData.participants || []).filter((p: string) => p !== shared.userRef.current.uid);
-            
-            const updates: any = {
-              participants: arrayRemove(shared.userRef.current.uid),
-              emptyAt: rem.length === 0 ? serverTimestamp() : deleteField(),
-            };
-            
-            const currentHostId = rData.hostId || rData.creatorId;
-            if (currentHostId === shared.userRef.current.uid && rem.length > 0) {
-              updates.hostId = rem[0];
-            }
-            if (rem.length === 0) {
-              updates.timerStatus = "idle";
-            }
-            
-            await updateDoc(roomRef, updates);
-
+          const leave = await callRpc("leave_room", {
+            p_room_id: stationId,
+            p_message: exitMessage,
+          });
+          if (!leave?.success) {
+            console.warn("[Exit Engine] leave_room failed:", leave);
+          } else if (leave?.data?.empty) {
             // Delete room after 5 minutes if it remains empty
-            if (rem.length === 0) {
-              setTimeout(async () => {
-                try {
-                  const checkSnap = await getDoc(roomRef);
-                  if (checkSnap.exists() && (!(checkSnap.data() as any).participants || (checkSnap.data() as any).participants.length === 0)) {
-                    await deleteRoom(stationId);
-                  }
-                } catch (e) {}
-              }, 300000);
-            }
+            setTimeout(async () => {
+              try {
+                const checkSnap = await getDoc(roomRef);
+                if (checkSnap.exists() && (!(checkSnap.data() as any).participants || (checkSnap.data() as any).participants.length === 0)) {
+                  await deleteRoom(stationId);
+                }
+              } catch (e) {}
+            }, 300000);
           }
         } catch (err) {
-          console.warn("[Exit Engine] Firebase exit update bypassed / failed:", err);
+          console.warn("[Exit Engine] leave_room bypassed / failed:", err);
         }
       }
 

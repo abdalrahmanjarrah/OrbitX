@@ -40,7 +40,7 @@ const TRUSTED_AUTH_ORIGINS = [
   "https://orbitx.abdalrahmanjarrah94.workers.dev",
 ];
 
-const isTrustedAuthOrigin = (origin: string): boolean => {
+export const isTrustedAuthOrigin = (origin: string): boolean => {
   if (!origin) return false;
   if (typeof window !== "undefined" && origin === window.location.origin) return true;
   if (TRUSTED_AUTH_ORIGINS.includes(origin)) return true;
@@ -220,15 +220,6 @@ const getRedirectUrl = () => {
 
 // Google sign in via OAuth popup or redirection
 export const signInWithPopup = async (authInstance: any, providerInstance: any) => {
-  // Drop a throwaway guest session locally before starting OAuth. This avoids
-  // racing a stale bot identity during the callback and costs no network call.
-  const {
-    data: { session: existingSession },
-  } = await authClient.getSession();
-  if (existingSession?.user?.is_anonymous) {
-    await authClient.signOut({ scope: "local" }).catch(() => {});
-  }
-
   const { data, error } = await authClient.signInWithOAuth({
     provider: "google",
     options: {
@@ -249,22 +240,34 @@ export const signInWithPopup = async (authInstance: any, providerInstance: any) 
       "supabase-oauth",
       `width=${width},height=${height},left=${left},top=${top},status=no,resizable=yes,scrollbars=yes`,
     );
-    if (popup) {
-      popup.focus();
-
-      // Poll to detect when the popup is closed (by user or automatic closing) and force a state check
-      const pollTimer = setInterval(async () => {
-        if (!popup || popup.closed) {
-          clearInterval(pollTimer);
-          // Adopt the session the popup just wrote to shared storage.
-          const mapped = await syncSessionFromStorage().catch(() => null);
-          if (mapped) {
-            // Fire storage/auth events to trigger immediate state refresh in UI
-            window.dispatchEvent(new Event("storage"));
-          }
-        }
-      }, 500);
+    // A blocked popup used to fail silently. Surface it so the UI can
+    // explain, and keep the guest session until OAuth actually opens.
+    if (!popup) {
+      throw new Error("تعذّر فتح نافذة تسجيل الدخول — اسمح بالنوافذ المنبثقة للموقع ثم أعد المحاولة");
     }
+    popup.focus();
+
+    // The popup is open: now it is safe to drop a throwaway guest session
+    // locally so a stale bot identity cannot race the callback.
+    const {
+      data: { session: existingSession },
+    } = await authClient.getSession();
+    if (existingSession?.user?.is_anonymous) {
+      await authClient.signOut({ scope: "local" }).catch(() => {});
+    }
+
+    // Poll to detect when the popup is closed (by user or automatic closing) and force a state check
+    const pollTimer = setInterval(async () => {
+      if (!popup || popup.closed) {
+        clearInterval(pollTimer);
+        // Adopt the session the popup just wrote to shared storage.
+        const mapped = await syncSessionFromStorage().catch(() => null);
+        if (mapped) {
+          // Fire storage/auth events to trigger immediate state refresh in UI
+          window.dispatchEvent(new Event("storage"));
+        }
+      }
+    }, 500);
   }
 
   return { user: null }; // OAuth redirects, callback handles user state
@@ -433,6 +436,20 @@ export const onAuthStateChanged = (authInstance: any, callback: (user: any) => v
 
   // Set up message listener for postMessage
   const handleMessage = async (event: MessageEvent) => {
+    // Origin handshake for the OAuth popup: reply (no secrets) so the popup
+    // can verify WHO opened it before posting tokens. Without this the popup
+    // had to guess and used "*".
+    if (event.data?.type === "supabase-oauth-ready") {
+      try {
+        (event.source as WindowProxy | null)?.postMessage(
+          { type: "supabase-oauth-origin-ack" },
+          event.origin,
+        );
+      } catch (e) {
+        console.error("Failed to ack OAuth popup:", e);
+      }
+      return;
+    }
     if (event.data?.type !== "supabase-oauth-success") return;
     if (!isTrustedAuthOrigin(event.origin)) {
       console.warn("[Auth] ignored OAuth message from untrusted origin:", event.origin);

@@ -1,11 +1,11 @@
-import { verifySupabaseJwt } from "./lib/jwt";
 import {
+  callRpc,
   deleteDocument,
   getDocumentData,
   getUserFromToken,
-  insertDocument,
   listDocuments,
   sendDailyReminder,
+  updateUserActivity,
   upsertDocumentData,
   type AuthenticatedUser,
   type WorkerEnv,
@@ -79,16 +79,8 @@ async function authenticate(
   if (!token) return null;
 
   const user = await getUserFromToken(env, token);
-  if (user) return user;
-
-  const payload = await verifySupabaseJwt(token, env.VITE_SUPABASE_ANON_KEY);
-  if (!payload) return null;
-  return {
-    uid: payload.sub,
-    email: payload.email,
-    name: payload.user_metadata?.full_name || payload.user_metadata?.name || "رائد فضاء",
-    picture: payload.user_metadata?.avatar_url || "",
-  };
+  if (!user) return null;
+  return user;
 }
 
 async function leaveRoom(
@@ -104,37 +96,18 @@ async function leaveRoom(
     return jsonResponse({ error: "Unauthorized: can only leave on your own behalf" }, 403);
   }
 
-  const roomPath = `rooms/${roomId}`;
-  const room = await getDocumentData(env, roomPath);
-  if (room) {
-    const participants = Array.isArray(room.participants) ? (room.participants as string[]) : [];
-    const remaining = participants.filter((participant) => participant !== userId);
-    const currentHostId = room.hostId || room.creatorId;
-    const updates: Record<string, unknown> = { ...room, participants: remaining };
+  // Membership lives in the relational rooms table, not the legacy
+  // documents store: one trusted RPC removes it under a row lock, hands
+  // the lead over, and writes the exit message itself.
+  const leave = await callRpc<{ success?: boolean; empty?: boolean }>(env, "leave_room", {
+    p_room_id: roomId,
+    p_uid: userId,
+    p_message: `🚀 غادر المحرك (${userName || userId}) المحطة (إغلاق التبويب/المتصفح).`,
+  }).catch(() => null);
 
-    if (remaining.length === 0) {
-      updates.emptyAt = new Date().toISOString();
-      updates.timerStatus = "idle";
-    } else {
-      delete updates.emptyAt;
-      if (currentHostId === userId) updates.hostId = remaining[0];
-      await insertDocument(env, `rooms/${roomId}/messages`, {
-        text: `🚀 غادر المحرك (${userName || userId}) المحطة (إغلاق التبويب/المتصفح).`,
-        userId: "system",
-        userName: "نظام التنبيه",
-        userPhoto: "",
-        timestamp: new Date().toISOString(),
-        type: "text",
-      });
-    }
-    await upsertDocumentData(env, roomPath, updates);
-  }
-
-  const userPath = `users/${userId}`;
-  const userData = (await getDocumentData(env, userPath)) || {};
-  await upsertDocumentData(env, userPath, { ...userData, currentActivity: "في لوحة التحكم" });
+  await updateUserActivity(env, userId, "في لوحة التحكم");
   await deleteDocument(env, `rooms/${roomId}/typing/${userId}`);
-  return jsonResponse({ success: true });
+  return jsonResponse({ success: true, leave });
 }
 
 async function createDailyRoom(

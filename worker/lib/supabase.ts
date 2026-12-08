@@ -213,3 +213,30 @@ export async function sendDailyReminder(
   });
   return { sent, skipped: false };
 }
+
+/** Call a Postgres RPC with the service role (server-side only). */
+export async function callRpc<T = unknown>(
+  env: WorkerEnv,
+  fn: string,
+  args: Record<string, unknown>
+): Promise<T | null> {
+  const response = await supabaseFetch(env, `rpc/${fn}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+  });
+  return (await response.json().catch(() => null)) as T | null;
+}
+
+/** Best-effort activity label update on the relational users row. */
+export async function updateUserActivity(
+  env: WorkerEnv,
+  uid: string,
+  activity: string
+): Promise<void> {
+  await supabaseFetch(env, `users?uid=eq.${encodeURIComponent(uid)}`, {
+    method: "PATCH",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ currentactivity: activity }),
+  }).catch(() => {});
+}
