@@ -282,11 +282,20 @@ export function useSessionEngine(
     notifyChallengeMilestones,
     duelPulse,
     answerDuelPulse,
+    flushDuelPocketOnPresence,
   } = useSessionChallenge(stationId, room, { userRef, roomSnapshotRef, challengeDataRef, isWatchingClassRef });
 
   // Sync stateful refs
   useEffect(() => { isJoinedRef.current = isJoined; }, [isJoined]);
   useEffect(() => { isWatchingClassRef.current = isWatchingClass; }, [isWatchingClass]);
+  // Duel pulses alert via system notification while the lesson tab is in
+  // front — ask once, when watch mode starts (best-effort; sound + the
+  // paused visible-window remain as fallback if permission is denied).
+  useEffect(() => {
+    if (isWatchingClass && "Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
+  }, [isWatchingClass]);
   useEffect(() => { participantsCountRef.current = participantsData.length; }, [participantsData.length]);
   useEffect(() => { roomStatusRef.current = room?.timerStatus || null; }, [room?.timerStatus]);
   useEffect(() => { roomSnapshotRef.current = room; }, [room]);
@@ -334,6 +343,7 @@ export function useSessionEngine(
     onExitRef,
     setIsExiting,
     setShowExitDialog,
+    onDeliberateExit: () => flushDuelPocketOnPresence(),
   });
 
   // Presence subsystem: unload beacon, auto-join, kicked-on-other-client
@@ -1100,6 +1110,7 @@ export function useSessionEngine(
     setIsWatchingClass,
     duelPulse,
     answerDuelPulse,
+    flushDuelPocketOnPresence,
     afkTimeLeft,
     showFuelLeak,
     setShowFuelLeak,

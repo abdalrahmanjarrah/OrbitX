@@ -46,6 +46,7 @@ export function useSessionChallenge(
   // active duel are held here until a pulse code proves presence.
   const duelPocketRef = useRef<DuelPulsePocket>(new Map());
   const nextPulseAtRef = useRef(0);
+  const pulseCountRef = useRef(0);
   const pulseActiveRef = useRef(false);
   const pulseCodeRef = useRef("");
   const pulseRemainingMsRef = useRef(0);
@@ -138,9 +139,11 @@ export function useSessionChallenge(
           if (shared.isWatchingClassRef.current) {
             // Watch mode during an active duel: hold the minutes until a
             // pulse code proves the user was actually there.
+            const pocketWasEmpty = duelPocketRef.current.size === 0;
             addMinutesToDuelPocket(duelPocketRef.current, d.id, field, minutes);
             if (!nextPulseAtRef.current) {
-              nextPulseAtRef.current = Date.now() + duelPulseDelayMs(Math.random);
+              nextPulseAtRef.current =
+                Date.now() + duelPulseDelayMs(Math.random, pocketWasEmpty && pulseCountRef.current === 0);
             }
             continue;
           }
@@ -285,14 +288,10 @@ export function useSessionChallenge(
   // duel; letting the 30s visible-time window lapse voids them. The window
   // only burns while the tab is visible, so returning to the tab always
   // gives a fair chance to answer.
-  const resolveDuelPulse = (passed: boolean) => {
-    pulseActiveRef.current = false;
-    setDuelPulse(null);
-    pulseNotifiedRef.current = false;
-    nextPulseAtRef.current = Date.now() + duelPulseDelayMs(Math.random);
+  // Write the held minutes to their challenge docs and empty the pocket.
+  const flushDuelPocket = () => {
     const pocket = duelPocketRef.current;
     duelPocketRef.current = new Map();
-    if (!passed) return;
     for (const [challengeId, entry] of pocket) {
       updateDoc(doc(db, "challenges", challengeId), {
         [entry.field]: increment(entry.minutes),
@@ -302,7 +301,20 @@ export function useSessionChallenge(
     }
   };
 
+  const resolveDuelPulse = (passed: boolean) => {
+    pulseActiveRef.current = false;
+    setDuelPulse(null);
+    pulseNotifiedRef.current = false;
+    nextPulseAtRef.current = Date.now() + duelPulseDelayMs(Math.random);
+    if (!passed) {
+      duelPocketRef.current = new Map();
+      return;
+    }
+    flushDuelPocket();
+  };
+
   const fireDuelPulse = () => {
+    pulseCountRef.current += 1;
     pulseCodeRef.current = makeDuelPulseCode(Math.random);
     pulseActiveRef.current = true;
     pulseRemainingMsRef.current = DUEL_PULSE_WINDOW_MS;
@@ -319,6 +331,20 @@ export function useSessionChallenge(
     if (input.trim() !== pulseCodeRef.current) return false;
     resolveDuelPulse(true);
     return true;
+  };
+
+  // Deliberate in-tab actions (turning watch mode off, confirming exit) are
+  // themselves presence proof, so they flush the pocket without a pulse.
+  // Without this, short watch sessions ended before the first pulse and
+  // their duel minutes were stranded in memory (duels read 0–0 = tie).
+  const flushDuelPocketOnPresence = () => {
+    if (pulseActiveRef.current) {
+      pulseActiveRef.current = false;
+      setDuelPulse(null);
+      pulseNotifiedRef.current = false;
+      nextPulseAtRef.current = 0;
+    }
+    flushDuelPocket();
   };
 
   useEffect(() => {
@@ -420,5 +446,6 @@ export function useSessionChallenge(
     notifyChallengeMilestones,
     duelPulse,
     answerDuelPulse,
+    flushDuelPocketOnPresence,
   };
 }

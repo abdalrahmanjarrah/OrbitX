@@ -22,9 +22,15 @@ export const addMinutesToDuelPocket = (
   });
 };
 
-/** Random 5–7 minute gap before the next pulse. */
-export const duelPulseDelayMs = (random: () => number): number =>
-  5 * 60_000 + Math.floor(random() * 2 * 60_000);
+/**
+ * Gap before the next pulse: 2–3 minutes for the first pulse of a watch
+ * segment (short sessions must not end before any pulse can flush their
+ * minutes), then 5–7 minutes between later pulses.
+ */
+export const duelPulseDelayMs = (random: () => number, isFirstPulse = false): number =>
+  isFirstPulse
+    ? 2 * 60_000 + Math.floor(random() * 60_000)
+    : 5 * 60_000 + Math.floor(random() * 2 * 60_000);
 
 /** Random 4-digit code shown on the pulse card. */
 export const makeDuelPulseCode = (random: () => number): string =>

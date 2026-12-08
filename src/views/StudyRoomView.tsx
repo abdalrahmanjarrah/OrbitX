@@ -253,6 +253,7 @@ function StudyRoomContent({
     setIsWatchingClass,
     duelPulse,
     answerDuelPulse,
+    flushDuelPocketOnPresence,
     afkTimeLeft,
     showFuelLeak,
     setShowFuelLeak,
@@ -343,7 +344,10 @@ function StudyRoomContent({
               {isAr ? "وضع مشاهدة حصة" : "Watching class"}
             </span>
             <button
-              onClick={() => setIsWatchingClass(false)}
+              onClick={() => {
+                flushDuelPocketOnPresence();
+                setIsWatchingClass(false);
+              }}
               className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-purple-500 hover:bg-purple-400 text-white transition-colors"
               title={isAr ? "العودة للتركيز" : "Back to focus"}
               aria-label={isAr ? "العودة للتركيز" : "Back to focus"}

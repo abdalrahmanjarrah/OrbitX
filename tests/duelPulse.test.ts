@@ -13,6 +13,12 @@ describe("duel pulse helpers", () => {
     expect(duelPulseDelayMs(() => 0.999)).toBeGreaterThanOrEqual(5 * 60_000);
   });
 
+  it("schedules the first pulse sooner (2-3 minutes) so short sessions are not stranded", () => {
+    expect(duelPulseDelayMs(() => 0, true)).toBe(2 * 60_000);
+    expect(duelPulseDelayMs(() => 0.999, true)).toBeGreaterThanOrEqual(2 * 60_000);
+    expect(duelPulseDelayMs(() => 0.999, true)).toBeLessThan(3 * 60_000);
+  });
+
   it("makes 4-digit pulse codes", () => {
     expect(makeDuelPulseCode(() => 0)).toBe("1000");
     expect(makeDuelPulseCode(() => 0.999999)).toBe("9999");

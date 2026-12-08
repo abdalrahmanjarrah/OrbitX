@@ -19,6 +19,10 @@ export interface SessionExitShared {
   onExitRef: MutableRefObject<() => void>;
   setIsExiting: Dispatch<SetStateAction<boolean>>;
   setShowExitDialog: Dispatch<SetStateAction<boolean>>;
+  // Fired only from the deliberate in-tab confirm-exit click (presence
+  // proof) — NOT from AFK/emergency exits. Lets the engine flush held
+  // duel-pulse minutes before the station unmounts.
+  onDeliberateExit?: () => void;
 }
 
 export interface PerformSafeExitOptions {
@@ -175,6 +179,7 @@ export function useSessionExit(
   }, [stationId, isSpectator]);
 
   const handleConfirmExit = useCallback(async () => {
+    shared.onDeliberateExit?.();
     let isPenalty = false;
     let penaltyAmount = -10;
     if (isFocusRound(shared.roomSnapshotRef.current?.timerStatus)) {
