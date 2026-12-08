@@ -220,9 +220,6 @@ GRANT EXECUTE ON FUNCTION public.admin_set_xp(text, bigint, bigint) TO authentic
 -- -------------------------------------------------------------------------
 -- 5) claim_time_chest: نفس جسم 000028 مع إعادة فحص عضوية الأسطول.
 -- -------------------------------------------------------------------------
-$$;
-
-GRANT EXECUTE ON FUNCTION public.admin_set_xp(text, bigint, bigint) TO authenticated;
 CREATE OR REPLACE FUNCTION public.claim_time_chest(p_chest_index integer, p_fleet_id text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
