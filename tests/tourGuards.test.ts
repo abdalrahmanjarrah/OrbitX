@@ -48,7 +48,7 @@ describe("guided tour guards", () => {
   });
 
   it("stops the tour on station entry and rechecks auto-start at fire time", () => {
-    expect(src).toContain("if (activeStation) setRunTour(false);");
+    expect(src).toContain("if (activeStation) {");
     expect(src).toContain("if (live.station || live.seenTour || live.wizardDone) return;");
   });
 });

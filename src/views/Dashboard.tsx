@@ -272,6 +272,11 @@ export default function Dashboard({
       return;
     }
 
+    // A deep link the user chose on purpose (/u/x, /discussions/x, /fleets/...)
+    // must not be replaced by a station just because one is still active.
+    const initialPath = initialPathRef.current;
+    if (initialPath !== "/" && !parseRoute(initialPath).stationId) return;
+
     try {
       findFirstActiveStationId(user.uid).then((activeRoomId) => {
         if (activeRoomId) {
@@ -306,6 +311,7 @@ export default function Dashboard({
   const [runTour, setRunTour] = useState(false);
   const [tourRunKey, setTourRunKey] = useState(0);
   const tourAutoStartedRef = useRef(false);
+  const initialPathRef = useRef(window.location.pathname);
   const tourMissingStepsRef = useRef(0);
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
@@ -376,11 +382,16 @@ export default function Dashboard({
 
   // Fresh remount per launch (key bump): a tour left stuck at a beacon
   // otherwise resumes mid-tour on relaunch instead of starting over.
+  const tourStartTimerRef = useRef<number | null>(null);
   const startTour = (delayMs = 0) => {
     tourMissingStepsRef.current = 0;
     setTourRunKey((k) => k + 1);
     setRunTour(false);
-    window.setTimeout(() => setRunTour(true), Math.max(delayMs, 60));
+    if (tourStartTimerRef.current) window.clearTimeout(tourStartTimerRef.current);
+    tourStartTimerRef.current = window.setTimeout(
+      () => setRunTour(true),
+      Math.max(delayMs, 60),
+    );
   };
 
   // Desktop pills and the mobile bottom bar share tour-step classes; the
@@ -403,7 +414,15 @@ export default function Dashboard({
   // Entering a station unmounts the tour UI; without this the tour would
   // silently resume from step 0 on exit and yank the user out of place.
   useEffect(() => {
-    if (activeStation) setRunTour(false);
+    if (activeStation) {
+      // A pending tour launch must not fire after the user is inside a
+      // station (it would restart the tour from step 0 on exit).
+      if (tourStartTimerRef.current) {
+        window.clearTimeout(tourStartTimerRef.current);
+        tourStartTimerRef.current = null;
+      }
+      setRunTour(false);
+    }
   }, [activeStation]);
 
   // Esc must END the tour: joyride's own dismiss actions only close the

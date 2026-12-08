@@ -504,17 +504,19 @@ function App() {
             }
 
             // Admin role is now decided by the server (admins table), never auto-upgraded client-side.
-            isAdminUser(user.email).then((isAdmin) => {
-              if (isAdmin && data.role !== "admin") {
-                updateDoc(userRef, { role: "admin" }).catch((e) =>
-                  handleFirestoreError(
-                    e,
-                    OperationType.WRITE,
-                    `users/${user.uid}`,
-                  ),
-                );
-              }
-            });
+            isAdminUser(user.email)
+              .then((isAdmin) => {
+                if (isAdmin && data.role !== "admin") {
+                  updateDoc(userRef, { role: "admin" }).catch((e) =>
+                    handleFirestoreError(
+                      e,
+                      OperationType.WRITE,
+                      `users/${user.uid}`,
+                    ),
+                  );
+                }
+              })
+              .catch(() => {});
             setUserData(data);
             setView("dashboard");
           } else {
@@ -625,13 +627,15 @@ function App() {
               const inviteParam =
                 new URLSearchParams(window.location.search).get("invite") ||
                 inviteIdFromSession();
+              // Consume the key once: a stale key would re-attribute the
+              // next account created in this tab to an old inviter.
+              try {
+                sessionStorage.removeItem(INVITE_SESSION_KEY);
+              } catch {}
               if (!isGuest && !restored && inviteParam && inviteParam !== user.uid) {
                 updateDoc(doc(db, "profiles", user.uid), {
                   invitedBy: inviteParam,
                 }).catch(() => {});
-                try {
-                  sessionStorage.removeItem(INVITE_SESSION_KEY);
-                } catch {}
               }
             };
             initUser();

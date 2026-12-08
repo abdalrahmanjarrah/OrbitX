@@ -1,10 +1,12 @@
 // Stale-chunk self-healing: after a deploy, hashed lazy chunks change names.
 // A tab opened before the deploy still runs the old bundle and fails when it
 // lazily imports a chunk that no longer exists ("Failed to fetch dynamically
-// imported module"). The only real cure is a fresh index.html — so reload
-// the page exactly once per tab session when such an error surfaces.
+// imported module"). The only real cure is a fresh index.html.
 
 const RELOAD_GUARD_KEY = "orbitx-chunk-reload";
+// A tab can live through several deploys: one reload per cooldown window
+// instead of one per tab session (which left the second deploy unfixable).
+const RELOAD_COOLDOWN_MS = 10 * 60 * 1000;
 
 const CHUNK_ERROR_PATTERNS: RegExp[] = [
   /dynamically imported module/i,
@@ -20,13 +22,15 @@ export function isChunkLoadErrorMessage(message: unknown): boolean {
 
 type GuardStorage = Pick<Storage, "getItem" | "setItem">;
 
-/** Returns true only the first time per tab session (loop guard). */
+/** Returns true when no reload happened in the last cooldown window. */
 export function reloadOnceForChunkError(
-  storage: GuardStorage = sessionStorage
+  storage: GuardStorage = sessionStorage,
+  now: number = Date.now()
 ): boolean {
   try {
-    if (storage.getItem(RELOAD_GUARD_KEY)) return false;
-    storage.setItem(RELOAD_GUARD_KEY, "1");
+    const last = Number(storage.getItem(RELOAD_GUARD_KEY) || 0);
+    if (last && now - last < RELOAD_COOLDOWN_MS) return false;
+    storage.setItem(RELOAD_GUARD_KEY, String(now));
     return true;
   } catch {
     return true;

@@ -38,10 +38,12 @@ describe("reloadOnceForChunkError", () => {
     };
   };
 
-  it("allows the first reload and blocks loops after that", () => {
+  it("allows one reload per cooldown window instead of once per tab", () => {
     const storage = fakeStorage();
-    expect(reloadOnceForChunkError(storage)).toBe(true);
-    expect(reloadOnceForChunkError(storage)).toBe(false);
-    expect(reloadOnceForChunkError(storage)).toBe(false);
+    const t0 = 1_000_000;
+    expect(reloadOnceForChunkError(storage, t0)).toBe(true);
+    expect(reloadOnceForChunkError(storage, t0 + 60_000)).toBe(false);
+    // A second deploy hours later in the same tab heals again.
+    expect(reloadOnceForChunkError(storage, t0 + 11 * 60_000)).toBe(true);
   });
 });

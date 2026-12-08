@@ -1524,6 +1524,9 @@ export const onSnapshot = (
   return () => {
     active = false;
     listeners.delete(listener);
+    // Don't keep per-listener history forever (memory grew one entry per
+    // path for the whole session).
+    snapshotDocHistory.delete(listenerPath);
   };
 };
 
