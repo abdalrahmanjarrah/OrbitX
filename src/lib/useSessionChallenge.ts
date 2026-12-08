@@ -13,6 +13,15 @@ import { Debugger } from "../firebaseDebug";
 import { Challenge, Room, UserData } from "../shared";
 import { addRoomMessage } from "./stationRepo";
 import { safeOnSnapshot } from "./safeSnapshot";
+import { playSound } from "./sound";
+import {
+  addMinutesToDuelPocket,
+  duelPulseDelayMs,
+  makeDuelPulseCode,
+  type DuelPulsePocket,
+} from "./duelPulse";
+
+const DUEL_PULSE_WINDOW_MS = 30_000;
 
 // Shared mutable refs owned by the engine orchestrator but read/written by the
 // challenge subsystem (same objects, same identity — behavior is preserved).
@@ -20,6 +29,7 @@ export interface SessionChallengeShared {
   userRef: MutableRefObject<UserData>;
   roomSnapshotRef: MutableRefObject<Room | null>;
   challengeDataRef: MutableRefObject<Challenge | null>;
+  isWatchingClassRef: MutableRefObject<boolean>;
 }
 
 // Challenge subsystem: live challenge doc, transaction-safe completion with
@@ -32,6 +42,16 @@ export function useSessionChallenge(
   shared: SessionChallengeShared
 ) {
   const [challengeData, setChallengeData] = useState<Challenge | null>(null);
+  // Duel-pulse pocket: minutes earned while watching a class during an
+  // active duel are held here until a pulse code proves presence.
+  const duelPocketRef = useRef<DuelPulsePocket>(new Map());
+  const nextPulseAtRef = useRef(0);
+  const pulseActiveRef = useRef(false);
+  const pulseCodeRef = useRef("");
+  const pulseRemainingMsRef = useRef(0);
+  const pulseNotifiedRef = useRef(false);
+  const lastPulseTickRef = useRef(Date.now());
+  const [duelPulse, setDuelPulse] = useState<{ code: string; secondsLeft: number } | null>(null);
   const unsubChallengeRef = useRef<(() => void) | null>(null);
   const expiryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -115,6 +135,15 @@ export function useSessionChallenge(
           if (d.id === roomChallengeId) continue;
           const c = d.data();
           const field = c.challengerId === userId ? "progressPlayer1" : "progressPlayer2";
+          if (shared.isWatchingClassRef.current) {
+            // Watch mode during an active duel: hold the minutes until a
+            // pulse code proves the user was actually there.
+            addMinutesToDuelPocket(duelPocketRef.current, d.id, field, minutes);
+            if (!nextPulseAtRef.current) {
+              nextPulseAtRef.current = Date.now() + duelPulseDelayMs(Math.random);
+            }
+            continue;
+          }
           await updateDoc(doc(db, "challenges", d.id), {
             [field]: increment(minutes),
           }).catch(() => {});
@@ -251,6 +280,76 @@ export function useSessionChallenge(
     }
   };
 
+  // Duel pulses: while watching a class with an active duel, a random code
+  // appears every 5–7 minutes. Typing it flushes the held minutes to the
+  // duel; letting the 30s visible-time window lapse voids them. The window
+  // only burns while the tab is visible, so returning to the tab always
+  // gives a fair chance to answer.
+  const resolveDuelPulse = (passed: boolean) => {
+    pulseActiveRef.current = false;
+    setDuelPulse(null);
+    pulseNotifiedRef.current = false;
+    nextPulseAtRef.current = Date.now() + duelPulseDelayMs(Math.random);
+    const pocket = duelPocketRef.current;
+    duelPocketRef.current = new Map();
+    if (!passed) return;
+    for (const [challengeId, entry] of pocket) {
+      updateDoc(doc(db, "challenges", challengeId), {
+        [entry.field]: increment(entry.minutes),
+      })
+        .then(() => checkChallengeCompletion(challengeId).catch(() => {}))
+        .catch(() => {});
+    }
+  };
+
+  const fireDuelPulse = () => {
+    pulseCodeRef.current = makeDuelPulseCode(Math.random);
+    pulseActiveRef.current = true;
+    pulseRemainingMsRef.current = DUEL_PULSE_WINDOW_MS;
+    setDuelPulse({ code: pulseCodeRef.current, secondsLeft: DUEL_PULSE_WINDOW_MS / 1000 });
+    playSound("notification");
+    if (document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
+      new Notification("نبضة النزال ⚡", { body: "ارجع لأوربت إكس واكتب الكود لتثبيت دقائقك" });
+      pulseNotifiedRef.current = true;
+    }
+  };
+
+  const answerDuelPulse = (input: string): boolean => {
+    if (!pulseActiveRef.current) return false;
+    if (input.trim() !== pulseCodeRef.current) return false;
+    resolveDuelPulse(true);
+    return true;
+  };
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const now = Date.now();
+      if (pulseActiveRef.current) {
+        if (document.visibilityState === "visible") {
+          pulseRemainingMsRef.current -= now - lastPulseTickRef.current;
+          if (pulseRemainingMsRef.current <= 0) {
+            resolveDuelPulse(false);
+          } else {
+            const secondsLeft = Math.ceil(pulseRemainingMsRef.current / 1000);
+            setDuelPulse((prev) =>
+              prev && prev.secondsLeft !== secondsLeft ? { code: pulseCodeRef.current, secondsLeft } : prev,
+            );
+          }
+        } else if (!pulseNotifiedRef.current && "Notification" in window && Notification.permission === "granted") {
+          new Notification("نبضة النزال ⚡", { body: "ارجع لأوربت إكس واكتب الكود لتثبيت دقائقك" });
+          pulseNotifiedRef.current = true;
+        }
+        lastPulseTickRef.current = now;
+        return;
+      }
+      lastPulseTickRef.current = now;
+      if (duelPocketRef.current.size > 0 && nextPulseAtRef.current && now >= nextPulseAtRef.current) {
+        fireDuelPulse();
+      }
+    }, 500);
+    return () => clearInterval(timer);
+  }, []);
+
   // Milestone announcements driven by the engine's 1s XP loop. Fired only when
   // XP was actually granted this tick.
   const notifyChallengeMilestones = useCallback(
@@ -319,5 +418,7 @@ export function useSessionChallenge(
     checkChallengeCompletion,
     creditFocusToActiveChallenges,
     notifyChallengeMilestones,
+    duelPulse,
+    answerDuelPulse,
   };
 }

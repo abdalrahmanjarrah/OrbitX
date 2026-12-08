@@ -251,6 +251,8 @@ function StudyRoomContent({
     setShowAFKCheck,
     isWatchingClass,
     setIsWatchingClass,
+    duelPulse,
+    answerDuelPulse,
     afkTimeLeft,
     showFuelLeak,
     setShowFuelLeak,
@@ -336,7 +338,7 @@ function StudyRoomContent({
             <span
               className="text-[11px] font-bold leading-tight"
               style={{ writingMode: "vertical-rl" }}
-              title={isAr ? "وضع مشاهدة حصة مفعّل — نقاط التركيز متوقفة" : "Watching-class mode on — focus XP paused"}
+              title={isAr ? "وضع مشاهدة حصة مفعّل — نقاط التركيز مستمرة، وقد تظهر نبضات تأكيد أثناء النزال" : "Watching-class mode on — focus XP continues; confirmation pulses may appear during a duel"}
             >
               {isAr ? "وضع مشاهدة حصة" : "Watching class"}
             </span>
@@ -379,6 +381,8 @@ function StudyRoomContent({
         isExiting={isExiting}
         showAFKCheck={showAFKCheck}
         setIsWatchingClass={setIsWatchingClass}
+        duelPulse={duelPulse}
+        answerDuelPulse={answerDuelPulse}
         setShowAFKCheck={setShowAFKCheck}
         afkTimeLeft={afkTimeLeft}
         showFuelLeak={showFuelLeak}

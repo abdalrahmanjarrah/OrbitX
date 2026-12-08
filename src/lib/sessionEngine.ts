@@ -280,7 +280,9 @@ export function useSessionEngine(
     challengeData,
     creditFocusToActiveChallenges,
     notifyChallengeMilestones,
-  } = useSessionChallenge(stationId, room, { userRef, roomSnapshotRef, challengeDataRef });
+    duelPulse,
+    answerDuelPulse,
+  } = useSessionChallenge(stationId, room, { userRef, roomSnapshotRef, challengeDataRef, isWatchingClassRef });
 
   // Sync stateful refs
   useEffect(() => { isJoinedRef.current = isJoined; }, [isJoined]);
@@ -664,7 +666,7 @@ export function useSessionEngine(
     async (allowPartial = false, afkActive = false) => {
       if (isSpectator) return;
       const now = Date.now() + clockOffsetRef.current;
-      if (isDistractedRef.current || afkActive || isWatchingClassRef.current) {
+      if (isDistractedRef.current || afkActive) {
         lastXpUpdateTimeRef.current = now;
         return;
       }
@@ -781,6 +783,9 @@ export function useSessionEngine(
               weekFocusMinutes: creditedWeekMinutes,
             }).catch((e) => Debugger.logError("focus-minutes-profile-mirror", e));
           }
+          // Duel progress follows the same settled minutes (previously only
+          // completed cycles credited duels, so leaving early read as 0).
+          creditFocusToActiveChallenges(userRef.current.uid, xpToGrant);
           return xpToGrant;
         }
       }
@@ -835,8 +840,6 @@ export function useSessionEngine(
       setIsWatchingClass(false);
       return;
     }
-
-    if (isWatchingClass) return;
 
     const durationSeconds = room.timerDuration * 60;
     const elapsed = durationSeconds - timeLeft;
@@ -960,12 +963,7 @@ export function useSessionEngine(
                 }
               } catch (e) {}
 
-              // ANTI-CHEAT: "أُشاهد حصة" (watching class) mode earns nothing —
-              // no refund, no session stats, no challenge credit. The user chose
-              // to watch instead of focus, and gets no progression for it.
-              if (!isWatchingClassRef.current) {
-
-                const updates: any = {
+              const updates: any = {
                   totalFocusSessions: increment(1),
                   lastStudyDate: new Date().toISOString().split("T")[0],
                 };
@@ -989,11 +987,6 @@ export function useSessionEngine(
                     totalFocusHours: increment(room.timerDuration / 60),
                   }).catch((e) => Debugger.logError("fleet-focus-hours-write", e));
                 }
-
-                // Non-synchronous race: every completed focus session feeds the user's active challenges
-                // room.timerDuration is already in minutes.
-                creditFocusToActiveChallenges(userRef.current.uid, room.timerDuration);
-              }
             }
           }
 
@@ -1105,6 +1098,8 @@ export function useSessionEngine(
     setShowAFKCheck,
     isWatchingClass,
     setIsWatchingClass,
+    duelPulse,
+    answerDuelPulse,
     afkTimeLeft,
     showFuelLeak,
     setShowFuelLeak,

@@ -12,6 +12,7 @@ import {
   Square,
   Shield,
   Target,
+  Zap,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { requestXpGrant } from "../../lib/xpSystem";
@@ -40,6 +41,10 @@ export interface StudyRoomDialogsProps {
   afkTimeLeft: number;
   setIsWatchingClass: (val: boolean) => void;
 
+  // Duel pulse (watch mode + active duel only)
+  duelPulse: { code: string; secondsLeft: number } | null;
+  answerDuelPulse: (input: string) => boolean;
+
   // Red Alert / Fuel Leak
   showFuelLeak: boolean;
   setShowFuelLeak: (val: boolean) => void;
@@ -64,6 +69,91 @@ export interface StudyRoomDialogsProps {
   studyLinkRef: React.MutableRefObject<string>;
 }
 
+function DuelPulseCard({
+  pulse,
+  onAnswer,
+  isAr,
+}: {
+  pulse: { code: string; secondsLeft: number };
+  onAnswer: (input: string) => boolean;
+  isAr: boolean;
+}) {
+  const [value, setValue] = React.useState("");
+  const [wrong, setWrong] = React.useState(false);
+
+  React.useEffect(() => {
+    setValue("");
+    setWrong(false);
+  }, [pulse.code]);
+
+  return (
+    <motion.form
+      initial={{ opacity: 0, y: 12, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: 8, scale: 0.97 }}
+      transition={{ duration: 0.18 }}
+      className="fixed bottom-24 sm:bottom-6 end-3 z-[135] w-[248px] rounded-2xl border border-amber-400/40 bg-indigo-950/95 p-4 text-white shadow-2xl shadow-black/50 backdrop-blur-xl"
+      dir={isAr ? "rtl" : "ltr"}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!onAnswer(value)) setWrong(true);
+      }}
+    >
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-sm font-black text-amber-300">
+          <Zap size={18} aria-hidden="true" />
+          {isAr ? "نبضة النزال" : "Duel pulse"}
+        </div>
+        <span className="font-mono text-xs font-bold text-indigo-200" aria-label={isAr ? `${pulse.secondsLeft} ثانية متبقية` : `${pulse.secondsLeft} seconds left`}>
+          {pulse.secondsLeft}ث
+        </span>
+      </div>
+      <p className="mb-3 text-xs leading-relaxed text-indigo-100">
+        {isAr ? "اكتب الرقم لتثبيت دقائق النزال" : "Enter the code to confirm your duel minutes"}
+      </p>
+      <div className="mb-3 text-center font-mono text-3xl font-black tracking-[0.3em] text-amber-300" dir="ltr">
+        {pulse.code}
+      </div>
+      <label htmlFor="duel-pulse-code" className="sr-only">
+        {isAr ? "كود النبضة" : "Pulse code"}
+      </label>
+      <div className="flex items-stretch gap-2">
+        <input
+          id="duel-pulse-code"
+          value={value}
+          onChange={(event) => {
+            setValue(event.target.value.replace(/\D/g, "").slice(0, 4));
+            setWrong(false);
+          }}
+          inputMode="numeric"
+          autoComplete="off"
+          autoFocus
+          maxLength={4}
+          placeholder="••••"
+          aria-invalid={wrong}
+          className={cn(
+            "min-h-11 w-full rounded-xl border bg-black/30 px-3 text-center font-mono text-lg font-bold tracking-[0.3em] text-white outline-none transition-colors focus-visible:ring-2 focus-visible:ring-amber-300",
+            wrong ? "border-rose-400" : "border-white/20 focus:border-amber-300",
+          )}
+          dir="ltr"
+        />
+        <button
+          type="submit"
+          className="min-h-11 min-w-11 rounded-xl bg-amber-400 px-3 font-black text-indigo-950 transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-white active:scale-95"
+          aria-label={isAr ? "تأكيد الكود" : "Confirm code"}
+        >
+          ✓
+        </button>
+      </div>
+      {wrong && (
+        <p className="mt-2 text-xs font-bold text-rose-300" role="alert">
+          {isAr ? "الكود غير صحيح، حاول مرة أخرى" : "Incorrect code, try again"}
+        </p>
+      )}
+    </motion.form>
+  );
+}
+
 function StudyRoomDialogsComponent({
   room,
   user,
@@ -78,6 +168,8 @@ function StudyRoomDialogsComponent({
   setShowAFKCheck,
   afkTimeLeft,
   setIsWatchingClass,
+  duelPulse,
+  answerDuelPulse,
 
   showFuelLeak,
   setShowFuelLeak,
@@ -391,6 +483,12 @@ function StudyRoomDialogsComponent({
               </div>
             </div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {duelPulse && (
+          <DuelPulseCard key={duelPulse.code} pulse={duelPulse} onAnswer={answerDuelPulse} isAr={isAr} />
         )}
       </AnimatePresence>
 
