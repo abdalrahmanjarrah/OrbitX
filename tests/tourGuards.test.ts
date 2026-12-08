@@ -21,6 +21,11 @@ describe("guided tour guards", () => {
     expect(src).not.toContain("showSkipButton");
   });
 
+  it("localizes the progress button (no English Next x of y)", () => {
+    expect(src).toContain("nextWithProgress:");
+    expect(src).toContain("من {total}");
+  });
+
   it("disables joyride's own dismiss/overlay advance (Esc handled by app)", () => {
     expect(src).toContain("dismissKeyAction: false");
     expect(src).toContain("overlayClickAction: false");

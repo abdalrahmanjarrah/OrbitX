@@ -756,7 +756,7 @@ export default function Dashboard({
             primaryColor: "#6366f1", backgroundColor: "#0b0c16", textColor: "#fff", arrowColor: "#0b0c16", zIndex: 1000,
           },
         }}
-        locale={{ back: "السابق", close: "إغلاق", last: "إنهاء", next: "التالي", skip: "تخطي" }}
+        locale={{ back: "السابق", close: "إغلاق", last: "إنهاء", next: "التالي", nextWithProgress: "التالي ({current} من {total})", skip: "تخطي" }}
       />
       </React.Suspense>
 
