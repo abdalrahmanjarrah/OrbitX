@@ -180,7 +180,8 @@ const LevelUpEffects = lazy(() => import("./components/LevelUpEffects"));
 
 import { useLanguage } from "./context/LanguageContext";
 import { capturePendingStationFromUrl } from "./lib/stationLink";
-import { parseRoute, shouldRedirectLoggedOutToLanding } from "./lib/routes";
+import { isAdminConsolePath, parseRoute, shouldRedirectLoggedOutToLanding } from "./lib/routes";
+import AdminConsoleGate from "./views/AdminConsoleGate";
 import { useSiteSettings } from "./lib/siteSettings";
 
 const INVITE_SESSION_KEY = "orbitx-invite-id";
@@ -849,6 +850,12 @@ function App() {
         }
       />
     );
+  }
+
+  // Standalone admin console: secret unlisted path, outside the main
+  // site shell entirely (no dashboard nav, no landing redirect).
+  if (isAdminConsolePath(window.location.pathname)) {
+    return <AdminConsoleGate />;
   }
 
   if (view === "landing" && !user) {

@@ -345,7 +345,6 @@ export default function Dashboard({
       ".tour-step-leaderboard": "leaderboard",
       ".tour-step-profile": "profile",
       ".tour-step-support": "support",
-      ".tour-step-admin": "admin",
     };
     const tab = step?.target ? tabByTarget[step.target] : undefined;
     if (tab && tab !== activeTab) handleTabChange(tab as typeof activeTab);
@@ -613,7 +612,6 @@ export default function Dashboard({
       <React.Suspense fallback={null}>
         <Joyride
         steps={getTourSteps(window.innerWidth < 1024).filter((s: any) => {
-          if (s.target === ".tour-step-admin" && user?.role !== "admin") return false;
           if (!isGuest) return true;
           return ["body", ".tour-step-home", ".tour-step-discussions", ".tour-step-leaderboard", ".tour-step-blackholes", ".tour-step-stats"].includes(s.target);
         })}
@@ -692,9 +690,6 @@ export default function Dashboard({
                 <>
                   {!isGuest && <NavPill icon={<UserIcon size={14} />} label={t("nav.profile", "الملف")} active={activeTab === "profile"} onClick={() => handleTabChange("profile")} className="tour-step-profile" />}
                   {!isGuest && <NavPill icon={<Info size={14} />} label={t("nav.support", "الدعم والاقتراحات")} active={activeTab === "support"} onClick={() => handleTabChange("support")} className="tour-step-support" />}
-                  {!isGuest && user.role === "admin" && (
-                    <NavPill icon={<Shield size={14} />} label={t("nav.admin", "الإدارة")} active={activeTab === "admin"} onClick={() => handleTabChange("admin")} className="tour-step-admin" />
-                  )}
                 </>
               )}
             </div>
@@ -983,9 +978,6 @@ export default function Dashboard({
                 <>
                   {!isGuest && <MobileNavPill icon={<UserIcon size={14} />} label={t("nav.profile", "الملف")} active={activeTab === "profile"} onClick={() => handleTabChange("profile")} className="tour-step-profile" />}
                   {!isGuest && <MobileNavPill icon={<Info size={14} />} label={t("nav.support", "الدعم والاقتراحات")} active={activeTab === "support"} onClick={() => handleTabChange("support")} className="tour-step-support" />}
-                  {!isGuest && user.role === "admin" && (
-                    <MobileNavPill icon={<Shield size={14} />} label={t("nav.admin", "الإدارة")} active={activeTab === "admin"} onClick={() => handleTabChange("admin")} className="tour-step-admin" />
-                  )}
                 </>
             )}
             </div>

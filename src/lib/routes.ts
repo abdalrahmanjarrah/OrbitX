@@ -12,6 +12,19 @@
 
 import { stationIdFromPath } from "./stationLink";
 
+/**
+ * Standalone admin console path. Deliberately NOT in TAB_PATHS and not
+ * linked from any main-site navigation: the panel lives outside the
+ * dashboard shell, behind sign-in + admin role + a server-verified PIN
+ * (see AdminConsoleGate / migration 000023). Bookmark it; don't share it.
+ */
+export const ADMIN_CONSOLE_PATH = "/admin-console-7f3k9";
+
+export function isAdminConsolePath(pathname: string): boolean {
+  const clean = (pathname || "/").replace(/\/+$/, "") || "/";
+  return clean === ADMIN_CONSOLE_PATH;
+}
+
 export type DashboardTab =
   | "home"
   | "search"
@@ -27,13 +40,13 @@ export type DashboardTab =
   | "friends"
   | "challenges";
 
-const TAB_PATHS: Record<DashboardTab, string> = {
+const TAB_PATHS: Partial<Record<DashboardTab, string>> = {
   home: "/",
   search: "/search",
   profile: "/profile",
   discussions: "/discussions",
   schedule: "/schedule",
-  admin: "/admin",
+  // No "admin" entry: /admin is retired (panel moved to ADMIN_CONSOLE_PATH).
   leaderboard: "/leaderboard",
   awareness: "/awareness",
   blackholes: "/blackholes",
@@ -102,6 +115,8 @@ export interface ParsedRoute {
  */
 export function shouldRedirectLoggedOutToLanding(pathname: string): boolean {
   const clean = (pathname || "/").replace(/\/+$/, "") || "/";
+  // The admin console handles its own sign-in prompt.
+  if (isAdminConsolePath(clean)) return false;
   const parsed = parseRoute(clean);
   if (parsed.landing || parsed.stationId) return false;
   return true;
