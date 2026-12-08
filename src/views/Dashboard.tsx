@@ -667,7 +667,7 @@ export default function Dashboard({
             </div>
 
             {/* Contextual Sub-Nav Categories */}
-            <div className="hidden md:flex items-center bg-black/40 p-1 rounded-full border border-white/5">
+            <div className="hidden md:flex min-w-0 max-w-full overflow-x-auto no-scrollbar items-center bg-black/40 p-1 rounded-full border border-white/5">
               {currentCategory === "focus" && (
                 <>
                   <NavPill icon={<LayoutDashboard size={14} />} label={t("nav.home", "المحطات")} active={activeTab === "home"} onClick={() => handleTabChange("home")} className="tour-step-home" />
