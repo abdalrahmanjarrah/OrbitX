@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  ADMIN_CONSOLE_PATH,
+  isAdminConsolePath,
   parseRoute,
   pathForTab,
   pathForDiscussion,
@@ -19,7 +21,7 @@ describe("pathForTab", () => {
     expect(pathForTab("blackholes")).toBe("/blackholes");
     expect(pathForTab("awareness")).toBe("/awareness");
     expect(pathForTab("support")).toBe("/support");
-    expect(pathForTab("admin")).toBe("/admin");
+    expect(pathForTab("friends")).toBe("/friends");
     expect(pathForTab("search")).toBe("/search");
     expect(pathForTab("profile")).toBe("/profile");
   });
@@ -29,7 +31,10 @@ describe("parseRoute", () => {
   it("parses tab paths (with or without trailing slash)", () => {
     expect(parseRoute("/leaderboard")).toEqual({ tab: "leaderboard" });
     expect(parseRoute("/leaderboard/")).toEqual({ tab: "leaderboard" });
-    expect(parseRoute("/admin")).toEqual({ tab: "admin" });
+    // The old /admin tab path is retired: the panel lives on the secret
+    // console path now, so /admin parses as an unknown route.
+    expect(parseRoute("/admin").tab).toBeUndefined();
+    expect(parseRoute("/friends")).toEqual({ tab: "friends" });
     expect(parseRoute("/")).toEqual({ tab: "home" });
     expect(parseRoute("")).toEqual({ tab: "home" });
   });
@@ -127,6 +132,19 @@ describe("shouldRedirectLoggedOutToLanding", () => {
     expect(shouldRedirectLoggedOutToLanding("")).toBe(true);
     expect(shouldRedirectLoggedOutToLanding("/landing")).toBe(false);
     expect(shouldRedirectLoggedOutToLanding("/station/station-9")).toBe(false);
+  });
+});
+
+describe("admin console path", () => {
+  it("is recognised exactly, with or without trailing slash", () => {
+    expect(isAdminConsolePath(ADMIN_CONSOLE_PATH)).toBe(true);
+    expect(isAdminConsolePath(ADMIN_CONSOLE_PATH + "/")).toBe(true);
+    expect(isAdminConsolePath("/admin")).toBe(false);
+    expect(isAdminConsolePath("/")).toBe(false);
+  });
+
+  it("is exempt from the logged-out landing redirect (gate handles sign-in)", () => {
+    expect(shouldRedirectLoggedOutToLanding(ADMIN_CONSOLE_PATH)).toBe(false);
   });
 });
 
