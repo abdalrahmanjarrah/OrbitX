@@ -412,7 +412,7 @@ export default function Dashboard({
 
   const handleJoyrideCallback = (data: any) => {
     const { status, step } = data;
-    if (status === "target_not_found") {
+    if (data.type === "error:target_not_found" || status === "target_not_found") {
       tourMissingStepsRef.current += 1;
       return;
     }

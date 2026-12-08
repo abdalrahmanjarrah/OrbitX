@@ -292,32 +292,37 @@ export function clearSupabaseAuthStorage(): void {
  * the stored session. Always resolves.
  */
 export const signOut = async (authInstance: any) => {
-  const withTimeout = async (p: Promise<unknown>): Promise<void> => {
+  const withTimeout = async <T,>(p: Promise<T>): Promise<T> => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => reject(new Error("sign-out-timeout")), 3000);
     });
     try {
-      await Promise.race([p, timeout]);
+      return await Promise.race([p, timeout]);
     } finally {
       if (timer) clearTimeout(timer);
     }
   };
 
+  // signOut() resolves with {error} instead of throwing: a network failure
+  // used to return early and leave the user signed in with no message.
   try {
-    await withTimeout(authClient.signOut({ scope: "global" }).catch(() => {}));
-    return;
+    const res: any = await withTimeout(authClient.signOut({ scope: "global" }));
+    if (!res?.error) return;
   } catch {
     // fall through to the guaranteed local path
   }
   try {
-    await withTimeout(authClient.signOut({ scope: "local" }).catch(() => {}));
+    const res: any = await withTimeout(authClient.signOut({ scope: "local" }));
+    if (!res?.error) return;
   } catch {
     // force-clear below
   }
   clearSupabaseAuthStorage();
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("storage"));
+    // A real StorageEvent carries e.key; a bare Event("storage") is ignored
+    // by the auth listener, so the UI never learned about the sign-out.
+    window.dispatchEvent(new StorageEvent("storage", { key: AUTH_STORAGE_KEY }));
   }
 };
 

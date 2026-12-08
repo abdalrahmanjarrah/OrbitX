@@ -46,6 +46,10 @@ export default function AdminConsoleGate() {
       try {
         const snap = await getDoc(doc(db, "users", firebaseUser.uid));
         const data = snap.exists() ? (snap.data() as UserData) : null;
+        if (data?.banned) {
+          setState("denied");
+          return;
+        }
         const byRole = data?.role === "admin";
         const byServer = byRole ? true : await isAdminUser(firebaseUser.email);
         if (cancelled) return;
@@ -53,7 +57,15 @@ export default function AdminConsoleGate() {
           setState("denied");
           return;
         }
-        setAdminUser(data ? { ...data, role: "admin" } : null);
+        // A server-verified admin without a users row must not hang the
+        // gate on "checking" forever: fall back to auth identity.
+        const fallbackAdmin = {
+          uid: firebaseUser.uid,
+          displayName: firebaseUser.displayName || "Admin",
+          email: firebaseUser.email || "",
+          photoURL: firebaseUser.photoURL || "",
+        } as unknown as UserData;
+        setAdminUser(data ? { ...data, role: "admin" } : fallbackAdmin);
         const unlocked =
           sessionStorage.getItem(unlockKey(firebaseUser.uid)) === "1";
         setState(unlocked ? "open" : "pin");
