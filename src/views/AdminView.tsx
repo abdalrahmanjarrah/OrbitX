@@ -32,6 +32,7 @@ import {
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "../lib/utils";
 import { db, handleFirestoreError, OperationType } from "../firebase";
+import { callRpc } from "../supabaseAdapter";
 import {
   getQueueSnapshot,
   subscribeToErrorQueue,
@@ -433,6 +434,83 @@ export default function AdminView({
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, `users/${uid}`);
     }
+  };
+
+  // Promote/demote through the server RPC (migration 000024). The RPC is
+  // the only sanctioned writer of role — it syncs users+profiles+admins
+  // atomically and refuses self-demotion / last-admin / owner accounts.
+  const handleSetUserRole = async (target: UserData) => {
+    const promoting = target.role !== "admin";
+    const confirmed = await confirmDialog(
+      promoting
+        ? isAr
+          ? `جعل ${target.displayName} أدمن؟ سيحصل على وصول كامل للوحة التحكم.`
+          : `Make ${target.displayName} an admin? They will get full panel access.`
+        : isAr
+          ? `إزالة الأدمن عن ${target.displayName}؟ سيفقد الوصول للوحة فورًا.`
+          : `Remove admin from ${target.displayName}? They lose panel access immediately.`,
+      {
+        title: promoting
+          ? isAr
+            ? "جعل أدمن"
+            : "Make admin"
+          : isAr
+            ? "إزالة أدمن"
+            : "Remove admin",
+        danger: !promoting,
+      },
+    );
+    if (!confirmed) return;
+    const { success, error } = await callRpc("set_user_role", {
+      p_uid: target.uid,
+      p_role: promoting ? "admin" : "user",
+    });
+    if (!success) {
+      const raw = String((error as any)?.message || "");
+      const friendly = raw.includes("PGRST202") || raw.includes("42883")
+        ? isAr
+          ? "هجرة set_user_role غير مطبقة بعد على السيرفر"
+          : "set_user_role migration not applied yet"
+        : raw.includes("cannot_demote_self")
+          ? isAr
+            ? "لا يمكنك إزالة صلاحية الأدمن عن نفسك"
+            : "You cannot demote yourself"
+          : raw.includes("protected_account")
+            ? isAr
+              ? "هذا الحساب محمي ولا يزال منه الأدمن من اللوحة"
+              : "This account is protected from demotion"
+            : raw.includes("last_admin")
+              ? isAr
+                ? "لا يمكن إزالة آخر أدمن من المنصة"
+                : "Cannot remove the last admin"
+              : raw.includes("forbidden")
+                ? isAr
+                  ? "صلاحيتك لا تسمح بهذا الإجراء"
+                  : "Your permissions do not allow this"
+                : isAr
+                  ? "فشل تغيير الدور"
+                  : "Failed to change role";
+      showToast(friendly, "error");
+      return;
+    }
+    setUsers((prev) => {
+      const next = prev.map((u) =>
+        u.uid === target.uid ? { ...u, role: promoting ? "admin" : "user" } as UserData : u,
+      );
+      cachedUsers = next;
+      return next;
+    });
+    lastAdminFetchTime = 0;
+    showToast(
+      promoting
+        ? isAr
+          ? "صار المستخدم أدمن."
+          : "User is now an admin."
+        : isAr
+          ? "أُزيلت صلاحية الأدمن."
+          : "Admin rights removed.",
+      "success",
+    );
   };
 
   const handleDeleteDoc = async (col: string, id: string) => {
@@ -939,6 +1017,43 @@ export default function AdminView({
                             )}
                           >
                             {banned ? <Unlock size={16} /> : <Lock size={16} />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSetUserRole(u)}
+                            title={
+                              u.role === "admin"
+                                ? isAr
+                                  ? "إزالة صلاحية الأدمن"
+                                  : "Remove admin rights"
+                                : isAr
+                                  ? "جعل أدمن"
+                                  : "Make admin"
+                            }
+                            aria-label={
+                              u.role === "admin"
+                                ? isAr
+                                  ? "إزالة صلاحية الأدمن"
+                                  : "Remove admin rights"
+                                : isAr
+                                  ? "جعل أدمن"
+                                  : "Make admin"
+                            }
+                            className={cn(
+                              "px-2.5 rounded-xl border text-[11px] font-black transition-all min-w-[40px] min-h-[40px] flex items-center justify-center gap-1 cursor-pointer",
+                              u.role === "admin"
+                                ? "bg-fuchsia-500/15 border-fuchsia-400/30 text-fuchsia-200 hover:bg-fuchsia-500/25"
+                                : "bg-white/5 border-white/10 text-gray-300 hover:bg-white/10 hover:text-white",
+                            )}
+                          >
+                            <Shield size={15} />
+                            {u.role === "admin"
+                              ? isAr
+                                ? "إزالة أدمن"
+                                : "Demote"
+                              : isAr
+                                ? "جعل أدمن"
+                                : "Promote"}
                           </button>
                         </div>
                       </td>
