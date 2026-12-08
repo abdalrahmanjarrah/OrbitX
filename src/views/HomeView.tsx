@@ -584,7 +584,7 @@ export default function HomeView({
                 <span className="text-gray-400 text-xs font-bold uppercase tracking-widest mb-1 flex items-center gap-2">
                   <Star size={12} className="text-fuchsia-400" /> {t("home.space_rank", "المستوى")}
                 </span>
-                <div className="text-3xl font-black text-white">Lvl {user.level || 1} <span className="text-xs font-semibold text-gray-500"></span></div>
+                <div className="text-3xl font-black text-white">Lvl {getLevelFromXp(user.xp || 0)} <span className="text-xs font-semibold text-gray-500"></span></div>
              </div>
 
              <DailyHabitCard user={user} />

@@ -771,12 +771,12 @@ export default function Dashboard({
           >
             <div className="hidden md:flex flex-col gap-0.5">
               <div className="text-[10px] font-bold text-indigo-300 flex items-center gap-1">
-                LVL {user.level || 1}
+                LVL {getLevelFromXp(user.xp || 0)}
               </div>
               <div className="w-20 h-1.5 bg-indigo-950 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 rounded-full transition-all"
-                  style={{ width: `${getLevelProgress(user.xp, user.level || 1)}%` }}
+                  style={{ width: `${getLevelProgress(user.xp, getLevelFromXp(user.xp || 0))}%` }}
                 />
               </div>
             </div>
@@ -791,7 +791,7 @@ export default function Dashboard({
                 />
               </div>
               <div className="absolute -bottom-1 -right-1 bg-indigo-600 text-[7px] font-black text-white rounded-full w-4 h-4 flex items-center justify-center border border-indigo-400 shadow-md">
-                {user.level || 1}
+                {getLevelFromXp(user.xp || 0)}
               </div>
             </div>
           </div>

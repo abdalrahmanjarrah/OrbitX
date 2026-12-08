@@ -976,7 +976,7 @@ export default function AdminView({
                           </div>
                         </div>
                       </td>
-                      <td className="py-3 px-3 text-gray-200 font-bold">LVL {u.level ?? 1}</td>
+                      <td className="py-3 px-3 text-gray-200 font-bold">LVL {getLevelFromXp(u.xp || 0)}</td>
                       <td className="py-3 px-3 text-gray-300 tabular-nums">{(u.xp || 0).toLocaleString()}</td>
                       <td className="py-3 px-3">
                         <span className={cn("text-[11px] font-bold px-2 py-1 rounded-full border", online ? "text-emerald-300 bg-emerald-500/10 border-emerald-400/30" : "text-gray-400 bg-white/5 border-white/10")}>
