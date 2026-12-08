@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import type { MutableRefObject, Dispatch, SetStateAction } from "react";
 import { arrayUnion, arrayRemove, deleteField, doc, serverTimestamp } from "firebase/firestore";
-import { auth, db, runTransaction, updateDoc, getDoc, setDoc, deleteDoc } from "../firebase";
+import { auth, db, updateDoc, getDoc, setDoc, deleteDoc } from "../firebase";
 import { Room, UserData } from "../shared";
 import { setUserActivity } from "./userStatus";
+import { callRpc } from "../supabaseAdapter";
 import {
   roomDoc,
   messagesCollection,
@@ -87,21 +88,13 @@ export function useSessionPresence(
     }
     let claimed = false;
     try {
-      claimed = await runTransaction(db, async (transaction: any) => {
-        const snap = await transaction.get(roomDoc(sid));
-        if (!snap.exists()) return false;
-        const data = snap.data() as Room;
-        const participants = data.participants || [];
-        if (participants.includes(uid)) return true;
-        if (data.maxParticipants && data.maxParticipants > 0 && participants.length >= data.maxParticipants) {
-          return false;
-        }
-        await transaction.update(roomDoc(sid), {
-          participants: arrayUnion(uid),
-          emptyAt: null,
-        });
-        return true;
-      });
+      // Server-side seat claim: the RPC locks the room row, enforces real
+      // capacity and privacy (join code), and clears emptyAt atomically.
+      // The old runTransaction was a cached get + sequential update that
+      // reported success even when the server rejected the join.
+      const rpc = await callRpc("join_room", { p_room_id: sid });
+      const result: any = rpc?.data || {};
+      claimed = !!(rpc?.success && result.success);
     } catch {
       claimed = false;
     }
