@@ -12,6 +12,7 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { db, getDoc, getDocs, addDoc, deleteDoc, writeBatch } from "../firebase";
+import { callRpc } from "../supabaseAdapter";
 import { queueUserPrefs } from "./userPrefs";
 
 export interface FriendActor {
@@ -101,6 +102,19 @@ export async function acceptFriendRequest(
   senderUid: string,
   notificationId: string,
 ): Promise<void> {
+  // Preferred path: atomic server RPC (migration 000021). The legacy batch
+  // below increments the OTHER user's friendsCount through
+  // rel_register_user, which forbids cross-user writes for non-admins —
+  // that silently stranded accepted requests as "pending" (verified live:
+  // accepter got no error, sender stayed pending, no accepted notif).
+  const rpc = await callRpc("accept_friend_request", {
+    p_sender: senderUid,
+    p_recipient: me.uid,
+    p_notification_id: notificationId,
+  });
+  if (rpc.success) return;
+
+  // Fallback until the migration is applied (or RPC unavailable).
   const batch = writeBatch(db);
   batch.set(doc(db, "users", me.uid, "friends", senderUid), {
     status: "accepted",

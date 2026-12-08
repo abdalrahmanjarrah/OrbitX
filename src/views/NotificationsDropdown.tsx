@@ -1,6 +1,6 @@
 import { playSound } from "../lib/sound";
 import { queueUserPrefs } from "../lib/userPrefs";
-import { declineFriendRequest, getLocalBlockedIds } from "../lib/friends";
+import { acceptFriendRequest, declineFriendRequest, getLocalBlockedIds } from "../lib/friends";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -311,38 +311,11 @@ export default function NotificationsDropdown({
         showToast("تم رفض الطلب (المستخدم محظور)", "info");
         return;
       }
-      const batch = writeBatch(db);
-      const myFriendRef = doc(db, "users", userId, "friends", notif.senderId);
-      const otherFriendRef = doc(
-        db,
-        "users",
+      await acceptFriendRequest(
+        { uid: userId, displayName: userName, photoURL: userPhoto },
         notif.senderId,
-        "friends",
-        userId,
+        notif.id,
       );
-
-      batch.set(myFriendRef, { status: "accepted", timestamp: serverTimestamp() });
-      batch.set(otherFriendRef, { status: "accepted", timestamp: serverTimestamp() });
-      batch.update(doc(db, "users", userId), { friendsCount: increment(1) });
-      batch.update(doc(db, "users", notif.senderId), {
-        friendsCount: increment(1),
-      });
-      batch.delete(doc(db, "users", userId, "notifications", notif.id));
-
-      await batch.commit();
-
-      // Notify the requester that their request was accepted
-      if (notif.senderId && notif.senderId !== userId) {
-        addDoc(collection(db, "users", notif.senderId, "notifications"), {
-          type: "friend_request_accepted",
-          content: `قبل ${userName || "شخص"} طلب صداقتك! أنتم الآن رفقاء في الفضاء. 🚀`,
-          senderId: userId,
-          senderName: userName || "",
-          senderPhoto: userPhoto || "",
-          read: false,
-          timestamp: serverTimestamp(),
-        }).catch(() => {});
-      }
 
       showToast("تم قبول طلب الصداقة! أنتم الآن رفقاء فضاء.", "success");
     } catch (e) {
