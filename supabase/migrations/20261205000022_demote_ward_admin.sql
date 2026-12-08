@@ -11,6 +11,12 @@
 -- Also guarantees the owner's row exists in public.admins (it already
 -- does — idempotent INSERT … WHERE NOT EXISTS).
 
+-- The progression guard (protect_progression_rel) blocks direct role
+-- updates unless this flag is set — the same mechanism the trusted
+-- server RPCs (grant_xp etc.) use. Session-scoped (is_local=false) so
+-- it covers every statement in this run; reset to '0' at the end.
+SELECT set_config('app.progression_allowed', '1', false);
+
 UPDATE public.users
    SET role = 'user'
  WHERE email = 'wardhashem09@gmail.com';
@@ -29,3 +35,5 @@ SELECT 'abdalrahmanjarrah94@gmail.com'
  WHERE NOT EXISTS (
         SELECT 1 FROM public.admins WHERE email = 'abdalrahmanjarrah94@gmail.com'
  );
+
+SELECT set_config('app.progression_allowed', '0', false);
