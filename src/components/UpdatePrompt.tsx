@@ -47,6 +47,9 @@ export default function UpdatePrompt() {
         if (registration.waiting && navigator.serviceWorker.controller) {
           maybeShow();
         }
+        // An update may already be installing when this tab (re)mounts
+        // the prompt (reload mid-deploy): watch it too, not just future ones.
+        if (registration.installing) watchInstalling(registration.installing);
         registration.addEventListener("updatefound", () =>
           watchInstalling(registration?.installing ?? null),
         );
