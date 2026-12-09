@@ -698,9 +698,16 @@ export const Debugger = {
 
 // React render logging hook
 export function useRenderLog(componentName: string, props: any = {}) {
-  if (!diagnosticsEnabled) return;
+  // Hooks first, gate after: an early return before hooks changes the
+  // hook count if diagnostics ever flips, crashing React (#300).
   const renderCountRef = useRef(0);
   const prevPropsRef = useRef<any>(props);
+
+  useEffect(() => {
+    prevPropsRef.current = props;
+  });
+
+  if (!diagnosticsEnabled) return;
   renderCountRef.current++;
 
   const changedProps: string[] = [];
@@ -708,10 +715,6 @@ export function useRenderLog(componentName: string, props: any = {}) {
     if (props[key] !== prevPropsRef.current[key]) {
       changedProps.push(`${key} changed`);
     }
-  });
-
-  useEffect(() => {
-    prevPropsRef.current = props;
   });
 
   const reason = changedProps.length > 0 ? changedProps.join(", ") : "State / parent change";

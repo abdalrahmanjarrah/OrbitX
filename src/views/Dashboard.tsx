@@ -1,6 +1,3 @@
-const Joyride = React.lazy(() =>
-  import("react-joyride").then((m) => ({ default: m.Joyride })),
-);
 import { playSound } from "../lib/sound";
 import { useSiteSettings } from "../lib/siteSettings";
 import {
@@ -178,6 +175,9 @@ const ChallengesHubView = React.lazy(() => import('./ChallengesHubView'));
 const FleetsView = React.lazy(() => import('./FleetsView'));
 const FriendsView = React.lazy(() => import('./FriendsView').then((m) => ({ default: m.FriendsView })));
 const UserSearchView = React.lazy(() => import('../components/UserSearchView').then((m) => ({ default: m.UserSearchView })));
+const Joyride = React.lazy(() =>
+  import("react-joyride").then((m) => ({ default: m.Joyride })),
+);
 
 export default function Dashboard({
   user,
