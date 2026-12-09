@@ -2,11 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Flame, Gift } from "lucide-react";
 import { cn } from "../lib/utils";
 import { showToast } from "../lib/cosmicUI";
-import {
-  applyDailyStreak,
-  claimDailyReward,
-  todayDateString,
-} from "../lib/streak";
+import { claimDailyReward } from "../lib/streak";
+import { callRpc } from "../supabaseAdapter";
 import type { UserData } from "../shared";
 
 export function DailyHabitCard({ user }: { user: UserData }) {
@@ -18,21 +15,27 @@ export function DailyHabitCard({ user }: { user: UserData }) {
   const mountedRef = useRef(true);
 
   const streak = info?.streak ?? user.streak ?? 0;
-  const rewardDue =
-    info?.rewardDue ?? user.lastDailyReward !== todayDateString();
+  const rewardDue = !info?.rewardDue;
 
   useEffect(() => {
     let mounted = true;
-    mountedRef.current = true;
-    applyDailyStreak(user).then((r) => {
-      if (!mounted) return;
-      setInfo({ streak: r.streak, rewardDue: r.rewardDue });
-    });
+    // The server is the only source of truth: no client-side streak write
+    // that a stale cache could repeat on every refresh.
+    const refresh = () =>
+      callRpc("get_daily_status", {})
+        .then((res: any) => {
+          if (!mounted || !res?.success || !res.data) return;
+          setInfo({
+            streak: Number(res.data.streak) || 0,
+            rewardDue: !res.data.claimedToday,
+          });
+        })
+        .catch(() => {});
+    refresh();
     return () => {
       mounted = false;
-      mountedRef.current = false;
     };
-  }, [user.uid, user.lastActiveDate, user.lastDailyReward, user.streak]);
+  }, [user.uid]);
 
   const handleClaim = async () => {
     if (claiming || !user.uid) return;
@@ -40,15 +43,24 @@ export function DailyHabitCard({ user }: { user: UserData }) {
     const ok = await claimDailyReward(user);
     setClaiming(false);
     if (ok) {
-      setInfo((s) => (s ? { ...s, rewardDue: false } : s));
+      // Re-read the server verdict, don't just trust the click.
+      callRpc("get_daily_status", {})
+        .then((res: any) => {
+          if (!mountedRef.current || !res?.data) return;
+          setInfo({
+            streak: Number(res.data.streak) || 0,
+            rewardDue: !res.data.claimedToday,
+          });
+        })
+        .catch(() => setInfo((s) => (s ? { ...s, rewardDue: false } : s)));
       showToast("🎁 مكافأة اليوم: +15 XP وصلت لحسابك!", "success");
     } else {
-      // The server may have refused because today was already claimed
-      // (e.g. from another tab/device). Refresh from the server snapshot so
-      // the button flips to the claimed state instead of staying stale.
-      applyDailyStreak(user).then((r) => {
-        if (mountedRef.current) {
-          setInfo({ streak: r.streak, rewardDue: r.rewardDue });
+      callRpc("get_daily_status", {}).then((res: any) => {
+        if (mountedRef.current && res?.data) {
+          setInfo({
+            streak: Number(res.data.streak) || 0,
+            rewardDue: !res.data.claimedToday,
+          });
         }
       }).catch(() => {});
       showToast("ما انصرفت المكافأة — جرب بعد شوية", "error");

@@ -831,7 +831,15 @@ export const RELATIONAL_MAP: Record<string, RelationMap> = {
     table: "users",
     keyField: "uid",
     columns: USERS_COLUMNS,
-    progression: ["xp", "level", "coins", "hearts", "lastXpUpdate", "lastFocusXpUpdate", "lastForcedGrantAt"],
+    progression: [
+      "xp", "level", "coins", "hearts", "lastXpUpdate", "lastFocusXpUpdate",
+      "lastForcedGrantAt",
+      // Server-owned: a stale client cache must never write these back.
+      // They caused the daily-reward marker to revert and re-pay every reload.
+      "lastDailyReward", "streak", "weekFocusMinutes", "totalFocusMinutes",
+      "weekStart", "lastStudyDate", "timeChests", "blackHoleClaimedWeek",
+      "referralsRewarded", "challengeWins", "friendsCount",
+    ],
   },
   profiles: {
     table: "profiles",
