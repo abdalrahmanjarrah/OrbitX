@@ -154,7 +154,9 @@ export function useSessionPresence(
       void claimSlotAndJoinRef.current(stationId).then((claimed) => {
         if (claimed) {
           autoJoinStationRef.current = stationId;
-          joinedConfirmedRef.current = true;
+          // NOT confirmed yet: only a snapshot listing us confirms (below).
+          // Confirming here races the stale local room snapshot and the
+          // sync bail-out below self-ejects the fresh joiner.
           shared.setIsJoined(true);
         } else {
           shared.performSafeExit({ serverSyncOnly: true });
@@ -187,7 +189,9 @@ export function useSessionPresence(
         return;
       }
       autoJoinStationRef.current = capturedStationId;
-      joinedConfirmedRef.current = true;
+      // joinedConfirmedRef stays false until a room snapshot actually
+      // lists us (sync effect below): confirming on RPC success races
+      // the stale local snapshot and self-ejects non-creator joiners.
       shared.setHasJoinedStation(true);
       shared.setIsJoined(true);
       try {
