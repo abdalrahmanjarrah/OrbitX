@@ -15,7 +15,8 @@ export function DailyHabitCard({ user }: { user: UserData }) {
   const mountedRef = useRef(true);
 
   const streak = info?.streak ?? user.streak ?? 0;
-  const rewardDue = !info?.rewardDue;
+  // Hidden until the server verdict arrives; shown only when it says due.
+  const rewardDue = info?.rewardDue ?? false;
 
   useEffect(() => {
     let mounted = true;

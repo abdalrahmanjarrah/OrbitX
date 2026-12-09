@@ -475,6 +475,15 @@ function App() {
       activityEvents.forEach((e) =>
         window.addEventListener(e, updateActivity, { passive: true }),
       );
+      // An open-but-idle tab must still count as present: refresh on
+      // refocus/visibility return, and on a slow timer (writes stay
+      // throttled to one per 3 min inside updateActivity).
+      const onVisibleAgain = () => {
+        if (document.visibilityState === "visible") updateActivity();
+      };
+      window.addEventListener("focus", updateActivity);
+      document.addEventListener("visibilitychange", onVisibleAgain);
+      const activityTimer = window.setInterval(updateActivity, 60000);
       updateActivity(); // Initial track
 
       const userRef = doc(db, "users", user.uid);
@@ -653,6 +662,9 @@ function App() {
         activityEvents.forEach((e) =>
           window.removeEventListener(e, updateActivity),
         );
+        window.removeEventListener("focus", updateActivity);
+        document.removeEventListener("visibilitychange", onVisibleAgain);
+        window.clearInterval(activityTimer);
       };
     } else {
       setUserData(null);
@@ -668,7 +680,7 @@ function App() {
 
   // Hearts recovery logic removed
 
-  // Daily streak handling now lives in src/lib/streak.ts (applyDailyStreak),
+  // Daily streak/reward state is server-owned (see lib/streak.ts claim),
   // called by DailyHabitCard on the home view. It also writes lastActiveDate.
 
   // Referral rewards: when a friend who joined through this user's invite link
