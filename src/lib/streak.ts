@@ -12,7 +12,6 @@
  */
 import { db, updateDoc } from "../firebase";
 import { doc } from "firebase/firestore";
-import { requestXpGrant } from "./xpSystem";
 import { callRpc, patchCachedUserXp } from "../supabaseAdapter";
 import { todayDateString, computeStreak } from "./streakCore";
 
@@ -64,32 +63,18 @@ export async function applyDailyStreak(
 
 export async function claimDailyReward(user: StreakUser): Promise<boolean> {
   const today = todayDateString();
-  const grantDailyXp = () =>
-    requestXpGrant(user.uid, user.fleetId, null, false, DAILY_REWARD_XP, "daily_reward", true);
 
-  // Preferred path: atomic claim RPC (migration 000026) — marks the day
-  // AND pays server-side, so no client-side double-claim window exists.
+  // Single server-bound path: the RPC marks the day AND pays atomically,
+  // so no client-side double-claim window exists.
+  // No client fallback: it used to pay XP through grant_xp while the marker
+  // write was silently reverted by the counters guard (mark_daily_reward did
+  // not set the progression flag), so the same user could claim again and
+  // again. If the RPC is unavailable, fail closed.
   const claim = await callRpc("claim_daily_reward", { p_day: today });
-  if (claim.success) {
-    if (claim.data?.claimed) {
-      if (typeof claim.data.xp === "number") {
-        patchCachedUserXp(user.uid, claim.data.xp, claim.data.level);
-      }
-      return true;
-    }
-    return false;
+  if (!claim.success) return false;
+  if (!claim.data?.claimed) return false;
+  if (typeof claim.data.xp === "number") {
+    patchCachedUserXp(user.uid, claim.data.xp, claim.data.level);
   }
-
-  // Fallback only while the claim RPC is not deployed yet: atomic
-  // server-side once-per-day mark, fail closed on any mark error.
-  const mark = await callRpc("mark_daily_reward", { p_day: today });
-  if (!mark.success) {
-    return false;
-  }
-  if (!mark.data?.claimed) return false; // already claimed today, server-side
-  const granted = await grantDailyXp();
-  if (granted > 0) return true;
-  // XP failed after marking: clear the marker so the user can retry today.
-  await callRpc("mark_daily_reward", { p_day: "" }).catch(() => {});
-  return false;
+  return true;
 }
