@@ -249,10 +249,16 @@ export default function Dashboard({
   const handleExitStation = useCallback(() => {
     pendingPopCorrectionRef.current = false;
     clearPendingStationId();
+    // Leaving a station rewrites the current entry instead of pushing a new
+    // one: Back used to re-open the station you just left, and a rejected
+    // /station/<id> link stayed stuck in the bar forever.
+    if (window.location.pathname.startsWith("/station/")) {
+      window.history.replaceState({}, "", pathForTab(activeTab));
+    }
     setActiveStation(null);
     setEnteredViaLinkId(null);
     setSelectedUserId(null);
-  }, []);
+  }, [activeTab]);
 
   // Closing a user modal must not push a new history entry (Back used to
   // reopen the same profile): rewrite the /u/<id> entry in place.

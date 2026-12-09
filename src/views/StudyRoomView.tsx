@@ -69,6 +69,9 @@ export default function StudyRoomView(props: {
         const snap = await getRoom(capturedStationId);
         if (!isCurrent()) return;
         if (!snap) {
+          // RLS hides private rooms from non-members, so "missing" usually
+          // means private or deleted: say it instead of bouncing silently.
+          showToast("المحطة غير موجودة أو لم تعد متاحة.", "warning");
           setAuthStatus("rejected");
           exitIfCurrent();
           return;
