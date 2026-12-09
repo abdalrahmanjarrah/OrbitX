@@ -512,6 +512,24 @@ export function useSessionEngine(
     };
   }, [stationId, user.uid, isSpectator]);
 
+  // Refetch the room once on join: the delta sweep can take up to 45s to
+  // reflect our own join, leaving us invisible (0/5) in the station
+  // meanwhile. getDoc on the bridge reads the server row fresh.
+  useEffect(() => {
+    if (!isJoined || isSpectator) return;
+    let cancelled = false;
+    getDoc(roomRef)
+      .then((snap) => {
+        if (!cancelled && snap.exists()) {
+          setRoom({ id: snap.id, ...snap.data() });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isJoined, isSpectator, stationId]);
+
   // Local optimized key tracking to prevent array comparison identity re-run storms
   const participantsKey = (room?.participants || []).join(",");
 
