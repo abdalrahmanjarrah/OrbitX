@@ -1601,7 +1601,7 @@ export const onSnapshot = (
   };
 };
 
-// Global refresh: one gentle request every 45s (only while the window is focused
+// Global refresh: one gentle request every 15s (only while the window is focused
 // and at least one listener is active) catches remote changes for all listeners
 // at once instead of polling per listener.
 if (isRealSupabase) {
@@ -1613,7 +1613,7 @@ if (isRealSupabase) {
       return;
     }
     refreshFromServer();
-  }, 45000);
+  }, 15000);
 }
 
 // Transactions Support (Simple Lock-free execution wrapper)

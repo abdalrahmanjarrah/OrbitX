@@ -32,6 +32,7 @@ import {
   addRoomMessage,
   setParticipantPresence,
 } from "./stationRepo";
+import { callRpc } from "../supabaseAdapter";
 import { useSessionChat } from "./useSessionChat";
 import { useSessionChallenge } from "./useSessionChallenge";
 import { useSessionExit } from "./useSessionExit";
@@ -374,43 +375,40 @@ export function useSessionEngine(
     }
     toggleCallLockRef.current = true;
     try {
+      // Membership changes go through the server RPCs (row-locked union /
+      // removal + host handover). Upserting the participants array from a
+      // stale local snapshot used to wipe members who joined after that
+      // snapshot — including ejecting the creator from their own station.
       if (isJoinedRef.current) {
-        setIsJoined(false);
-        const docSnap = await getDoc(roomRef);
-        if (docSnap.exists()) {
-          const rData = docSnap.data() as Room;
-          const rem = (rData.participants || []).filter((p: string) => p !== userRef.current.uid);
-          const updates: any = {
-            participants: arrayRemove(userRef.current.uid),
-            emptyAt: rem.length === 0 ? serverTimestamp() : deleteField(),
-          };
-          const currentHostId = rData.hostId || rData.creatorId;
-          if (currentHostId === userRef.current.uid && rem.length > 0) {
-            updates.hostId = rem[0];
-          }
-          if (rem.length === 0) {
-            updates.timerStatus = "idle";
-          }
-          await safeUpdateRoom(updates);
+        const res: any = await callRpc("leave_room", { p_room_id: stationId });
+        if (res?.success) {
+          setIsJoined(false);
+          setHasJoinedStation(false);
+        } else {
+          console.warn("[toggleCall] leave_room refused:", res);
         }
-        setHasJoinedStation(false);
       } else {
-        setIsJoined(true);
-        await safeUpdateRoom({
-          participants: arrayUnion(userRef.current.uid),
-          emptyAt: null,
-        });
-        setParticipantPresence(stationId, userRef.current.uid, {
-          joinedAt: Date.now() + clockOffsetRef.current,
-        }).catch(() => {});
-        setHasJoinedStation(true);
+        try {
+          await setParticipantPresence(stationId, userRef.current.uid, {
+            joinedAt: Date.now() + clockOffsetRef.current,
+          });
+        } catch {
+          // Best-effort presence doc; the heartbeat rewrites it.
+        }
+        const res: any = await callRpc("join_room", { p_room_id: stationId });
+        if (res?.success && res.data?.success) {
+          setIsJoined(true);
+          setHasJoinedStation(true);
+        } else {
+          console.warn("[toggleCall] join_room refused:", res);
+        }
       }
     } catch (e) {
       console.error("Failed toggleCall:", e);
     } finally {
       toggleCallLockRef.current = false;
     }
-  }, [safeUpdateRoom, isSpectator]);
+  }, [isSpectator, stationId]);
 
   // Main Room, Messaging and Typing Listeners
   useEffect(() => {
@@ -496,10 +494,9 @@ export function useSessionEngine(
           if (registeredId === myInstanceId || registeredId === undefined) {
             activeHookInstances.delete(userRef.current.uid);
             try {
-              const updates = {
-                participants: arrayRemove(userRef.current.uid)
-              };
-              await updateDoc(roomRef, updates);
+              // Server-side removal only: an arrayRemove upsert from a
+              // stale snapshot here used to wipe members who joined after it.
+              await callRpc("leave_room", { p_room_id: stationId });
               console.log("[Delayed Clean] Cleaned up room state successfully on total unmount.");
             } catch (e) {
               console.warn("Silent unmount cleanup error (expected if deleting room):", e);
