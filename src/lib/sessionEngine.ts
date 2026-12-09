@@ -518,7 +518,7 @@ export function useSessionEngine(
   useEffect(() => {
     if (!isJoined || isSpectator) return;
     let cancelled = false;
-    getDoc(roomRef)
+    getDoc(roomRef, { fresh: true })
       .then((snap) => {
         if (!cancelled && snap.exists()) {
           setRoom({ id: snap.id, ...snap.data() });

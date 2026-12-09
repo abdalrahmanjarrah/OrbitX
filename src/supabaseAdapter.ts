@@ -944,7 +944,13 @@ export class MockQuerySnapshot {
 }
 
 // 5. Database CRUD APIs (Using Single 'documents' JSONB Table) with Offline Fallback
-export const getDoc = async (docRef: MockDocRef): Promise<MockDocSnapshot> => {
+// opts.fresh: skip the cache fast-path and read the server row (used
+// right after a join, when the cached room snapshot lacks our own
+// membership until the next sweep).
+export const getDoc = async (
+  docRef: MockDocRef,
+  opts?: { fresh?: boolean }
+): Promise<MockDocSnapshot> => {
   const fromLocal = (): MockDocSnapshot => {
     const local = getLocalDocs().find(d => d.path === docRef.path);
     if (!local) {
@@ -961,7 +967,7 @@ export const getDoc = async (docRef: MockDocRef): Promise<MockDocSnapshot> => {
   // this one path directly; the collection it belongs to loads lazily when the
   // app actually queries it.
   const cached = memoryDb.get(docRef.path);
-  if (cached && cached.data != null) {
+  if (!opts?.fresh && cached && cached.data != null) {
     return new MockDocSnapshot(true, docRef.id, cached.data, docRef);
   }
   // A loaded scope alone proves nothing (its page may have been truncated or
