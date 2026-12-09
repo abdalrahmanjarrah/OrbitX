@@ -910,8 +910,12 @@ export const getDoc = async (docRef: MockDocRef): Promise<MockDocSnapshot> => {
   // A loaded scope alone proves nothing (its page may have been truncated or
   // the doc created after the load): fall through to the single-doc server
   // read below. Only sweep/server-proven deletions in missingPaths are trusted.
+  // A cached "missing" mark used to short-circuit reads forever: a station
+  // that was briefly absent (or briefly failed to load) stayed "gone" even
+  // after it came back, which silently ejected users on entry. Always ask
+  // the server; the mark is only a hint for writes, never for reads.
   if (missingPaths.has(docRef.path)) {
-    return new MockDocSnapshot(false, docRef.id, null, docRef);
+    missingPaths.delete(docRef.path);
   }
 
   // Relational collections read straight from their table (users/profiles).
