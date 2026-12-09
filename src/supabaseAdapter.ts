@@ -145,6 +145,63 @@ const loadedScopes = new Set<string>();
 const scopeLoadPromises = new Map<string, Promise<boolean>>();
 const missingPaths = new Set<string>();
 
+// Failed writes are queued and retried on `online` / the next successful
+// write. Previously they were silently applied to localStorage only, so a
+// preference or message appeared saved and was lost on reload.
+type PendingWrite = { path: string; collection: string; id: string; data: any };
+const failedWrites = new Map<string, PendingWrite>();
+let failedWriteFlushRunning = false;
+
+const queueFailedWrite = (docRef: MockDocRef, data: any) => {
+  failedWrites.set(docRef.path, {
+    path: docRef.path,
+    collection: docRef.collectionName,
+    id: docRef.id,
+    data,
+  });
+  if (typeof window !== "undefined" && !failedWriteFlushRunning) {
+    failedWriteFlushRunning = true;
+    setTimeout(() => {
+      failedWriteFlushRunning = false;
+      void flushFailedWrites();
+    }, 4000);
+  }
+};
+
+/** Re-send writes that failed while offline/RLS rejected them. */
+export async function flushFailedWrites(): Promise<number> {
+  if (failedWrites.size === 0 || !isRealSupabase) return 0;
+  let sent = 0;
+  const supabase = await getSupabase();
+  for (const item of Array.from(failedWrites.values())) {
+    const bridge = getTableBridge(scopeKeyOfPath(item.path));
+    const row = bridge
+      ? bridge.docToRow({ ...item.data, id: item.id }, item.path)
+      : {
+          path: item.path,
+          collection: item.collection,
+          id: item.id,
+          data: item.data,
+          updated_at: new Date().toISOString(),
+        };
+    const table = bridge?.table || "documents";
+    const onConflict = bridge
+      ? bridge.table === "friends"
+        ? ["user_id", "friend_id"]
+        : bridge.keyField
+      : "path";
+    const { error } = await supabase.from(table).upsert(row, { onConflict });
+    if (error) continue;
+    failedWrites.delete(item.path);
+    sent++;
+  }
+  return sent;
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("online", () => void flushFailedWrites());
+}
+
 // --- Relational (users/profiles) bridge helpers ------------------------------
 // These collections are served from real tables; everything else still lives in
 // the `documents` fallback. Row timestamps arrive as ISO strings from PostgREST.
@@ -1238,6 +1295,7 @@ export const setDoc = async (docRef: MockDocRef, data: any, options?: { merge?: 
       return;
     } catch (err) {
       console.warn(`[Supabase Compatibility] table write failed on ${docRef.path}:`, err);
+      queueFailedWrite(docRef, finalData);
       applyLocalSet();
       return;
     }
@@ -1263,6 +1321,7 @@ export const setDoc = async (docRef: MockDocRef, data: any, options?: { merge?: 
     if (error) throw error;
   } catch (err) {
     console.warn(`[Supabase Compatibility] setDoc failed on ${docRef.path}, storing locally:`, err);
+    queueFailedWrite(docRef, finalData);
     applyLocalSet();
   }
 };
@@ -1360,6 +1419,7 @@ export const updateDoc = async (docRef: MockDocRef, updates: any): Promise<void>
         return;
       } catch (err) {
         console.warn(`[Supabase Compatibility] updateDoc failed on ${docRef.path}, storing locally:`, err);
+        queueFailedWrite(docRef, finalData);
         applyLocalUpdate();
         return;
       }
@@ -1383,6 +1443,7 @@ export const updateDoc = async (docRef: MockDocRef, updates: any): Promise<void>
     if (error) throw error;
   } catch (err) {
     console.warn(`[Supabase Compatibility] updateDoc failed on ${docRef.path}, storing locally:`, err);
+    queueFailedWrite(docRef, finalData);
     applyLocalUpdate();
   }
 };
