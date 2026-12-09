@@ -5,7 +5,14 @@ import { useLanguage } from "../context/LanguageContext";
 
 // Shows when the server publishes a new build while this tab is still on
 // the old one. The button hard-reloads; after reload the new service
-// worker controls the page, no update is pending, and this stays hidden.
+// worker controls the page from navigation, no update is pending, and
+// this stays hidden.
+//
+// Detection: our service worker skipWaits + claims clients, so a new
+// build announces itself by (a) an installing worker and (b) a
+// controllerchange. The first claim ever (fresh install) must NOT show
+// the prompt, so we remember whether this tab was ever controlled:
+// the first controllerchange only sets that flag, later ones show.
 export default function UpdatePrompt() {
   const { isAr } = useLanguage();
   const [show, setShow] = useState(false);
@@ -15,17 +22,27 @@ export default function UpdatePrompt() {
     if (!("serviceWorker" in navigator)) return;
     let registration: ServiceWorkerRegistration | null = null;
     let cancelled = false;
+    let hadController = !!navigator.serviceWorker.controller;
 
     const maybeShow = () => {
       if (!cancelled && !dismissedRef.current) setShow(true);
     };
 
+    const onControllerChange = () => {
+      if (hadController) maybeShow();
+      else hadController = true;
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+
     const watchInstalling = (worker: ServiceWorker | null) => {
       if (!worker) return;
       const check = () => {
-        // "installed" + an existing controller = new version ready,
-        // this tab still running the old one.
-        if (worker.state === "installed" && navigator.serviceWorker.controller) {
+        if (
+          hadController &&
+          (worker.state === "installed" ||
+            worker.state === "activating" ||
+            worker.state === "activated")
+        ) {
           maybeShow();
         }
       };
@@ -44,11 +61,8 @@ export default function UpdatePrompt() {
       .then((r) => {
         if (cancelled) return;
         registration = r;
-        if (registration.waiting && navigator.serviceWorker.controller) {
-          maybeShow();
-        }
-        // An update may already be installing when this tab (re)mounts
-        // the prompt (reload mid-deploy): watch it too, not just future ones.
+        if (navigator.serviceWorker.controller) hadController = true;
+        if (registration.waiting && hadController) maybeShow();
         if (registration.installing) watchInstalling(registration.installing);
         registration.addEventListener("updatefound", () =>
           watchInstalling(registration?.installing ?? null),
@@ -63,6 +77,7 @@ export default function UpdatePrompt() {
       cancelled = true;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
     };
   }, []);
 
