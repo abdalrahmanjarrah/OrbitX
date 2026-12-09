@@ -92,6 +92,9 @@ export default function StudyRoomView(props: {
     };
     const checkAuth = async () => {
       try {
+        // Run server-side cleanup on entry too: a leader who closed the tab
+        // sends no heartbeat, so the next visitor triggers the idle/empty rules.
+        void callRpc("cleanup_station", { p_room_id: capturedStationId }).catch(() => {});
         const snap = await getRoom(capturedStationId);
         if (!isCurrent()) return;
         if (!snap) {

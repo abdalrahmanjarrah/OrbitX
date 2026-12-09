@@ -238,6 +238,9 @@ export function useSessionPresence(
         lastSeenAt: Date.now() + shared.clockOffsetRef.current,
         userName: (user.displayName || user.uid),
       }).catch(() => {});
+      // Server-authoritative cleanup: idle-leader removal (30m) and
+      // empty-room deletion (5m) run on Postgres, never in a frozen tab.
+      void callRpc("cleanup_station", { p_room_id: stationId }).catch(() => {});
     };
     beat();
     heartbeatRef.current = setInterval(beat, PRESENCE_HEARTBEAT_MS);
