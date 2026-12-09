@@ -2,7 +2,6 @@ import { playSound } from "./lib/sound";
 import { useRenderLog, authorizeDebugger } from "./firebaseDebug";
 import { buildInviteLink } from "./lib/share";
 import { checkAndRewardReferrals, REFERRAL_REWARD_XP } from "./lib/referrals";
-import { shouldShowWhatsNew, markWhatsNewSeen, APP_VERSION } from "./lib/versionConfig";
 import { prefsFromUser, queueUserPrefs } from "./lib/userPrefs";
 import { isSoftwareOnlyRendering } from "./lib/graphicsTier";
 import { installChunkErrorAutoReload } from "./lib/chunkReload";
@@ -209,8 +208,12 @@ function App() {
   const { theme, toggleTheme } = useTheme();
   const [user, loading] = useAuthState(auth);
   const [userData, setUserData] = useState<UserData | null>(null);
+  const { settings: siteSettings } = useSiteSettings();
+  // Maintenance blocks everyone but admins; App-level overlays (wizard,
+  // Quran, invite banner, level-up) used to float above Dashboard's screen.
+  const maintenanceBlocked =
+    siteSettings.maintenance.enabled && userData?.role !== "admin";
   const [showLevelUp, setShowLevelUp] = useState(false);
-  const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [view, setView] = useState<"landing" | "dashboard">("landing");
   const [routePath, setRoutePath] = useState(() => window.location.pathname);
   useEffect(() => {
@@ -265,7 +268,6 @@ function App() {
   // Server-synced preferences: hydrate once per signed-in user from their
   // row (users.extra), then keep lang/theme writes flowing back debounced.
   const prefsHydratedForRef = useRef<string | null>(null);
-  const prevShowWhatsNewRef = useRef(false);
 
   // Software-rendered devices (e.g. Chrome with hardware acceleration off)
   // choke on the app's heavy backdrop blurs; shed them via a root class.
@@ -307,7 +309,6 @@ function App() {
       if (prefs.hasSeenTour) localStorage.setItem("hasSeenTour_v3", "true");
       if (prefs.onboardingDismissed) localStorage.setItem("orbitx_onboarding_dismissed", "true");
     } catch {}
-    if (prefs.whatsNewVersion === APP_VERSION) markWhatsNewSeen();
     // Hydration intentionally runs once per uid with the values loaded then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userData?.uid]);
@@ -323,15 +324,6 @@ function App() {
     if (prefsHydratedForRef.current !== uid) return;
     queueUserPrefs(uid, { theme });
   }, [theme, userData?.uid, userData?.isGuest]);
-  useEffect(() => {
-    const wasShowing = prevShowWhatsNewRef.current;
-    prevShowWhatsNewRef.current = showWhatsNew;
-    const uid = userData?.uid;
-    if (wasShowing && !showWhatsNew && uid && !userData?.isGuest) {
-      queueUserPrefs(uid, { whatsNewVersion: APP_VERSION });
-    }
-  }, [showWhatsNew, userData?.uid, userData?.isGuest]);
-
   // Detect an invite link (?invite=UID) on load and welcome the newcomer
   useEffect(() => {
     let isMounted = true;
@@ -681,13 +673,6 @@ function App() {
       );
     }).catch(() => {});
   }, [userData?.uid, userData?.isGuest]);
-
-  // What's New: show once per version
-  useEffect(() => {
-    if (userData && !userData.isGuest && shouldShowWhatsNew()) {
-      setShowWhatsNew(true);
-    }
-  }, [userData]);
 
   useEffect(() => {
     if (userData) {
@@ -1052,7 +1037,7 @@ function App() {
         </div>
       )}
       <AnimatePresence>
-        {showLevelUp && (
+        {showLevelUp && !maintenanceBlocked && (
           <motion.div
             initial={{ y: -100, opacity: 0 }}
             animate={{ y: 20, opacity: 1 }}
@@ -1081,7 +1066,7 @@ function App() {
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {userData && !userData.completedWizard && (
+        {userData && !userData.completedWizard && !maintenanceBlocked && (
           <Suspense fallback={null}>
             <MissionRoleWizard
               user={userData}
@@ -1092,10 +1077,12 @@ function App() {
           </Suspense>
         )}
       </AnimatePresence>
-      <Suspense fallback={null}>
-        <QuranPlayer />
-      </Suspense>
-      {inviteInfo && userData && inviteInfo.inviterId !== userData.uid && (
+      {!maintenanceBlocked && (
+        <Suspense fallback={null}>
+          <QuranPlayer />
+        </Suspense>
+      )}
+      {inviteInfo && userData && !maintenanceBlocked && inviteInfo.inviterId !== userData.uid && (
         <div
           className="bg-gradient-to-r from-indigo-600/90 via-fuchsia-600/90 to-indigo-600/90 text-white text-xs md:text-sm py-3 px-4 text-center font-semibold relative z-[120] shadow-md flex flex-wrap items-center justify-center gap-x-4 gap-y-2 select-none"
           dir={isAr ? "rtl" : "ltr"}
@@ -1123,7 +1110,7 @@ function App() {
       <Suspense fallback={null}>
         <Dashboard user={userData} onLogout={logout} onLogin={handleLogin} />
       </Suspense>
-      {userData && previousXpRef.current !== null && (
+      {userData && previousXpRef.current !== null && !maintenanceBlocked && (
         <Suspense fallback={null}>
           <LevelUpEffects
             xp={userData.xp}

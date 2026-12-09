@@ -96,8 +96,15 @@ export async function fetchSiteSettings(force = false): Promise<SiteSettings> {
   if (fetching && !force) return fetching;
   fetching = (async () => {
     try {
-      const supabase = await getSupabase();
-      const { data, error } = await supabase.from("site_settings").select("key,value");
+      // The shell splash waits on this fetch: a hung network must not freeze
+      // the whole app. Fail open to defaults after 4s.
+      const timeout = (ms: number) =>
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("site-settings-timeout")), ms),
+        );
+      const supabase = await Promise.race([getSupabase(), timeout(4000)]);
+      const query = supabase.from("site_settings").select("key,value");
+      const { data, error } = await Promise.race([query, timeout(4000)]);
       if (error) throw error;
       loadState = "ready";
       setSnapshot(normalizeSiteSettings(data));
