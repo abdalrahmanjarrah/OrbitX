@@ -28,6 +28,7 @@ import { cn, formatSecondsToClock } from "../lib/utils";
 import { showToast } from "../lib/cosmicUI";
 import { getRoom } from "../lib/stationRepo";
 import { stationShareUrl } from "../lib/stationLink";
+import { callRpc } from "../supabaseAdapter";
 import { serverTimestamp, deleteField } from "firebase/firestore";
 
 import StudyRoomHeader from "../components/study/StudyRoomHeader";
@@ -54,6 +55,31 @@ export default function StudyRoomView(props: {
     "loading" | "authorized" | "spectator" | "rejected"
   >("loading");
   const [joinedViaLink, setJoinedViaLink] = useState(false);
+  const [joiningViaLink, setJoiningViaLink] = useState(false);
+  const [joinError, setJoinError] = useState("");
+
+  const joinStation = async () => {
+    if (joiningViaLink) return;
+    setJoiningViaLink(true);
+    setJoinError("");
+    try {
+      const res = await callRpc("join_room", { p_room_id: props.stationId });
+      const data: any = res?.data || {};
+      if (!res?.success || !data.success) {
+        setJoinError(
+          data.error === "room_full"
+            ? "المحطة ممتلئة! لا يمكنك الانضمام الآن."
+            : "تعذّر الانضمام للمحطة — حاول مرة أخرى.",
+        );
+        return;
+      }
+      setJoinedViaLink(true);
+    } catch {
+      setJoinError("تعذّر الانضمام للمحطة — حاول مرة أخرى.");
+    } finally {
+      setJoiningViaLink(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -203,7 +229,10 @@ export default function StudyRoomView(props: {
     <StudyRoomContent
       {...props}
       isSpectator={authStatus === "spectator"}
-      onJoinStation={() => setJoinedViaLink(true)}
+      onJoinStation={joinStation}
+      joinedViaLink={joinedViaLink}
+      joiningViaLink={joiningViaLink}
+      joinError={joinError}
     />
   );
 }
@@ -216,6 +245,9 @@ function StudyRoomContent({
   isSpectator,
   enteredViaLink,
   onJoinStation,
+  joinedViaLink,
+  joiningViaLink,
+  joinError,
 }: {
   user: UserData;
   stationId: string;
@@ -224,6 +256,9 @@ function StudyRoomContent({
   isSpectator: boolean;
   enteredViaLink?: boolean;
   onJoinStation?: () => void;
+  joinedViaLink?: boolean;
+  joiningViaLink?: boolean;
+  joinError?: string;
 }) {
   const { isAr, t } = useLanguage();
   const [showStationInfo, setShowStationInfo] = useState(false);
@@ -317,21 +352,29 @@ function StudyRoomContent({
       <div className="atmosphere-bg" />
 
       {isSpectator && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-40">
-          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-950/80 backdrop-blur-xl border border-indigo-500/30 text-indigo-200 text-xs font-bold shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-2">
+        <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-950/80 backdrop-blur-xl border border-indigo-500/30 text-indigo-200 text-xs font-bold shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
             <Eye size={14} className="text-indigo-400" />
             {isAr
               ? "وضع المشاهدة — أنت تشاهد المحطة فقط، لا تُسجَّل أي نقاط"
               : "Spectator mode — you're just watching; no XP is recorded"}
-            {enteredViaLink && onJoinStation && (
+            {enteredViaLink && onJoinStation && !joinedViaLink && (
               <button
                 onClick={onJoinStation}
-                className="mr-1 px-3 py-1 rounded-full bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black transition-colors"
+                disabled={joiningViaLink}
+                className="mr-1 px-3 py-1 rounded-full bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black transition-colors disabled:opacity-60"
               >
-                {isAr ? "انضم للمحطة" : "Join station"}
+                {joiningViaLink
+                  ? (isAr ? "جاري الانضمام..." : "Joining...")
+                  : (isAr ? "انضم للمحطة" : "Join station")}
               </button>
             )}
           </div>
+          {joinError && (
+            <div className="px-4 py-2 rounded-full bg-red-950/90 border border-red-500/30 text-red-200 text-xs font-bold" dir={isAr ? "rtl" : "ltr"}>
+              {joinError}
+            </div>
+          )}
         </div>
       )}
 
