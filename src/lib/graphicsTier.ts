@@ -29,7 +29,9 @@ export function detectGraphicsTier(): GraphicsTier {
       return cachedTier;
     }
     const nav = navigator as Navigator & { deviceMemory?: number };
-    const weakCore = (navigator.hardwareConcurrency || 8) <= 4;
+    // ≤2 threads only: ordinary 4-thread desktops run the galaxy fine
+    // and must not be stuck behind the manual-launch gate.
+    const weakCore = (navigator.hardwareConcurrency || 8) <= 2;
     const lowMemory =
       typeof nav.deviceMemory === "number" && nav.deviceMemory <= 4;
     const mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
