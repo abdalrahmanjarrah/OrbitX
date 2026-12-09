@@ -281,10 +281,13 @@ function App() {
   // index instead of dying on a deleted chunk (see lib/chunkReload.ts).
   useEffect(() => installChunkErrorAutoReload(), []);
 
+  // Last values actually applied from the server. Writeback only when the
+  // USER changes a value away from them — otherwise a late snapshot or a
+  // change from another device gets overwritten by this device's stale state.
+  const lastAppliedPrefsRef = useRef<{ uid: string; lang: string; theme: string } | null>(null);
   useEffect(() => {
     const uid = userData?.uid;
     if (!uid || userData?.isGuest) return;
-    if (prefsHydratedForRef.current === uid) return;
     prefsHydratedForRef.current = uid;
     const prefs = prefsFromUser(userData);
     if ((prefs.lang === "ar" || prefs.lang === "en") && prefs.lang !== lang) {
@@ -296,6 +299,11 @@ function App() {
     ) {
       toggleTheme();
     }
+    lastAppliedPrefsRef.current = {
+      uid,
+      lang: prefs.lang === "ar" || prefs.lang === "en" ? prefs.lang : lang,
+      theme: prefs.theme === "amber" || prefs.theme === "default" ? prefs.theme : theme,
+    };
     try {
       if (Array.isArray(prefs.readGlobalNotifs)) {
         localStorage.setItem(`readGlobalNotifs:${uid}`, JSON.stringify(prefs.readGlobalNotifs));
@@ -315,13 +323,17 @@ function App() {
   useEffect(() => {
     const uid = userData?.uid;
     if (!uid || userData?.isGuest) return;
-    if (prefsHydratedForRef.current !== uid) return;
+    if (lastAppliedPrefsRef.current?.uid !== uid) return;
+    if (lastAppliedPrefsRef.current.lang === lang) return;
+    lastAppliedPrefsRef.current = { ...lastAppliedPrefsRef.current, lang };
     queueUserPrefs(uid, { lang });
   }, [lang, userData?.uid, userData?.isGuest]);
   useEffect(() => {
     const uid = userData?.uid;
     if (!uid || userData?.isGuest) return;
-    if (prefsHydratedForRef.current !== uid) return;
+    if (lastAppliedPrefsRef.current?.uid !== uid) return;
+    if (lastAppliedPrefsRef.current.theme === theme) return;
+    lastAppliedPrefsRef.current = { ...lastAppliedPrefsRef.current, theme };
     queueUserPrefs(uid, { theme });
   }, [theme, userData?.uid, userData?.isGuest]);
   // Detect an invite link (?invite=UID) on load and welcome the newcomer
