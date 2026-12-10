@@ -115,6 +115,7 @@ import {
   documentId,
 } from "firebase/firestore";
 import { UserSearchView } from "../components/UserSearchView";
+import { callRpc } from "../supabaseAdapter";
 
 import { FirestoreError } from "firebase/firestore";
 
@@ -283,15 +284,14 @@ export default function FleetsView({
 
   const handleAcceptInvite = async (fleetId: string) => {
     try {
-      const batch = writeBatch(db);
-      batch.update(doc(db, "fleets", fleetId), {
-        members: arrayUnion(user.uid),
-      });
-      batch.update(doc(db, "users", user.uid), {
-        fleetId,
-        fleetInvites: arrayRemove(fleetId),
-      });
-      await batch.commit();
+      // Server-side atomic join: a client upsert of fleets.members is
+      // RLS-blocked for non-owners and silently lost (see migration 000043).
+      const res: any = await callRpc("join_fleet", { p_fleet_id: fleetId });
+      if (res?.success && res.data?.success) {
+        await updateDoc(doc(db, "users", user.uid), {
+          fleetInvites: arrayRemove(fleetId),
+        });
+      }
     } catch (e) {}
   };
 
@@ -471,27 +471,6 @@ export default function FleetsView({
     setFleetToJoin(target || null);
   };
 
-  // Same handover on leave and on switching fleets: drop me from members
-  // (and coAdmins), and if I owned the fleet pass ownership to the first
-  // remaining deputy, else the oldest remaining member.
-  // shortcut: writing ownerId/coAdmins here assumes the live Supabase RLS
-  // policy allows a departing member those fields — verify server-side.
-  const buildLeaveFleetUpdates = (fleet: Fleet) => {
-    const remaining = (fleet.members || []).filter((m) => m !== user.uid);
-    const updates: any = { members: arrayRemove(user.uid) };
-    if (fleet.coAdmins?.includes(user.uid)) {
-      updates.coAdmins = arrayRemove(user.uid);
-    }
-    if (fleet.ownerId === user.uid) {
-      const deputies = (fleet.coAdmins || []).filter(
-        (m) => m !== user.uid && remaining.includes(m),
-      );
-      const heir = deputies[0] || remaining[0];
-      if (heir) updates.ownerId = heir;
-    }
-    return { remaining, updates };
-  };
-
   const confirmJoinFleet = async (fleetId: string) => {
     // Gate on the fleet being joined (deep links may target a fleet that is
     // not in the loaded top-20 list), fetching it directly when needed.
@@ -512,32 +491,14 @@ export default function FleetsView({
     }
     setFleetToJoin(null);
     setJoiningFleetId(fleetId);
-    const currentFleetId = user.fleetId;
     try {
-      const batch = writeBatch(db);
-      if (currentFleetId && currentFleetId !== fleetId) {
-        const oldRef = doc(db, "fleets", currentFleetId);
-        let oldFleet =
-          activeFleet?.id === currentFleetId ? activeFleet : null;
-        if (!oldFleet) {
-          try {
-            const snap = await getDoc(oldRef);
-            if (snap.exists()) oldFleet = { id: snap.id, ...snap.data() } as Fleet;
-          } catch {}
-        }
-        if (oldFleet) {
-          const { remaining, updates } = buildLeaveFleetUpdates(oldFleet);
-          if (remaining.length === 0) batch.delete(oldRef);
-          else batch.update(oldRef, updates);
-        } else {
-          batch.update(oldRef, { members: arrayRemove(user.uid) });
-        }
+      // Atomic server-side join (switching fleets and owner handover
+      // included): client upserts of fleets.members are RLS-blocked for
+      // non-owners and were silently lost (migration 000043).
+      const res: any = await callRpc("join_fleet", { p_fleet_id: fleetId });
+      if (!res?.success || !res.data?.success) {
+        throw new Error("join_fleet refused");
       }
-      batch.update(doc(db, "fleets", fleetId), {
-        members: arrayUnion(user.uid),
-      });
-      batch.update(doc(db, "users", user.uid), { fleetId });
-      await batch.commit();
       showToast(
         isAr
           ? "انضممت إلى الأسطول بنجاح! 🚀"
@@ -559,14 +520,10 @@ export default function FleetsView({
   const handleLeaveFleet = async () => {
     if (!activeFleet) return;
     try {
-      const { remaining, updates } = buildLeaveFleetUpdates(activeFleet);
-      // Last member leaving deletes the fleet doc instead of updating it.
-      if (remaining.length === 0) {
-        await deleteDoc(doc(db, "fleets", activeFleet.id));
-      } else {
-        await updateDoc(doc(db, "fleets", activeFleet.id), updates);
+      const res: any = await callRpc("leave_fleet", {});
+      if (!res?.success || !res.data?.success) {
+        throw new Error("leave_fleet refused");
       }
-      await updateDoc(doc(db, "users", user.uid), { fleetId: deleteField() });
       setActiveFleet(null);
       setIsConfirmingLeave(false);
     } catch (e) {
