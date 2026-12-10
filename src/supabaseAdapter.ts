@@ -1581,6 +1581,18 @@ export const onSnapshot = (
   };
   const deliver = () => { if (isDoc) deliverDoc(); else deliverQuery(); };
 
+  // A lone doc subscription must register its scope with the delta sweep
+  // and re-deliver once that scope has loaded: cache-first reads would
+  // otherwise freeze the doc on a stale localStorage snapshot forever
+  // (stale fleet owner/members, stale room participants).
+  if (isDoc) {
+    const docRef = queryOrDoc as MockDocRef;
+    const scope = scopeKeyOfPath(docRef.path);
+    void ensureScopeLoaded(new MockColRef(null, scope, docRef.collectionName)).then(() => {
+      if (active) deliverDoc();
+    });
+  }
+
   // 1. Fire initial data load
   deliver();
 
