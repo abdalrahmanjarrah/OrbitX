@@ -335,6 +335,18 @@ export default function FleetsView({
           }
         }
       });
+      // Cache-first reads can freeze this doc on a stale localStorage
+      // snapshot (old owner/members) — pull the server row once directly.
+      getDoc(doc(db, "fleets", user.fleetId), { fresh: true })
+        .then((snap) => {
+          if (isMounted && snap.exists()) {
+            const data = snap.data() as Fleet;
+            if (data.members?.includes(user.uid)) {
+              setActiveFleet({ id: snap.id, ...data });
+            }
+          }
+        })
+        .catch(() => {});
     } else if (isMounted) {
       setActiveFleet(null);
     }
