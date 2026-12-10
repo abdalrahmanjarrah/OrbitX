@@ -40,6 +40,7 @@ import {
   limit,
 } from "firebase/firestore";
 import { cn } from "../lib/utils";
+import { sortSupportTickets } from "../lib/supportSort";
 import { useLanguage } from "../context/LanguageContext";
 import { showToast, confirmDialog } from "../lib/cosmicUI";
 
@@ -380,8 +381,12 @@ export default function SupportView({ user }: { user: UserData }) {
 
   const activeTicket = tickets.find(t => t.id === selectedTicketId);
 
+  // Active (open) tickets on top, closed below; newest activity first
+  // in each group — a reply bumps its ticket up, closing drops it down.
+  const sortedTickets = sortSupportTickets(tickets);
+
   // Filtered tickets for Admin
-  const adminFilteredTickets = tickets.filter(t => {
+  const adminFilteredTickets = sortedTickets.filter(t => {
     const matchesSearch = t.userName.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           t.lastMessage.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStatus = statusFilter === "all" || t.status === statusFilter;
@@ -750,12 +755,12 @@ export default function SupportView({ user }: { user: UserData }) {
 
                 {activeTicketTab === "history" && (
                   <div className="space-y-1.5 max-h-[300px] overflow-y-auto">
-                    {tickets.length === 0 ? (
+                    {sortedTickets.length === 0 ? (
                       <p className="text-center text-[11px] text-gray-500 py-6">
                         {isAr ? "لا توجد أي محادثات دعم سابقة." : "You have no support history."}
                       </p>
                     ) : (
-                      tickets.map((t) => (
+                      sortedTickets.map((t) => (
                         <div
                           key={t.id}
                           onClick={() => {
