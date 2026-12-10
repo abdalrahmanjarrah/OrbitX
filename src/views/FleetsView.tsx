@@ -291,6 +291,14 @@ export default function FleetsView({
         await updateDoc(doc(db, "users", user.uid), {
           fleetInvites: arrayRemove(fleetId),
         });
+        const snap = await getDoc(doc(db, "fleets", fleetId)).catch(() => null);
+        if (snap?.exists()) {
+          const data = snap.data() as Fleet;
+          setActiveFleet({
+            ...data,
+            members: Array.from(new Set([...(data.members || []), user.uid])),
+          });
+        }
       }
     } catch (e) {}
   };
@@ -499,6 +507,12 @@ export default function FleetsView({
       if (!res?.success || !res.data?.success) {
         throw new Error("join_fleet refused");
       }
+      // Switch views immediately; the snapshot subscription confirms
+      // membership on its next sweep if this optimistic copy goes stale.
+      setActiveFleet({
+        ...target,
+        members: Array.from(new Set([...(target.members || []), user.uid])),
+      });
       showToast(
         isAr
           ? "انضممت إلى الأسطول بنجاح! 🚀"
