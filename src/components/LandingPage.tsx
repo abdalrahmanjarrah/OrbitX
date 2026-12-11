@@ -421,6 +421,36 @@ export default function LandingPage({
         ? "نعم، التطبيق متجاوب بالكامل وهو PWA — يمكنك تثبيته على شاشتك الرئيسية والعمل منه كتطبيق أصلي."
         : "Yes, the app is fully responsive and a PWA — install it to your home screen and use it like a native app.",
     },
+    {
+      q: isAr ? "هل OrbitX مجاني؟" : "Is OrbitX free?",
+      a: isAr
+        ? "نعم، مجاني بالكامل وبدون إعلانات أو أي اشتراكات مدفوعة."
+        : "Yes. OrbitX is completely free with no ads or paid subscriptions.",
+    },
+    {
+      q: isAr ? "هل أقدر أدرس مع أصدقائي بنفس الغرفة؟" : "Can I study with friends in the same room?",
+      a: isAr
+        ? "نعم — انضم لمحطات عامة أو أنشئ محطة خاصة برمز دعوة، وأضف أصدقاءك وشكّل أسطولًا (فريقًا) يتشارك النقاط والمحادثة."
+        : "Yes — join public stations or create a private one with an invite code, add friends, and form a fleet (team) that shares XP and chat.",
+    },
+    {
+      q: isAr ? "شو الفرق بين OrbitX وتطبيقات التركيز الفردية؟" : "How is OrbitX different from single-user focus timers?",
+      a: isAr
+        ? "OrbitX مبني على الحضور الجماعي الحي: ناس حقيقيون يدرسون معك بنفس المحطة مع رادار حضور ونبضات انتباه، فالغياب أثناء الجولة يكلفك نقاطًا — التطبيقات الفردية تتتبعك أنت وحدك."
+        : "OrbitX is built around live group presence: real people studying together in stations with attendance radar and attention checks, so going away mid-round costs you XP. Solo timers only track you.",
+    },
+    {
+      q: isAr ? "كيف تحمي المنصة من الغش بالنقاط؟" : "How does OrbitX prevent cheating?",
+      a: isAr
+        ? "النقاط تُمنح من السيرفر فقط عن دقائق تركيز متحقق منها، ولا تُحسب من جهازك أبدًا — نبضات حضور كل 20 ثانية ونوافذ إثبات انتباه عشوائية وتسريب نقاط عند التشتت تبقي الجلسات نزيهة."
+        : "XP is granted only by the server for verified focus minutes — never counted from your device. Presence heartbeats every 20s, randomized attention checks, and XP leak while distracted keep sessions honest.",
+    },
+    {
+      q: isAr ? "هل أحتاج حساب عشان أجرّب؟" : "Do I need an account to try it?",
+      a: isAr
+        ? "لا — وضع المشاهدة يخليك تتصفح المحطات والنقاشات والتصنيف بدون حساب، والتسجيل يلزم فقط لحفظ تقدمك وXP وأصدقائك."
+        : "No — viewer mode lets you browse stations, discussions, and rankings without an account; signing up is only needed to save your progress, XP, and friends.",
+    },
   ];
 
   // Real platform numbers for the stats strip (fall back to platform facts
