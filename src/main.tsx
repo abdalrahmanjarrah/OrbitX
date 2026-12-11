@@ -11,6 +11,7 @@ import { ThemeProvider } from "./context/ThemeContext.tsx";
 import { authClient, isTrustedAuthOrigin } from "./supabaseAuth";
 import { installGlobalErrorCapture } from "./lib/errorReporter";
 import UpdatePrompt from "./components/UpdatePrompt";
+import AmbientSounds from "./components/AmbientSounds";
 
 // Determine if we are inside an OAuth popup window. A normal tab that lands
 // with ?code= (password recovery, email link) is NOT a popup: it must render
@@ -137,6 +138,7 @@ if (isPopup) {
       <LanguageProvider>
         <ThemeProvider>
           <App />
+          <AmbientSounds />
           <UpdatePrompt />
         </ThemeProvider>
       </LanguageProvider>
