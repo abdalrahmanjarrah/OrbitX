@@ -111,7 +111,6 @@ import {
   where,
   deleteDoc,
   deleteField,
-  writeBatch,
   documentId,
 } from "firebase/firestore";
 import { UserSearchView } from "../components/UserSearchView";
@@ -474,15 +473,35 @@ export default function FleetsView({
   };
 
   const handleKickMember = async (memberId: string) => {
-    if (!activeFleet || activeFleet.ownerId !== user.uid) return;
+    if (!activeFleet) return;
     try {
-      const updates: any = { members: arrayRemove(memberId) };
-      if (activeFleet.coAdmins?.includes(memberId)) {
-        updates.coAdmins = arrayRemove(memberId);
+      // Atomic server-side kick (owner/co-admin/admin): also clears the
+      // kicked user's fleetId, which a client upsert could never do.
+      const res: any = await callRpc("kick_fleet_member", {
+        p_fleet_id: activeFleet.id,
+        p_member_id: memberId,
+      });
+      if (res?.success && res.data?.success) {
+        setKickingMemberId(null);
       }
-      await updateDoc(doc(db, "fleets", activeFleet.id), updates);
-      setKickingMemberId(null);
     } catch (e) {}
+  };
+
+  const handleToggleFleetChat = async () => {
+    if (!activeFleet) return;
+    const nextOpen = !(activeFleet.chatOpen !== false);
+    const res: any = await callRpc("set_fleet_chat_open", {
+      p_fleet_id: activeFleet.id,
+      p_open: nextOpen,
+    });
+    if (res?.success && res.data?.success) {
+      setActiveFleet({ ...activeFleet, chatOpen: nextOpen });
+    } else {
+      showToast(
+        isAr ? "تعذّر تغيير حالة المحادثة." : "Couldn't change chat state.",
+        "error",
+      );
+    }
   };
 
   const handleJoinFleet = async (fleetId: string) => {
@@ -560,6 +579,7 @@ export default function FleetsView({
   const handleSendFleetMsg = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMsg.trim() || !activeFleet) return;
+    if (activeFleet.chatOpen === false) return;
     try {
       await addDoc(collection(db, "fleets", activeFleet.id, "messages"), {
         text: newMsg,
@@ -1092,6 +1112,17 @@ export default function FleetsView({
               <MessageCircle size={20} className="text-fuchsia-400" /> غرفة
               تواصل الأسطول
             </h3>
+            {(activeFleet.ownerId === user.uid || activeFleet.coAdmins?.includes(user.uid) || user.role === "admin") && (
+              <button
+                type="button"
+                onClick={handleToggleFleetChat}
+                className="text-[11px] font-bold px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 text-gray-300 hover:bg-white/10 hover:text-white transition-all active:scale-95 shrink-0"
+              >
+                {activeFleet.chatOpen === false
+                  ? isAr ? "فتح المحادثة" : "Open chat"
+                  : isAr ? "إغلاق المحادثة" : "Close chat"}
+              </button>
+            )}
           </div>
 
           <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar">
@@ -1136,16 +1167,22 @@ export default function FleetsView({
           </div>
 
           <div className="p-4 border-t border-white/10 bg-[#070811]">
+            {activeFleet.chatOpen === false && (
+              <p className="text-[11px] text-amber-400 font-bold mb-3 text-center">
+                🔒 المحادثة مغلقة من إدارة الأسطول حاليًا
+              </p>
+            )}
             <form onSubmit={handleSendFleetMsg} className="flex gap-3">
               <input
                 value={newMsg}
                 onChange={(e) => setNewMsg(e.target.value)}
-                placeholder="أرسل رسالة لطاقم الأسطول..."
+                disabled={activeFleet.chatOpen === false}
+                placeholder={activeFleet.chatOpen === false ? "المحادثة مغلقة..." : "أرسل رسالة لطاقم الأسطول..."}
                 className="flex-1 bg-white/5 border border-white/10 rounded-2xl px-5 py-3.5 text-white focus:outline-none focus:border-indigo-500 focus:bg-white/10 transition-all active:scale-95 text-sm"
               />
               <button
                 type="submit"
-                disabled={!newMsg.trim()}
+                disabled={activeFleet.chatOpen === false || !newMsg.trim()}
                 className="bg-gradient-to-br from-indigo-500 to-fuchsia-500 hover:from-indigo-400 hover:to-fuchsia-400 disabled:from-white/10 disabled:to-white/10 disabled:text-gray-500 text-white px-5 rounded-2xl transition-all active:scale-95 shrink-0 flex items-center justify-center shadow-lg"
               >
                 <Send size={20} className="-translate-x-0.5" />
@@ -1203,23 +1240,24 @@ export default function FleetsView({
                     </div>
                   </div>
                 </div>
-                {activeFleet.ownerId === user.uid && m.uid !== user.uid && (
+                {(activeFleet.ownerId === user.uid || activeFleet.coAdmins?.includes(user.uid) || user.role === "admin") && m.uid !== user.uid && (
                   <div className="flex flex-col gap-2 shrink-0">
-                    {activeFleet.coAdmins?.includes(m.uid) ? (
-                      <button
-                        onClick={() => handleDemoteMember(m.uid)}
-                        className="text-[10px] px-2 py-1 bg-fuchsia-500/10 text-fuchsia-400 hover:bg-fuchsia-500/20 rounded-md transition-all active:scale-95 whitespace-nowrap"
-                      >
-                        سحب نائب مسؤول
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => handlePromoteMember(m.uid)}
-                        className="text-[10px] px-2 py-1 bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 rounded-md transition-all active:scale-95 whitespace-nowrap"
-                      >
-                        ترقية لنائب مسؤول
-                      </button>
-                    )}
+                    {activeFleet.ownerId === user.uid &&
+                      (activeFleet.coAdmins?.includes(m.uid) ? (
+                        <button
+                          onClick={() => handleDemoteMember(m.uid)}
+                          className="text-[10px] px-2 py-1 bg-fuchsia-500/10 text-fuchsia-400 hover:bg-fuchsia-500/20 rounded-md transition-all active:scale-95 whitespace-nowrap"
+                        >
+                          سحب نائب مسؤول
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handlePromoteMember(m.uid)}
+                          className="text-[10px] px-2 py-1 bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 rounded-md transition-all active:scale-95 whitespace-nowrap"
+                        >
+                          ترقية لنائب مسؤول
+                        </button>
+                      ))}
                     {kickingMemberId === m.uid ? (
                       <div className="flex items-center gap-1.5 bg-red-500/10 px-1 py-1 rounded-md border border-red-500/30">
                         <span className="text-[11px] text-red-500">طرد؟</span>

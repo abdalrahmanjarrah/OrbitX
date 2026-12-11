@@ -277,6 +277,7 @@ const fleetsDocToRow = (doc: any): any => {
   if (doc.logo != null) row.logo = doc.logo ?? null;
   if (doc.totalFocusHours != null) row.totalfocushours = doc.totalFocusHours ?? 0;
   if (doc.xp != null) row.xp = doc.xp ?? 0;
+  if (doc.chatOpen != null) row.chatopen = !!doc.chatOpen;
   return row;
 };
 const fleetsRowToDoc = (row: any): any => {
@@ -292,6 +293,7 @@ const fleetsRowToDoc = (row: any): any => {
   if (row.logo != null) doc.logo = row.logo;
   if (row.totalfocushours != null) doc.totalFocusHours = row.totalfocushours;
   if (row.xp != null) doc.xp = row.xp;
+  doc.chatOpen = row.chatopen !== false;
   if (row.extra && typeof row.extra === "object")
     for (const k of Object.keys(row.extra)) if (!(k in doc)) doc[k] = row.extra[k];
   return doc;

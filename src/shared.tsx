@@ -458,6 +458,7 @@ export interface Fleet {
   logo?: string;
   totalFocusHours: number;
   xp: number;
+  chatOpen?: boolean;
   createdAt: any;
 }
 
