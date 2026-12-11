@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { motion } from "motion/react";
-import { Crown, Info, Link2, MonitorPlay, Timer, Users, X, Zap } from "lucide-react";
+import { Crown, Info, Link2, LogOut, MonitorPlay, Shield, Timer, Users, X, Zap } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useLanguage } from "../../context/LanguageContext";
 import { Room, UserData } from "../../shared";
@@ -17,23 +17,33 @@ export interface StationInfoPanelProps {
 const HOW_IT_WORKS = [
   {
     icon: Timer,
-    ar: "وقت التركيز: كل دقيقة تركيز حقيقية = +1 XP من السيرفر",
-    en: "Focus time: each real focus minute earns +1 XP from the server",
+    ar: "النقاط: كل دقيقة تركيز كاملة = +1 XP يمنحها السيرفر (لا تُحسب من جهازك). الدقائق الجزئية تُسوّى عند نهاية الجولة أو خروجك",
+    en: "XP: each completed focus minute earns +1 XP granted by the server (never counted on your device). Partial minutes settle when the round ends or you leave",
   },
   {
     icon: Users,
-    ar: "الحضور: نبض كل 20 ثانية — من غاب دقيقتين يُحذف كشبح",
-    en: "Presence: heartbeat every 20s — away for 2 minutes means ghosted out",
+    ar: "الحضور: جهازك يرسل نبضة كل 20 ثانية. إذا توقفت دقيقتين كاملتين (أغلقت الموقع أو انقطع النت) تُزال من الأعضاء تلقائيًا — هذا هو «الحذف الشبحي»",
+    en: "Presence: your device sends a heartbeat every 20s. If it stops for 2 full minutes (tab closed / connection lost) you are removed from members automatically — the “ghost” cleanup",
   },
   {
     icon: Zap,
-    ar: "نهاية التركيز تنتقل لاستراحة، ثم تعود المحطة جاهزة",
-    en: "When focus ends the station moves to break, then back to ready",
+    ar: "الجولة: القائد يبدأ التركيز والعدّاد ينقص عند الجميع. بنهايته تنتقل المحطة لاستراحة (بدون نقاط)، وبنهاية الاستراحة ترجع «جاهزة» والقائد يبدأ الجولة التالية. إذا غاب القائد يتولى الانتقال أول الأعضاء أبجديًا بعد ثوانٍ حتى لا تعلق المحطة",
+    en: "Rounds: the host starts focus and the countdown runs for everyone. At zero the station moves to break (no XP), then back to ready for the host to start the next round. If the host is gone, the first member alphabetically heals the transition after a few seconds",
+  },
+  {
+    icon: Shield,
+    ar: "إثبات الانتباه: أثناء التركيز (بعد أول 10 دقائق) تظهر نوافذ تأكيد عشوائية — رد خلال 60 ثانية، وإلا مهلة أخيرة 15 ثانية، وبعدها تُخرَج تلقائيًا ونقاطك المسجلة محفوظة",
+    en: "Attention checks: during focus (after the first 10 minutes) random confirmations appear — answer within 60s, or a final 15s grace, then you are exited with your earned XP kept",
   },
   {
     icon: MonitorPlay,
-    ar: "«أُشاهد حصة» توقف النقاط والإنذارات أثناء مشاهدة حصة خارجية",
-    en: "Watching-class mode pauses XP and alerts while you watch a lesson",
+    ar: "«أُشاهد حصة»: أثناء مشاهدة درس خارجي تتوقف نقاط التركيز وتنبيهات الانتباه عنك، وتبقى حاضرًا بالمحطة",
+    en: "Watching a lesson: focus XP and attention alerts pause for you while you watch an external lesson; you stay present in the station",
+  },
+  {
+    icon: LogOut,
+    ar: "الخروج: نقاطك الممنوحة تبقى بحسابك، واسمك يُزال من الأعضاء فورًا. والقائد: إذا غادر أو غاب، تنتقل القيادة تلقائيًا لأول نائب/عضو متبقٍّ",
+    en: "Leaving: earned XP stays in your account and your name is removed from members at once. Leadership: if the host leaves or vanishes, it passes automatically to the first remaining deputy/member",
   },
 ];
 
@@ -66,6 +76,8 @@ export default function StationInfoPanel({
     participantsData.find((p) => p.uid === room.creatorId)?.displayName ??
     (room as any).creatorName ??
     "—";
+  const leaderName =
+    participantsData.find((p) => p.uid === hostId)?.displayName ?? creatorName;
   const stationKind = room.isChallenge
     ? isAr
       ? "تحدي"
@@ -149,6 +161,20 @@ export default function StationInfoPanel({
               </p>
             </div>
           </section>
+
+          <div className="flex items-center gap-2 rounded-2xl border border-amber-400/20 bg-amber-400/5 px-3 py-2.5">
+            <Crown size={16} className="text-yellow-400 shrink-0" />
+            <span className="text-xs text-gray-300">
+              {isAr ? "القائد الحالي: " : "Current host: "}
+              <span className="font-black text-white">{leaderName}</span>
+              {hostId === currentUserId && (
+                <span className="text-amber-300 font-bold">
+                  {" "}
+                  ({isAr ? "أنت" : "you"})
+                </span>
+              )}
+            </span>
+          </div>
 
           {onCopyStationLink && (
             <button
