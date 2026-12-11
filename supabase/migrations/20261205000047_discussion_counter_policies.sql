@@ -60,7 +60,7 @@ BEGIN
     END IF;
 
     -- Non-owner interaction writes (reply/like counters from a stale
-    // client snapshot): counters may move, nothing else may.
+    -- client snapshot): counters may move, nothing else may.
     NEW.extra := OLD.extra;
     IF (to_jsonb(NEW) - 'repliescount' - 'likescount' - 'likedby' - 'updated_at')
        IS DISTINCT FROM (to_jsonb(OLD) - 'repliescount' - 'likescount' - 'likedby' - 'updated_at') THEN
