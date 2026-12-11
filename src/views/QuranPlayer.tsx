@@ -10,7 +10,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import {
-  Music,
+  BookOpen,
   X,
   Play,
   Pause,
@@ -453,7 +453,7 @@ export default function QuranPlayer() {
         )}
         title="القرآن الكريم"
       >
-        <Music
+        <BookOpen
           size={20}
           className={cn(
             !isOpen &&
@@ -551,7 +551,7 @@ export default function QuranPlayer() {
             {/* Header */}
             <div className="px-3 py-2.5 border-b border-white/5 flex items-center justify-between bg-space-dark/80 shrink-0">
               <div className="flex items-center gap-2">
-                <Music
+                <BookOpen
                   size={18}
                   className="text-indigo-400 drop-shadow-[0_0_10px_rgba(99,102,241,0.5)]"
                 />
