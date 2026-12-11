@@ -439,6 +439,23 @@ export default function DiscussionsView({
     }
   };
 
+  // Supabase timestamps arrive as epoch-ms numbers (or ISO strings for
+  // optimistic local writes), never Firestore Timestamp objects — the
+  // old .toDate()-only checks made everything fall back to "الآن".
+  const formatPubTime = (ts: any, dateOnly = false): string => {
+    const ms =
+      typeof ts?.toDate === "function"
+        ? ts.toDate().getTime()
+        : typeof ts === "number"
+          ? ts
+          : Date.parse(String(ts || ""));
+    if (!ms || Number.isNaN(ms)) return isAr ? "الآن" : "Now";
+    const d = new Date(ms);
+    return dateOnly
+      ? d.toLocaleDateString(isAr ? "ar-EG" : "en-US")
+      : d.toLocaleString(isAr ? "ar-EG" : "en-US");
+  };
+
   const filteredDiscussions = discussions.filter(
     (d) =>
       d.title.includes(searchQuery) ||
@@ -606,13 +623,7 @@ export default function DiscussionsView({
                       {selectedDiscussion.userName}
                     </p>
                     <p className="text-xs text-gray-400 font-mono">
-                      {selectedDiscussion.timestamp &&
-                      typeof (selectedDiscussion.timestamp as any).toDate ===
-                        "function"
-                        ? (selectedDiscussion.timestamp as any)
-                            .toDate()
-                            .toLocaleString(isAr ? "ar-EG" : "en-US")
-                        : (isAr ? "الآن" : "Now")}
+                      {formatPubTime(selectedDiscussion.timestamp)}
                     </p>
                   </div>
                 </div>
@@ -734,12 +745,7 @@ export default function DiscussionsView({
                       </div>
                       <div className={cn("flex items-center gap-3", isAr ? "flex-row" : "flex-row-reverse")}>
                         <span className="text-xs text-gray-500 font-mono">
-                          {reply.timestamp &&
-                          typeof (reply.timestamp as any).toDate === "function"
-                            ? (reply.timestamp as any)
-                                .toDate()
-                                .toLocaleString(isAr ? "ar-EG" : "en-US")
-                            : (isAr ? "الآن" : "Now")}
+                          {formatPubTime(reply.timestamp)}
                         </span>
                         {(user.role === "admin" ||
                           reply.userId === user.uid) && (
@@ -869,12 +875,7 @@ export default function DiscussionsView({
                           </span>
                         </div>
                         <p className="text-[10px] text-gray-500 font-mono">
-                          {disc.timestamp &&
-                          typeof (disc.timestamp as any).toDate === "function"
-                            ? (disc.timestamp as any)
-                                .toDate()
-                                .toLocaleDateString(isAr ? "ar-EG" : "en-US")
-                            : (isAr ? "الآن" : "Now")}
+                          {formatPubTime(disc.timestamp, true)}
                         </p>
                       </div>
                     </div>
