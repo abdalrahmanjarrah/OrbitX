@@ -177,17 +177,48 @@ export default function ProfileView({
     }
   };
 
+  // Upload gate: explicit type whitelist + size cap BEFORE reading the
+  // file (a huge file must never reach FileReader/canvas memory), and a
+  // decoded-pixel cap before drawing (decompression-bomb guard). The
+  // canvas re-encode to JPEG below strips any embedded payload.
+  const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+  const ALLOWED_IMAGE_TYPES = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "image/svg+xml",
+  ];
+  const validateImageFile = (file: File): boolean => {
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      showToast("الرجاء اختيار ملف صورة صالح.", "warning");
+      return false;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      showToast(
+        isAr ? "الصورة كبيرة جدًا (الحد الأقصى ٨ ميجا)." : "Image too large (8 MB max).",
+        "warning",
+      );
+      return false;
+    }
+    return true;
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      showToast("الرجاء اختيار ملف صورة صالح.", "warning");
-      return;
-    }
+    if (!validateImageFile(file)) return;
     const reader = new FileReader();
     reader.onload = (event) => {
       const img = new Image();
       img.onload = async () => {
+        if (img.naturalWidth * img.naturalHeight > 25_000_000) {
+          showToast(
+            isAr ? "أبعاد الصورة كبيرة جدًا." : "Image dimensions too large.",
+            "warning",
+          );
+          return;
+        }
         const canvas = document.createElement("canvas");
         const MAX_SIZE = 300;
         let width = img.width;
@@ -255,14 +286,18 @@ export default function ProfileView({
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      showToast("الرجاء اختيار ملف صورة صالح.", "warning");
-      return;
-    }
+    if (!validateImageFile(file)) return;
     const reader = new FileReader();
     reader.onload = (event) => {
       const img = new Image();
       img.onload = async () => {
+        if (img.naturalWidth * img.naturalHeight > 25_000_000) {
+          showToast(
+            isAr ? "أبعاد الصورة كبيرة جدًا." : "Image dimensions too large.",
+            "warning",
+          );
+          return;
+        }
         const canvas = document.createElement("canvas");
         const MAX_SIZE = 800;
         let width = img.width;
@@ -447,7 +482,7 @@ export default function ProfileView({
                   type="file"
                   ref={fileInputRef}
                   onChange={handleFileChange}
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
                   className="hidden"
                 />
                 <img
@@ -943,7 +978,7 @@ export default function ProfileView({
                     type="file"
                     ref={fileInputExhibitionRef}
                     onChange={handleExhibitionFileChange}
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"
                     className="hidden"
                   />
                 </>
