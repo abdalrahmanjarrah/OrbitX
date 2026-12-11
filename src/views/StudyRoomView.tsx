@@ -32,6 +32,7 @@ import { callRpc } from "../supabaseAdapter";
 import { serverTimestamp, deleteField } from "firebase/firestore";
 
 import StudyRoomHeader from "../components/study/StudyRoomHeader";
+import AmbientSounds from "../components/AmbientSounds";
 import StationInfoPanel from "../components/study/StationInfoPanel";
 import StudyRoomParticipants from "../components/study/StudyRoomParticipants";
 import StudyRoomChat from "../components/study/StudyRoomChat";
@@ -452,6 +453,10 @@ function StudyRoomContent({
         setStudyLink={setStudyLink}
         studyLinkRef={studyLinkRef}
       />
+
+      {/* Ambient sounds live only inside stations (unlike the global
+          Quran player) and stop when this view unmounts on exit. */}
+      <AmbientSounds />
 
       {/* Floating Pill Room Header */}
       <StudyRoomHeader
