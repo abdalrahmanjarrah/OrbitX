@@ -1027,11 +1027,20 @@ export default function ProfileView({
                         {deletingExhibitionId === ex.id ? (
                           <div className="flex gap-2">
                             <button
-                              onClick={(e) => {
+                              onClick={async (e) => {
                                 e.stopPropagation();
-                                deleteDoc(doc(db, "exhibitions", ex.id)).catch(
-                                  () => {},
-                                );
+                                try {
+                                  await deleteDoc(doc(db, "exhibitions", ex.id));
+                                  setExhibitions((prev) =>
+                                    prev.filter((item) => item.id !== ex.id),
+                                  );
+                                } catch (err) {
+                                  handleFirestoreError(
+                                    err,
+                                    OperationType.DELETE,
+                                    `exhibitions/${ex.id}`,
+                                  );
+                                }
                                 setDeletingExhibitionId(null);
                               }}
                               className="flex-1 py-1 bg-red-500 text-white rounded-lg text-[10px] font-bold"
@@ -1054,7 +1063,7 @@ export default function ProfileView({
                               e.stopPropagation();
                               setDeletingExhibitionId(ex.id);
                             }}
-                            className="absolute top-2 left-2 p-1.5 bg-red-500/80 hover:bg-red-500 rounded-full text-white backdrop-blur-md opacity-0 group-hover/ex:opacity-100 transition-all active:scale-95 -translate-y-2 group-hover/ex:translate-y-0"
+                            className="absolute top-2 left-2 p-1.5 bg-red-500/80 hover:bg-red-500 rounded-full text-white backdrop-blur-md opacity-70 lg:opacity-0 lg:group-hover/ex:opacity-100 focus:opacity-100 transition-all active:scale-95 lg:-translate-y-2 lg:group-hover/ex:translate-y-0"
                           >
                             <Trash2 size={12} />
                           </button>
