@@ -227,6 +227,7 @@ export default function LandingPage({
   // -------------------------------------------------------------
   const navLinks = [
     { label: isAr ? "الميزات" : "Features", href: "#features" },
+    { label: isAr ? "غرف الدراسة" : "Study rooms", href: "#study-rooms" },
     { label: isAr ? "كيف نعمل" : "How it works", href: "#how-it-works" },
     { label: isAr ? "درع الحماية" : "Protection", href: "#anti-cheat" },
     { label: isAr ? "الأسئلة" : "FAQ", href: "#faq" },
@@ -893,6 +894,73 @@ export default function LandingPage({
                 </div>
                 <h3 className="text-base font-black text-lx-text mb-2">{f.title}</h3>
                 <p className="text-sm text-lx-muted leading-relaxed">{f.desc}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* =============================================================
+          GROUP STUDY ROOMS (SEO/GEO target)
+         ============================================================= */}
+      <section id="study-rooms" className="py-16 md:py-24 px-6 relative z-10 bg-lx-bg-soft/65 border-t border-lx-border scroll-mt-20">
+        <div className="max-w-6xl mx-auto">
+          <SectionHead
+            kicker={isAr ? "غرف الدراسة الجماعية" : "Group study rooms"}
+            title={isAr ? "ادرس مع ناس حقيقيين —" : "Study live with real people —"}
+            highlight={isAr ? "لحظة بلحظة" : "moment by moment"}
+            sub={isAr
+              ? "مؤقتات التركيز الفردية تفشل لأن ما أحد حولك يلاحظ لما تتهرب. OrbitX يضعك بغرفة دراسة حية: رادار حضور يتحقق منك كل 20 ثانية، نوافذ إثبات انتباه عشوائية، ونقاط يمنحها السيرفر فقط عن دقائق تركيز متحقق منها."
+              : "Solo focus timers fail because nobody notices when you slip away. OrbitX puts you in a live study room: a presence radar checks in every 20 seconds, randomized attention checks interrupt drift, and the server grants XP only for verified focus minutes."}
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            {([
+              {
+                icon: Users,
+                titleAr: "حضور حي حقيقي",
+                titleEn: "Real live presence",
+                descAr: "محطات عامة وخاصة برمز دعوة — أسماء الأعضاء وأفاتاراتهم تتحرك معك بالمدار، وتشوف مين داخل ومين غادر لحظيًا.",
+                descEn: "Public stations and private invite-code rooms — members' names and avatars orbit with you, and you see instantly who joined or left.",
+              },
+              {
+                icon: Zap,
+                titleAr: "الغياب يكلّفك نقاطًا",
+                titleEn: "Going away costs XP",
+                descAr: "إذا بدّلت تبويب أو اختفيت أثناء الجولة، نقاطك تتسرب دقيقة بعد دقيقة وتصل رسالة إنذار للمحادثة — كأن المجموعة كلها شايفتك.",
+                descEn: "Switch tabs or vanish mid-round and your XP leaks minute by minute while a warning lands in chat — as if the whole crew saw you slip.",
+              },
+              {
+                icon: Swords,
+                titleAr: "تحدَّ أصدقاءك",
+                titleEn: "Challenge your friends",
+                descAr: "نزالات تركيز 1 ضد 1 بتقدّم لحظي، وأساطيل (فرق حتى 10 أعضاء) بنقاط جماعية ومحادثة خاصة.",
+                descEn: "1v1 focus duels with live progress, and fleets (teams up to 10) with shared XP and their own chat.",
+              },
+              {
+                icon: Volume2,
+                titleAr: "صوت يساعدك تركز",
+                titleEn: "Sound that helps you focus",
+                descAr: "مشغل قرآن كريم بأكثر من 13 قارئًا، وأصوات طبيعية (مطر، بحر، نار، رعد، رياح) — من نفس الجلسة وبدون إعلانات.",
+                descEn: "A Quran player with 13+ reciters and ambient nature sounds (rain, sea, fire, thunder, wind) — inside the same session, ad-free.",
+              },
+            ] as const).map((c, i) => (
+              <motion.div
+                key={c.titleAr}
+                initial={{ opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-60px" }}
+                transition={{ duration: 0.55, delay: i * 0.06 }}
+                className="group lx-card lx-card-hover rounded-3xl p-6"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-lx-border flex items-center justify-center text-lx-brand mb-5">
+                  <c.icon className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-black text-lx-text mb-2">
+                  {isAr ? c.titleAr : c.titleEn}
+                </h3>
+                <p className="text-sm text-lx-muted leading-relaxed">
+                  {isAr ? c.descAr : c.descEn}
+                </p>
               </motion.div>
             ))}
           </div>
