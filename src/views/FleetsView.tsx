@@ -487,6 +487,19 @@ export default function FleetsView({
     } catch (e) {}
   };
 
+  const handleDeleteFleetMessage = async (messageId: string) => {
+    if (!activeFleet) return;
+    const res: any = await callRpc("delete_fleet_message", {
+      p_fleet_id: activeFleet.id,
+      p_message_id: messageId,
+    }).catch(() => null);
+    if (res?.success && res.data?.success) {
+      setFleetChat((prev) => prev.filter((m) => m.id !== messageId));
+    } else {
+      showToast(isAr ? "تعذّر حذف الرسالة." : "Couldn't delete the message.", "error");
+    }
+  };
+
   const handleToggleFleetChat = async () => {
     if (!activeFleet) return;
     const nextOpen = !(activeFleet.chatOpen !== false);
@@ -1153,6 +1166,19 @@ export default function FleetsView({
                   >
                     {msg.text}
                   </div>
+                  {(msg.userId === user.uid ||
+                    activeFleet.ownerId === user.uid ||
+                    activeFleet.coAdmins?.includes(user.uid) ||
+                    user.role === "admin") && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteFleetMessage(msg.id)}
+                      title={isAr ? "حذف الرسالة" : "Delete message"}
+                      className="self-end opacity-50 hover:opacity-100 text-gray-500 hover:text-red-400 transition-all p-1"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
