@@ -32,8 +32,10 @@ export function detectGraphicsTier(): GraphicsTier {
     // ≤2 threads only: ordinary 4-thread desktops run the galaxy fine
     // and must not be stuck behind the manual-launch gate.
     const weakCore = (navigator.hardwareConcurrency || 8) <= 2;
+    // deviceMemory is a coarse, fluctuating bucket (4 or 8 on the same
+    // desktop across loads) — only truly tiny values gate to lite.
     const lowMemory =
-      typeof nav.deviceMemory === "number" && nav.deviceMemory <= 4;
+      typeof nav.deviceMemory === "number" && nav.deviceMemory <= 2;
     const mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
     cachedTier = weakCore || lowMemory || mobile || saveData ? "lite" : "full";
