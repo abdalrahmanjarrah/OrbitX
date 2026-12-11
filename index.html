@@ -29,6 +29,86 @@
     <meta name="twitter:image" content="/og.png" />
 
     <link rel="icon" type="image/png" href="./favicon.png" />
+
+    <!-- Structured data (GEO): identity + FAQ mirroring the landing page -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://orbitx.study/#org",
+          "name": "OrbitX",
+          "url": "https://orbitx.study/",
+          "logo": "https://orbitx.study/favicon.png"
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://orbitx.study/#site",
+          "name": "OrbitX",
+          "url": "https://orbitx.study/",
+          "inLanguage": ["ar", "en"],
+          "publisher": { "@id": "https://orbitx.study/#org" }
+        },
+        {
+          "@type": "WebApplication",
+          "name": "OrbitX — حلبة التركيز المجرية",
+          "url": "https://orbitx.study/",
+          "applicationCategory": "ProductivityApplication",
+          "operatingSystem": "Web",
+          "description": "OrbitX منصة فضائية لتركيز الدراسة: محطات تركيز جماعية، نزالات بين الأصدقاء، أساطيل، تصنيف مجري، ومشغّل قرآن — ادرس وحوّل كل دقيقة إلى XP.",
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+          "publisher": { "@id": "https://orbitx.study/#org" }
+        },
+        {
+          "@type": "FAQPage",
+          "inLanguage": "ar",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "هل يجب أن أبقى أمام الشاشة طوال الجلسة؟",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "نعم — وهذا جوهر النظام. رادار الحضور يتحقق من وجودك، وأثناء غيابك عن الشاشة داخل جولة شغّالة يبدأ تسريب 1 XP لكل دقيقة. الخروج من المحطة مجاني، لكن دقائق الغياب لا تُحتسب."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "كيف أتقدم في المستويات والشارات؟",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "كل دقيقة تركيز تجلب لك XP. النظام فيه 100 مستوى و6 رتب من «متدرب فضائي» حتى «أسطورة OrbitX»، وأول ترقية تحتاج 500 XP. الشارات تُمنح عند إنجازات محددة مثل الفوز بنزال أو الوصول لـ 1000 XP."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "هل التطبيق متوفر بالعربية والإنجليزية؟",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "نعم، واجهة التطبيق ثنائية اللغة بالكامل مع تبديل فوري من زر اللغة أعلى الصفحة ودعم RTL وLTR. ملاحظة صريحة: مشهد المجرة التفاعلي في أعلى الصفحة مأخوذ من مكتبة خارجية ويدعم عدة لغات لكن ليس العربية حالياً؛ بقية الصفحة والتطبيق تتبعان لغتك المختارة."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "هل توجد إعلانات داخل المنصة؟",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "لا. بيئة التركيز خالية تماماً من الإعلانات والمشتتات. تركيزك هو الوقود الوحيد الذي يهمنا."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "هل يعمل OrbitX على الموبايل؟",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "نعم، التطبيق متجاوب بالكامل وهو PWA — يمكنك تثبيته على شاشتك الرئيسية والعمل منه كتطبيق أصلي."
+              }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
   </head>
   <body>
     <div id="root"></div>
