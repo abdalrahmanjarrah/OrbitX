@@ -37,8 +37,8 @@ const HOW_IT_WORKS = [
   },
   {
     icon: MonitorPlay,
-    ar: "«أُشاهد حصة»: أثناء مشاهدة درس خارجي تتوقف نقاط التركيز وتنبيهات الانتباه عنك، وتبقى حاضرًا بالمحطة",
-    en: "Watching a lesson: focus XP and attention alerts pause for you while you watch an external lesson; you stay present in the station",
+    ar: "«أُشاهد حصة»: نقاط تركيزك تستمر، والتبديل لتبويب الدرس ما يُحسب تشتتًا (لا خصم نقاط ولا تحذير). بنزالات أخرى تُحجز دقائقك حتى ترد على رمز النبض. نوافذ إثبات الانتباه قد تظهر كالمعتاد",
+    en: "Watching a lesson: your focus XP keeps flowing and switching to the lesson tab isn't treated as distraction (no XP drain, no warning). Minutes in other duels are held until you answer a pulse code. Attention checks may still appear as usual",
   },
   {
     icon: LogOut,
