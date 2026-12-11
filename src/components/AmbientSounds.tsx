@@ -6,58 +6,29 @@ import {
   Flame,
   Pause,
   Play,
+  RotateCcw,
+  Upload,
   Volume2,
   Waves,
   Wind,
   X,
 } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
+import { showToast } from "../lib/cosmicUI";
 
-// Ambient focus sounds (rain / sea / fire / thunder / wind), generated
-// procedurally with WebAudio filtered noise — no external audio files
-// to host, license, or break. Each sound is a small node graph the
-// mixer toggles independently under one master volume.
-
-type StopFn = () => void;
+// Ambient focus sounds: real field recordings (Wikimedia Commons,
+// streamed loops) each with a play toggle, plus per-sound custom
+// uploads — your own recording survives reloads up to the browser
+// storage limit (data URL ≤ 4 MB), bigger files play for this
+// session only via object URL.
 
 interface SoundDef {
   id: string;
   ar: string;
   en: string;
   Icon: typeof CloudRain;
-  build: (ctx: AudioContext, out: GainNode) => StopFn;
+  src: string;
 }
-
-let cachedWhite: AudioBuffer | null = null;
-let cachedBrown: AudioBuffer | null = null;
-
-const noiseBuffer = (ctx: AudioContext, brown: boolean): AudioBuffer => {
-  const cached = brown ? cachedBrown : cachedWhite;
-  if (cached && cached.sampleRate === ctx.sampleRate) return cached;
-  const len = ctx.sampleRate * 2;
-  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  let last = 0;
-  for (let i = 0; i < len; i++) {
-    const w = Math.random() * 2 - 1;
-    if (brown) {
-      last = (last + 0.02 * w) / 1.02;
-      d[i] = last * 3.5;
-    } else {
-      d[i] = w;
-    }
-  }
-  if (brown) cachedBrown = buf;
-  else cachedWhite = buf;
-  return buf;
-};
-
-const loopSource = (ctx: AudioContext, buf: AudioBuffer) => {
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  src.loop = true;
-  return src;
-};
 
 const SOUNDS: SoundDef[] = [
   {
@@ -65,215 +36,168 @@ const SOUNDS: SoundDef[] = [
     ar: "مطر",
     en: "Rain",
     Icon: CloudRain,
-    build: (ctx, out) => {
-      const src = loopSource(ctx, noiseBuffer(ctx, false));
-      const hp = ctx.createBiquadFilter();
-      hp.type = "highpass";
-      hp.frequency.value = 500;
-      const lp = ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 2400;
-      const g = ctx.createGain();
-      g.gain.value = 0.5;
-      src.connect(hp).connect(lp).connect(g).connect(out);
-      src.start();
-      return () => {
-        src.stop();
-        src.disconnect();
-      };
-    },
+    src: "https://upload.wikimedia.org/wikipedia/commons/4/41/Rain_against_the_window.ogg",
   },
   {
     id: "sea",
     ar: "بحر",
     en: "Sea",
     Icon: Waves,
-    build: (ctx, out) => {
-      const src = loopSource(ctx, noiseBuffer(ctx, false));
-      const lp = ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 450;
-      const swell = ctx.createGain();
-      swell.gain.value = 0.55;
-      const lfo = ctx.createOscillator();
-      lfo.frequency.value = 0.08;
-      const lfoGain = ctx.createGain();
-      lfoGain.gain.value = 0.3;
-      lfo.connect(lfoGain).connect(swell.gain);
-      src.connect(lp).connect(swell).connect(out);
-      src.start();
-      lfo.start();
-      return () => {
-        src.stop();
-        lfo.stop();
-        src.disconnect();
-        lfo.disconnect();
-      };
-    },
+    src: "https://upload.wikimedia.org/wikipedia/commons/8/84/Sea_waves.wav",
   },
   {
     id: "fire",
     ar: "نار",
     en: "Fireplace",
     Icon: Flame,
-    build: (ctx, out) => {
-      const brown = loopSource(ctx, noiseBuffer(ctx, true));
-      const lp = ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 280;
-      const g = ctx.createGain();
-      g.gain.value = 0.8;
-      brown.connect(lp).connect(g).connect(out);
-      brown.start();
-
-      const white = noiseBuffer(ctx, false);
-      let alive = true;
-      let timer: number | undefined;
-      const crackle = () => {
-        if (!alive) return;
-        const burst = ctx.createBufferSource();
-        burst.buffer = white;
-        const bp = ctx.createBiquadFilter();
-        bp.type = "bandpass";
-        bp.frequency.value = 1200 + Math.random() * 2300;
-        bp.Q.value = 1.2;
-        const env = ctx.createGain();
-        const t = ctx.currentTime;
-        const peak = 0.15 + Math.random() * 0.4;
-        env.gain.setValueAtTime(peak, t);
-        env.gain.exponentialRampToValueAtTime(0.001, t + 0.03 + Math.random() * 0.05);
-        burst.connect(bp).connect(env).connect(out);
-        burst.start(t, Math.random() * 1.5, 0.12);
-        timer = window.setTimeout(crackle, 60 + Math.random() * 280);
-      };
-      timer = window.setTimeout(crackle, 120);
-      return () => {
-        alive = false;
-        window.clearTimeout(timer);
-        brown.stop();
-        brown.disconnect();
-      };
-    },
+    src: "https://upload.wikimedia.org/wikipedia/commons/8/80/Bones_breaking_wood_fire_ice_crackling.ogg",
   },
   {
     id: "thunder",
     ar: "رعد",
     en: "Thunderstorm",
     Icon: CloudLightning,
-    build: (ctx, out) => {
-      const src = loopSource(ctx, noiseBuffer(ctx, true));
-      const lp = ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 110;
-      const g = ctx.createGain();
-      g.gain.value = 0;
-      src.connect(lp).connect(g).connect(out);
-      src.start();
-
-      let alive = true;
-      let timer: number | undefined;
-      const rumble = () => {
-        if (!alive) return;
-        const t = ctx.currentTime;
-        const peak = 0.5 + Math.random() * 0.45;
-        g.gain.cancelScheduledValues(t);
-        g.gain.setValueAtTime(0.12, t);
-        g.gain.linearRampToValueAtTime(peak, t + 1.2);
-        g.gain.exponentialRampToValueAtTime(0.15, t + 3.5);
-        g.gain.linearRampToValueAtTime(0, t + 7);
-        timer = window.setTimeout(rumble, 9000 + Math.random() * 17000);
-      };
-      timer = window.setTimeout(rumble, 1500);
-      return () => {
-        alive = false;
-        window.clearTimeout(timer);
-        src.stop();
-        src.disconnect();
-      };
-    },
+    src: "https://upload.wikimedia.org/wikipedia/commons/2/27/Uetersen_Regen_und_Gewitter_01.ogg",
   },
   {
     id: "wind",
     ar: "رياح",
     en: "Wind",
     Icon: Wind,
-    build: (ctx, out) => {
-      const src = loopSource(ctx, noiseBuffer(ctx, false));
-      const bp = ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.value = 650;
-      bp.Q.value = 0.7;
-      const g = ctx.createGain();
-      g.gain.value = 0.55;
-      const lfo = ctx.createOscillator();
-      lfo.frequency.value = 0.05;
-      const lfoGain = ctx.createGain();
-      lfoGain.gain.value = 280;
-      lfo.connect(lfoGain).connect(bp.frequency);
-      src.connect(bp).connect(g).connect(out);
-      src.start();
-      lfo.start();
-      return () => {
-        src.stop();
-        lfo.stop();
-        src.disconnect();
-        lfo.disconnect();
-      };
-    },
+    src: "https://upload.wikimedia.org/wikipedia/commons/0/0e/Gentle_breeze_and_birds_singing.ogg",
   },
 ];
+
+const CUSTOM_KEY_PREFIX = "orbitx-ambient-custom-";
+const CUSTOM_PERSIST_MAX_BYTES = 4 * 1024 * 1024;
+
+const loadCustomSrc = (id: string): string | null => {
+  try {
+    return localStorage.getItem(CUSTOM_KEY_PREFIX + id);
+  } catch {
+    return null;
+  }
+};
 
 export default function AmbientSounds() {
   const { isAr } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [activeIds, setActiveIds] = useState<string[]>([]);
   const [volume, setVolume] = useState(0.8);
-  const ctxRef = useRef<AudioContext | null>(null);
-  const masterRef = useRef<GainNode | null>(null);
-  const stopsRef = useRef<Map<string, StopFn>>(new Map());
-
-  const ensureCtx = (): AudioContext | null => {
-    if (!ctxRef.current) {
-      const AC =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return null;
-      ctxRef.current = new AC();
-      const master = ctxRef.current.createGain();
-      master.gain.value = volume;
-      master.connect(ctxRef.current.destination);
-      masterRef.current = master;
+  const [customSrcs, setCustomSrcs] = useState<Record<string, string>>(() => {
+    const out: Record<string, string> = {};
+    for (const s of SOUNDS) {
+      const saved = loadCustomSrc(s.id);
+      if (saved) out[s.id] = saved;
     }
-    if (ctxRef.current.state === "suspended") void ctxRef.current.resume();
-    return ctxRef.current;
-  };
+    return out;
+  });
+  const audioRefs = useRef<Map<string, HTMLAudioElement>>(new Map());
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingSoundRef = useRef<string | null>(null);
+
+  const effectiveSrc = (def: SoundDef) => customSrcs[def.id] || def.src;
 
   useEffect(() => {
-    masterRef.current?.gain.setTargetAtTime(volume, ctxRef.current?.currentTime ?? 0, 0.05);
+    audioRefs.current.forEach((el) => {
+      el.volume = volume;
+    });
   }, [volume]);
 
   useEffect(() => {
-    const stops = stopsRef.current;
+    const audios = audioRefs.current;
     return () => {
-      stops.forEach((stop) => stop());
-      stops.clear();
-      void ctxRef.current?.close().catch(() => {});
+      audios.forEach((el) => {
+        el.pause();
+        el.removeAttribute("src");
+        el.load();
+      });
     };
   }, []);
 
-  const toggleSound = (def: SoundDef) => {
-    const stops = stopsRef.current;
-    if (stops.has(def.id)) {
-      stops.get(def.id)?.();
-      stops.delete(def.id);
+  const toggleSound = async (def: SoundDef) => {
+    const el = audioRefs.current.get(def.id);
+    if (!el) return;
+    if (activeIds.includes(def.id)) {
+      el.pause();
       setActiveIds((prev) => prev.filter((id) => id !== def.id));
       return;
     }
-    const ctx = ensureCtx();
-    if (!ctx || !masterRef.current) return;
-    const stop = def.build(ctx, masterRef.current);
-    stops.set(def.id, stop);
-    setActiveIds((prev) => [...prev, def.id]);
+    const src = effectiveSrc(def);
+    if (el.dataset.src !== src) {
+      el.src = src;
+      el.dataset.src = src;
+    }
+    el.volume = volume;
+    try {
+      await el.play();
+      setActiveIds((prev) => [...prev, def.id]);
+    } catch {
+      showToast(isAr ? "تعذّر تشغيل الصوت." : "Couldn't play the sound.", "error");
+    }
+  };
+
+  const handleCustomFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const soundId = pendingSoundRef.current;
+    e.target.value = "";
+    if (!file || !soundId) return;
+    if (!file.type.startsWith("audio/")) {
+      showToast(isAr ? "الرجاء اختيار ملف صوتي." : "Please choose an audio file.", "warning");
+      return;
+    }
+    const applySrc = (src: string) => {
+      setCustomSrcs((prev) => ({ ...prev, [soundId]: src }));
+      const el = audioRefs.current.get(soundId);
+      if (el && activeIds.includes(soundId)) {
+        el.src = src;
+        el.dataset.src = src;
+        void el.play().catch(() => {});
+      }
+    };
+    if (file.size <= CUSTOM_PERSIST_MAX_BYTES) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        try {
+          localStorage.setItem(CUSTOM_KEY_PREFIX + soundId, dataUrl);
+        } catch {
+          // Storage full/blocked: still usable this session via the map.
+        }
+        applySrc(dataUrl);
+      };
+      reader.readAsDataURL(file);
+    } else {
+      applySrc(URL.createObjectURL(file));
+      showToast(
+        isAr
+          ? "الملف كبير — سيعمل هذه الجلسة فقط ولن يُحفظ."
+          : "Large file — plays this session only, won't be saved.",
+        "info",
+      );
+    }
+  };
+
+  const resetCustom = (def: SoundDef) => {
+    try {
+      localStorage.removeItem(CUSTOM_KEY_PREFIX + def.id);
+    } catch {}
+    setCustomSrcs((prev) => {
+      const next = { ...prev };
+      delete next[def.id];
+      return next;
+    });
+    const el = audioRefs.current.get(def.id);
+    if (el && activeIds.includes(def.id)) {
+      el.src = def.src;
+      el.dataset.src = def.src;
+      void el.play().catch(() => {});
+    }
+  };
+
+  const pickCustom = (id: string) => {
+    pendingSoundRef.current = id;
+    fileInputRef.current?.click();
   };
 
   const anyActive = activeIds.length > 0;
@@ -301,6 +225,28 @@ export default function AmbientSounds() {
           <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-teal-400 animate-[pulse_1.5s_ease-in-out_infinite] shadow-[0_0_8px_rgba(45,212,191,0.8)] border-2 border-[#0a0b16]" />
         )}
       </button>
+
+      {/* Hidden loop players, one per sound */}
+      {SOUNDS.map((def) => (
+        <audio
+          key={def.id}
+          ref={(el) => {
+            if (el) audioRefs.current.set(def.id, el);
+            else audioRefs.current.delete(def.id);
+          }}
+          loop
+          preload="none"
+        />
+      ))}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="audio/*"
+        className="hidden"
+        onChange={handleCustomFile}
+        aria-hidden="true"
+        tabIndex={-1}
+      />
 
       <AnimatePresence>
         {isOpen && (
@@ -332,6 +278,7 @@ export default function AmbientSounds() {
             <div className="p-3 space-y-1.5">
               {SOUNDS.map((def) => {
                 const active = activeIds.includes(def.id);
+                const hasCustom = !!customSrcs[def.id];
                 return (
                   <div
                     key={def.id}
@@ -345,27 +292,54 @@ export default function AmbientSounds() {
                     <span className="flex items-center gap-2 text-sm font-bold text-gray-200">
                       <def.Icon size={16} className={active ? "text-teal-300" : "text-gray-400"} />
                       {isAr ? def.ar : def.en}
+                      {hasCustom && (
+                        <span className="text-[9px] font-black bg-teal-500/20 text-teal-300 border border-teal-400/30 rounded-full px-1.5 py-0.5">
+                          {isAr ? "صوتك" : "Yours"}
+                        </span>
+                      )}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => toggleSound(def)}
-                      aria-label={active ? (isAr ? "إيقاف" : "Stop") : isAr ? "تشغيل" : "Play"}
-                      aria-pressed={active}
-                      className={
-                        "w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-95 shrink-0 " +
-                        (active
-                          ? "bg-teal-500 text-white shadow-lg shadow-teal-500/30"
-                          : "bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10")
-                      }
-                    >
-                      {active ? <Pause size={15} /> : <Play size={15} className="ml-0.5 rtl:mr-0.5" />}
-                    </button>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      {hasCustom && (
+                        <button
+                          type="button"
+                          onClick={() => resetCustom(def)}
+                          title={isAr ? "استرجاع الصوت الافتراضي" : "Restore default sound"}
+                          aria-label={isAr ? "استرجاع الصوت الافتراضي" : "Restore default sound"}
+                          className="w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white hover:bg-white/10 border border-white/10 transition-all active:scale-95"
+                        >
+                          <RotateCcw size={14} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => pickCustom(def.id)}
+                        title={isAr ? "اختر ملفك الصوتي لهذا الصوت" : "Choose your own file for this sound"}
+                        aria-label={isAr ? "اختر ملفك الصوتي" : "Choose your audio file"}
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-teal-300 hover:bg-teal-400/10 border border-white/10 transition-all active:scale-95"
+                      >
+                        <Upload size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleSound(def)}
+                        aria-label={active ? (isAr ? "إيقاف" : "Stop") : isAr ? "تشغيل" : "Play"}
+                        aria-pressed={active}
+                        className={
+                          "w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-95 shrink-0 " +
+                          (active
+                            ? "bg-teal-500 text-white shadow-lg shadow-teal-500/30"
+                            : "bg-white/5 text-gray-300 hover:bg-white/10 border border-white/10")
+                        }
+                      >
+                        {active ? <Pause size={15} /> : <Play size={15} className="ml-0.5 rtl:mr-0.5" />}
+                      </button>
+                    </span>
                   </div>
                 );
               })}
             </div>
 
-            <div className="px-4 pb-3 pt-1 flex items-center gap-3">
+            <div className="px-4 pb-1 pt-1 flex items-center gap-3">
               <Volume2 size={16} className="text-gray-500 shrink-0" />
               <input
                 type="range"
@@ -378,6 +352,11 @@ export default function AmbientSounds() {
                 aria-label={isAr ? "مستوى الصوت" : "Volume"}
               />
             </div>
+            <p className="px-4 pb-3 pt-1 text-[9px] text-gray-600">
+              {isAr
+                ? "التسجيلات الافتراضية من Wikimedia Commons — أو ارفع ملفك الصوتي بنفسك من زر الرفع."
+                : "Default recordings from Wikimedia Commons — or upload your own file with the upload button."}
+            </p>
           </motion.div>
         )}
       </AnimatePresence>
