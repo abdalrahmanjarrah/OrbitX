@@ -390,7 +390,9 @@ const appUpdatesRowToDoc = (row: any): any => {
 const globalNotifDocToRow = (doc: any): any => ({
   id: doc.id,
   title: doc.title ?? null,
-  content: doc.content ?? null,
+  // Announcements are written with `text` (AdminView broadcast) while
+  // the table column is `content` — accept both so the text survives.
+  content: doc.content ?? doc.text ?? null,
   timestamp: toMs(doc.timestamp) ?? 0,
   extra: {},
 });
@@ -398,6 +400,7 @@ const globalNotifRowToDoc = (row: any): any => ({
   id: row.id,
   title: row.title ?? "",
   content: row.content ?? "",
+  text: row.content ?? "",
   timestamp: row.timestamp ?? 0,
 });
 
