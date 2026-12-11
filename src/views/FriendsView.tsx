@@ -293,7 +293,9 @@ export const FriendsView: React.FC<FriendsViewProps> = ({ user, onSelectUser }) 
         </div>
         <div className="truncate text-xs text-gray-400">
           {online
-            ? profile.currentActivity || (isAr ? "متصل الآن" : "Online now")
+            ? isAr
+              ? "متصل الآن"
+              : "Online now"
             : isAr
               ? "غير متصل"
               : "Offline"}
