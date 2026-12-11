@@ -546,10 +546,10 @@ export default function QuranPlayer() {
             initial={{ opacity: 0, scale: 0.9, x: -20 }}
             animate={{ opacity: 1, scale: 1, x: 0 }}
             exit={{ opacity: 0, scale: 0.9, x: -20 }}
-            className="fixed bottom-[130px] ltr:left-6 rtl:right-6 z-50 w-80 max-w-[calc(100vw-2rem)] bg-gradient-to-br from-[#0c0c16]/95 to-[#050510]/95 border border-white/10 rounded-2xl overflow-hidden backdrop-blur-xl shadow-2xl shadow-indigo-900/40"
+            className="fixed bottom-[130px] ltr:left-6 rtl:right-6 z-50 w-72 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-150px)] overflow-y-auto custom-scrollbar bg-gradient-to-br from-[#0c0c16]/95 to-[#050510]/95 border border-white/10 rounded-2xl backdrop-blur-xl shadow-2xl shadow-indigo-900/40"
           >
             {/* Header */}
-            <div className="p-4 border-b border-white/5 flex items-center justify-between bg-space-dark/80 shrink-0">
+            <div className="px-3 py-2.5 border-b border-white/5 flex items-center justify-between bg-space-dark/80 shrink-0">
               <div className="flex items-center gap-2">
                 <Music
                   size={18}
@@ -567,7 +567,7 @@ export default function QuranPlayer() {
               </button>
             </div>
 
-            <div className="p-4 space-y-4">
+            <div className="p-3 space-y-3">
               <div className="space-y-2">
                 <div>
                   <button
@@ -576,7 +576,7 @@ export default function QuranPlayer() {
                       setReciterMenuOpen((open) => !open);
                       setSurahMenuOpen(false);
                     }}
-                    className="w-full bg-space-dark shadow-lg shadow-indigo-900/10 border border-white/10 rounded-xl px-4 py-2.5 text-right text-sm flex items-center justify-between gap-2 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 text-gray-200"
+                    className="w-full bg-space-dark shadow-lg shadow-indigo-900/10 border border-white/10 rounded-xl px-3 py-2 text-right text-sm flex items-center justify-between gap-2 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 text-gray-200"
                     aria-haspopup="listbox"
                     aria-expanded={reciterMenuOpen}
                   >
@@ -622,7 +622,7 @@ export default function QuranPlayer() {
                       setSurahMenuOpen((open) => !open);
                       setReciterMenuOpen(false);
                     }}
-                    className="w-full bg-space-dark shadow-lg shadow-indigo-900/10 border border-white/10 rounded-xl px-4 py-2.5 text-right text-sm flex items-center justify-between gap-2 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 text-gray-200"
+                    className="w-full bg-space-dark shadow-lg shadow-indigo-900/10 border border-white/10 rounded-xl px-3 py-2 text-right text-sm flex items-center justify-between gap-2 focus:outline-none focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/50 text-gray-200"
                     aria-haspopup="listbox"
                     aria-expanded={surahMenuOpen}
                   >
@@ -664,7 +664,7 @@ export default function QuranPlayer() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-center gap-6 py-4 bg-white/[0.02] rounded-2xl border border-white/5">
+              <div className="flex items-center justify-center gap-5 py-2.5 bg-white/[0.02] rounded-2xl border border-white/5">
                 <SkipBack
                   size={20}
                   className="text-gray-400 cursor-pointer hover:text-white transition-colors"
@@ -672,7 +672,7 @@ export default function QuranPlayer() {
                 />
                 <button
                   onClick={togglePlay}
-                  className="w-14 h-14 rounded-full bg-indigo-500 flex items-center justify-center cursor-pointer hover:bg-indigo-600 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-indigo-500/30"
+                  className="w-11 h-11 rounded-full bg-indigo-500 flex items-center justify-center cursor-pointer hover:bg-indigo-600 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-indigo-500/30"
                 >
                   {isPlaying ? (
                     <Pause size={24} fill="white" />
