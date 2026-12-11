@@ -592,7 +592,7 @@ export default function QuranPlayer() {
                   {reciterMenuOpen && (
                     <div
                       role="listbox"
-                      className="mt-2 max-h-56 overflow-y-auto custom-scrollbar rounded-xl border border-white/10 bg-space-dark py-1 shadow-2xl"
+                      className="mt-2 max-h-36 overflow-y-auto custom-scrollbar rounded-xl border border-white/10 bg-space-dark py-1 shadow-2xl"
                     >
                       {RECITERS.map((r, i) => (
                         <button
@@ -602,7 +602,7 @@ export default function QuranPlayer() {
                           aria-selected={i === reciterIndex}
                           onClick={() => handleReciterChange(i)}
                           className={cn(
-                            "w-full text-right px-4 py-2.5 text-sm hover:bg-white/5 transition-colors",
+                            "w-full text-right px-3 py-1.5 text-xs hover:bg-white/5 transition-colors",
                             i === reciterIndex
                               ? "text-indigo-300 font-bold"
                               : "text-gray-200",
@@ -640,7 +640,7 @@ export default function QuranPlayer() {
                   {surahMenuOpen && (
                     <div
                       role="listbox"
-                      className="mt-2 max-h-56 overflow-y-auto custom-scrollbar rounded-xl border border-white/10 bg-space-dark py-1 shadow-2xl"
+                      className="mt-2 max-h-36 overflow-y-auto custom-scrollbar rounded-xl border border-white/10 bg-space-dark py-1 shadow-2xl"
                     >
                       {SURAHS.map((s, i) => (
                         <button
@@ -650,7 +650,7 @@ export default function QuranPlayer() {
                           aria-selected={i === surahIndex}
                           onClick={() => handleSurahChange(i)}
                           className={cn(
-                            "w-full text-right px-4 py-2.5 text-sm hover:bg-white/5 transition-colors",
+                            "w-full text-right px-3 py-1.5 text-xs hover:bg-white/5 transition-colors",
                             i === surahIndex
                               ? "text-indigo-300 font-bold"
                               : "text-gray-200",
