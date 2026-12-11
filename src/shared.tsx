@@ -397,6 +397,20 @@ export const RECITERS = [
   { name: "ياسر الدوسري", server: "https://server11.mp3quran.net/yasser/" },
   { name: "ناصر القطامي", server: "https://server6.mp3quran.net/qtm/" },
   { name: "إدريس أبكر", server: "https://server6.mp3quran.net/abkr/" },
+  {
+    name: "محمد صديق المنشاوي",
+    server: "https://cdn.mp3quran.net/audio/muhammad-minshawi/r1/",
+  },
+  {
+    name: "محمود خليل الحصري",
+    server: "https://cdn.mp3quran.net/audio/mahmoud-husary/r1/",
+  },
+  { name: "علي جابر", server: "https://cdn.mp3quran.net/audio/ali-jaber/r1/" },
+  {
+    name: "محمد أيوب",
+    server: "https://cdn.mp3quran.net/audio/muhammad-ayyub/r1/",
+  },
+  { name: "إسلام صبحي", server: "https://cdn.mp3quran.net/audio/islam-sobhi/r1/" },
 ];
 
 // --- Types ---
