@@ -1134,10 +1134,14 @@ export default function LandingPage({
           />
           <div className="space-y-3">
             {faqs.map((item, i) => (
-              <details
+              <motion.div
                 key={i}
-                className="group lx-card rounded-2xl overflow-hidden"
+                initial={{ opacity: 0, x: isAr ? 80 : -80 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, margin: "-40px" }}
+                transition={{ duration: 0.55, delay: i * 0.08 }}
               >
+                <details className="group lx-card rounded-2xl overflow-hidden">
                 <summary className="flex items-center justify-between gap-4 cursor-pointer list-none p-5 md:p-6 text-sm md:text-base font-bold text-lx-text hover:bg-white/[0.03] transition-colors">
                   {item.q}
                   <span aria-hidden="true" className="text-lx-brand shrink-0 transition-transform group-open:rotate-45">+</span>
@@ -1145,7 +1149,8 @@ export default function LandingPage({
                 <p className="px-5 md:px-6 pb-5 md:pb-6 text-sm text-lx-muted leading-relaxed">
                   {item.a}
                 </p>
-              </details>
+                </details>
+              </motion.div>
             ))}
           </div>
         </div>
