@@ -152,7 +152,6 @@ import {
   ScheduleItem,
   Room,
   Challenge,
-  AwarenessSignal,
   Message,
 } from "../shared";
 import NotificationsDropdown from "./NotificationsDropdown";

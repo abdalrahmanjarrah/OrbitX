@@ -207,19 +207,6 @@ export const NODES: MapNode[] = [
     desc: "أساطيل من الروّاد يتجمعون، وXP الأسطول يزيد تلقائياً مع كل منح XP من أي عضو — دائماً عبر الخادم، لا من المتصفح مباشرة.",
   },
   {
-    id: "awareness",
-    title: "الشاشة · إشارات الوعي",
-    group: "app",
-    icon: "Eye",
-    x: 280,
-    y: 240,
-    rows: [
-      { label: "الفكرة", value: "تنبيهات جماعية" },
-      { label: "المسار", value: "awareness/..." },
-    ],
-    desc: "إشارات استيقاظ جماعية (مثل 'لحظة وعي') يبثها الفريق لأعضائه في منتصف جلسة تركيز — تعزز الارتباط دون مقاطعة.",
-  },
-  {
     id: "blackholes",
     title: "الشاشة · الثقوب السوداء",
     group: "app",
@@ -468,7 +455,6 @@ export const EDGES: MapEdge[] = [
   { from: "orbitx", to: "search" },
   { from: "orbitx", to: "discussions" },
   { from: "orbitx", to: "fleets" },
-  { from: "orbitx", to: "awareness" },
   { from: "orbitx", to: "blackholes" },
   { from: "orbitx", to: "admin" },
   { from: "orbitx", to: "support" },

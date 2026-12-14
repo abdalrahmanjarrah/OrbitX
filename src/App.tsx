@@ -160,7 +160,6 @@ import {
   ScheduleItem,
   Room,
   Challenge,
-  AwarenessSignal,
   Message,
   ErrorBoundary,
 } from "./shared";

@@ -154,7 +154,6 @@ import {
   ScheduleItem,
   Room,
   Challenge,
-  AwarenessSignal,
   Message,
 } from "../shared";
 import Dashboard from "./Dashboard";

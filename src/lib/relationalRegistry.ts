@@ -404,33 +404,6 @@ const globalNotifRowToDoc = (row: any): any => ({
   timestamp: row.timestamp ?? 0,
 });
 
-const awarenessDocToRow = (doc: any): any => {
-  const row: any = { id: doc.id, extra: {} };
-  if (doc.title != null) row.title = doc.title;
-  if (doc.content != null) row.content = doc.content;
-  if (doc.category != null) row.category = doc.category ?? null;
-  if (doc.userId != null) row.userid = doc.userId;
-  if (doc.views != null) row.views = doc.views ?? 0;
-  if (doc.likes != null) row.likes = doc.likes ?? 0;
-  if (doc.timestamp != null) row.timestamp = toMs(doc.timestamp) ?? 0;
-  return row;
-};
-const awarenessRowToDoc = (row: any): any => {
-  const doc: any = {
-    id: row.id,
-    title: row.title || "",
-    content: row.content || "",
-    userId: row.userid || "",
-    views: row.views ?? 0,
-    likes: row.likes ?? 0,
-    timestamp: row.timestamp ?? 0,
-  };
-  if (row.category != null) doc.category = row.category;
-  if (row.extra && typeof row.extra === "object")
-    for (const k of Object.keys(row.extra)) if (!(k in doc)) doc[k] = row.extra[k];
-  return doc;
-};
-
 // ---- subcollection tables --------------------------------------------------
 
 const notificationsDocToRow = (doc: any, path?: string): any => {
@@ -721,13 +694,6 @@ export const TABLE_COLLECTIONS: Record<string, TableCollectionMap> = {
     syncCol: "created_at",
     rowToDoc: globalNotifRowToDoc,
     docToRow: globalNotifDocToRow,
-  },
-  awareness_signals: {
-    table: "awareness_signals",
-    keyField: "id",
-    syncCol: "created_at",
-    rowToDoc: awarenessRowToDoc,
-    docToRow: awarenessDocToRow,
   },
   advices: {
     table: "advices",

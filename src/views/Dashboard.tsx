@@ -147,7 +147,7 @@ function onSnapshot(...args: any[]) {
 }
 
 
-import { SURAHS, BADGES, MeteorEffect, RECITERS, UserData, Fleet, Discussion, Reply, ScheduleItem, Room, Challenge, AwarenessSignal, Message, getTourSteps } from '../shared';
+import { SURAHS, BADGES, MeteorEffect, RECITERS, UserData, Fleet, Discussion, Reply, ScheduleItem, Room, Challenge, Message, getTourSteps } from '../shared';
 import { getLevelFromXp, getLevelProgress, getLevelColor } from '../lib/levelConfig';
 import NotificationsDropdown from './NotificationsDropdown';
 import NavPill from './NavPill';
@@ -170,7 +170,6 @@ const ScheduleView = React.lazy(() => import('./ScheduleView'));
 const AdminView = React.lazy(() => import('./AdminView'));
 const SupportView = React.lazy(() => import('./SupportView'));
 const BlackHolesView = React.lazy(() => import('./BlackHolesView'));
-const AwarenessView = React.lazy(() => import('./AwarenessView'));
 const ChallengesHubView = React.lazy(() => import('./ChallengesHubView'));
 const FleetsView = React.lazy(() => import('./FleetsView'));
 const FriendsView = React.lazy(() => import('./FriendsView').then((m) => ({ default: m.FriendsView })));
@@ -205,7 +204,6 @@ export default function Dashboard({
     | "schedule"
     | "admin"
     | "leaderboard"
-    | "awareness"
     | "blackholes"
     | "fleets"
     | "support"
@@ -471,7 +469,7 @@ export default function Dashboard({
     : ["home", "schedule", "challenges", "blackholes"];
   const communityTabs = isGuest
     ? ["discussions", "leaderboard"]
-    : ["search", "discussions", "fleets", "friends", "leaderboard", "awareness"];
+    : ["search", "discussions", "fleets", "friends", "leaderboard"];
   const profileTabs = isGuest ? [] : ["profile", "admin", "support"];
 
   let currentCategory = "focus";
@@ -536,7 +534,6 @@ export default function Dashboard({
     if (tab === "schedule") activity = "يبرمج مسار الرحلة";
     if (tab === "leaderboard") activity = "يراقب لوحة الصدارة المجرية 🏆";
     if (tab === "admin") activity = "في غرفة القيادة العليا 🛡️";
-    if (tab === "awareness") activity = "يستقبل إشارات الوعي 📡";
     if (tab === "challenges") activity = "يستعد لإطلاق نزال التركيز";
     if (tab === "blackholes") activity = "يتفادى الثقوب السوداء 🌌";
     if (tab === "fleets") activity = "يدير الأسطول المجري 🌌";
@@ -846,9 +843,6 @@ export default function Dashboard({
                   {!isGuest && siteSettings.features.fleets && <NavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} className="tour-step-fleets" />}
                   {!isGuest && <NavPill icon={<UserPlus size={14} />} label={t("nav.friends", "الأصدقاء")} active={activeTab === "friends"} onClick={() => handleTabChange("friends")} className="tour-step-friends" />}
                   <NavPill icon={<Trophy size={14} />} label={t("nav.leaderboard", "لوحة الصدارة")} active={activeTab === "leaderboard"} onClick={() => handleTabChange("leaderboard")} className="tour-step-leaderboard" />
-                  {/* قسم الوعي (Awareness) مخفي مؤقتاً — يمكن إرجاعه بإزالة التعليق:
-                  <NavPill icon={<Radio size={14} />} label={t("nav.awareness", "الوعي")} active={activeTab === "awareness"} onClick={() => handleTabChange("awareness")} className="tour-step-awareness" />
-                  */}
                 </>
               )}
               {currentCategory === "profile" && (
@@ -1069,11 +1063,6 @@ export default function Dashboard({
               {activeTab === "support" && (
                 <FeatureBoundary name="support">
                   <SupportView user={user} />
-                </FeatureBoundary>
-              )}
-              {activeTab === "awareness" && (
-                <FeatureBoundary name="awareness">
-                  <AwarenessView user={user} />
                 </FeatureBoundary>
               )}
               {activeTab === "blackholes" && (

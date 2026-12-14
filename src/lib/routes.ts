@@ -33,7 +33,6 @@ export type DashboardTab =
   | "schedule"
   | "admin"
   | "leaderboard"
-  | "awareness"
   | "blackholes"
   | "fleets"
   | "support"
@@ -48,7 +47,6 @@ const TAB_PATHS: Partial<Record<DashboardTab, string>> = {
   schedule: "/schedule",
   // No "admin" entry: /admin is retired (panel moved to ADMIN_CONSOLE_PATH).
   leaderboard: "/leaderboard",
-  awareness: "/awareness",
   blackholes: "/blackholes",
   fleets: "/fleets",
   support: "/support",

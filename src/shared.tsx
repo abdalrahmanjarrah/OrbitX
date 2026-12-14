@@ -555,16 +555,6 @@ export interface Challenge {
   completedAt?: number;
 }
 
-export interface AwarenessSignal {
-  id: string;
-  title: string;
-  content: string;
-  category: string;
-  authorId: string;
-  timestamp: any;
-  views: number;
-  likes: number;
-}
 export interface Message {
   id: string;
   text: string;

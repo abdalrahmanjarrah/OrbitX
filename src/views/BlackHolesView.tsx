@@ -84,7 +84,7 @@ import StarBackground from "../components/StarBackground";
 import { cn } from "../lib/utils";
 import { UserSearchView } from "../components/UserSearchView";
 
-import { SURAHS, BADGES, MeteorEffect, RECITERS, UserData, Fleet, Discussion, Reply, ScheduleItem, Room, Challenge, AwarenessSignal, Message } from '../shared';
+import { SURAHS, BADGES, MeteorEffect, RECITERS, UserData, Fleet, Discussion, Reply, ScheduleItem, Room, Challenge, Message } from '../shared';
 import NotificationsDropdown from './NotificationsDropdown';
 import Dashboard from './Dashboard';
 import NavPill from './NavPill';
@@ -229,8 +229,8 @@ export default function BlackHolesView({ user }: { user: UserData }) {
             </h3>
             <p className="text-indigo-200 mb-8 max-w-md leading-relaxed text-sm">
               {isAr
-                ? "يجب على جميع رواد الفضاء في المنصة تجميع 1000 ساعة تركيز هذا الأسبوع معاً لفك تشفير مقالة سرية جديدة في قسم الوعي الكوني."
-                : "All astronauts must collectively complete 1000 hours of focused study this week to decrypt and unlock a super-secret entry inside the Cosmic Awareness Hub."}
+                ? "يجب على جميع رواد الفضاء في المنصة تجميع 1000 ساعة تركيز هذا الأسبوع معاً لفك تشفير مقالة سرية جديدة "
+                : "All astronauts must collectively complete 1000 hours of focused study this week to decrypt and unlock a super-secret entry."}
             </p>
 
             <div className="w-full max-w-md bg-black/50 rounded-full h-5 border border-white/10 overflow-hidden relative">

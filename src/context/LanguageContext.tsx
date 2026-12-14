@@ -28,7 +28,6 @@ const dictionary: Record<string, Record<string, string>> = {
     "nav.discussions": "Discussions",
     "nav.fleets": "Fleets",
     "nav.leaderboard": "Leaderboard",
-    "nav.awareness": "Awareness Stream",
     "nav.profile": "Passport",
     "nav.support": "Help Desk",
     "nav.admin": "System Deck",

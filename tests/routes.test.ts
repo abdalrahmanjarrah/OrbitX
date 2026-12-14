@@ -19,7 +19,6 @@ describe("pathForTab", () => {
     expect(pathForTab("discussions")).toBe("/discussions");
     expect(pathForTab("schedule")).toBe("/schedule");
     expect(pathForTab("blackholes")).toBe("/blackholes");
-    expect(pathForTab("awareness")).toBe("/awareness");
     expect(pathForTab("support")).toBe("/support");
     expect(pathForTab("friends")).toBe("/friends");
     expect(pathForTab("search")).toBe("/search");
@@ -34,6 +33,8 @@ describe("parseRoute", () => {
     // The old /admin tab path is retired: the panel lives on the secret
     // console path now, so /admin parses as an unknown route.
     expect(parseRoute("/admin").tab).toBeUndefined();
+    // The awareness section was deleted entirely, so its old path is unknown.
+    expect(parseRoute("/awareness").tab).toBeUndefined();
     expect(parseRoute("/friends")).toEqual({ tab: "friends" });
     expect(parseRoute("/")).toEqual({ tab: "home" });
     expect(parseRoute("")).toEqual({ tab: "home" });
