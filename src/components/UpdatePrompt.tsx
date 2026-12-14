@@ -29,8 +29,26 @@ export default function UpdatePrompt() {
     };
 
     const onControllerChange = () => {
-      if (hadController) maybeShow();
-      else hadController = true;
+      if (!hadController) {
+        hadController = true;
+        return;
+      }
+      // A new worker just took control: reload once automatically instead of
+      // waiting for a tap on the prompt. Users who ignore the prompt stay on
+      // the old build (with its old precached assets) and can wedge on a
+      // loading screen. The session flag keeps this to one reload per tab
+      // session; after that, fall back to showing the prompt.
+      try {
+        if (sessionStorage.getItem("orbitx-sw-auto-reloaded")) {
+          maybeShow();
+          return;
+        }
+        sessionStorage.setItem("orbitx-sw-auto-reloaded", "1");
+      } catch {
+        maybeShow();
+        return;
+      }
+      window.location.reload();
     };
     navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
 
