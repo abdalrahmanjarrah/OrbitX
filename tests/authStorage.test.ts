@@ -4,6 +4,8 @@ import {
   shouldIgnoreStoredSession,
   isAnonymousStoredSession,
   legacyAuthStorageKeyForUrl,
+  accessTokenProjectRef,
+  projectRefFromSupabaseUrl,
 } from "../src/lib/authStorage";
 
 const CURRENT_KEY = "supabase.auth.token";
@@ -23,6 +25,25 @@ const storedSession = (id: string, anonymous: boolean) =>
       is_anonymous: anonymous,
       app_metadata: { provider: anonymous ? "anonymous" : "google" },
     },
+  });
+
+const base64Url = (value: string) =>
+  Buffer.from(value, "utf-8")
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+
+const jwtWithRef = (ref: string) =>
+  `${base64Url(JSON.stringify({ alg: "HS256" }))}.${base64Url(
+    JSON.stringify({ ref, sub: "real-user", role: "authenticated" }),
+  )}.${base64Url("signature")}`;
+
+const storedSessionForProject = (id: string, ref: string) =>
+  JSON.stringify({
+    access_token: jwtWithRef(ref),
+    refresh_token: "refresh-token",
+    user: { id, is_anonymous: false, app_metadata: { provider: "google" } },
   });
 
 describe("readAuthSession", () => {
@@ -168,5 +189,63 @@ describe("legacyAuthStorageKeyForUrl", () => {
   it("returns null for missing or invalid URLs", () => {
     expect(legacyAuthStorageKeyForUrl("")).toBeNull();
     expect(legacyAuthStorageKeyForUrl("not a url")).toBeNull();
+  });
+});
+
+describe("project ref guard", () => {
+  const CURRENT_REF = "mdjgeygbblkeodfqxrpd";
+  const OLD_REF = "oqkwqsivajswzjvwnnvn";
+
+  it("rejects a current-key session issued by another project", () => {
+    const storage = storageFrom({
+      [CURRENT_KEY]: storedSessionForProject("real-user", OLD_REF),
+    });
+
+    const session = readAuthSession({
+      currentKey: CURRENT_KEY,
+      storage,
+      expectedProjectRef: CURRENT_REF,
+    });
+
+    expect(session).toBeNull();
+  });
+
+  it("accepts a current-key session issued by this project", () => {
+    const storage = storageFrom({
+      [CURRENT_KEY]: storedSessionForProject("real-user", CURRENT_REF),
+    });
+
+    const session = readAuthSession({
+      currentKey: CURRENT_KEY,
+      storage,
+      expectedProjectRef: CURRENT_REF,
+    });
+
+    expect(session?.user?.id).toBe("real-user");
+  });
+
+  it("accepts a token without a ref claim instead of inventing a mismatch", () => {
+    const storage = storageFrom({ [CURRENT_KEY]: storedSession("real-user", false) });
+
+    const session = readAuthSession({
+      currentKey: CURRENT_KEY,
+      storage,
+      expectedProjectRef: CURRENT_REF,
+    });
+
+    expect(session?.user?.id).toBe("real-user");
+  });
+
+  it("decodes the ref claim and tolerates garbage tokens", () => {
+    expect(accessTokenProjectRef(jwtWithRef(OLD_REF))).toBe(OLD_REF);
+    expect(accessTokenProjectRef("header.payload.signature")).toBeNull();
+    expect(accessTokenProjectRef("")).toBeNull();
+    expect(accessTokenProjectRef("onlyonesegment")).toBeNull();
+  });
+
+  it("extracts the project ref from a Supabase URL", () => {
+    expect(projectRefFromSupabaseUrl(`https://${CURRENT_REF}.supabase.co`)).toBe(CURRENT_REF);
+    expect(projectRefFromSupabaseUrl("")).toBeNull();
+    expect(projectRefFromSupabaseUrl("not a url")).toBeNull();
   });
 });

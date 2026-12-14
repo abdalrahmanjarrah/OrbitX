@@ -26,6 +26,44 @@ export type ReadAuthSessionOptions = {
   currentKey: string;
   legacyKey?: string | null;
   storage: SessionStorageLike;
+  // When set, a stored session whose access token was issued by another
+  // Supabase project (its JWT `ref` claim differs) is treated as absent.
+  // The shared `supabase.auth.token` key survives a project migration, so
+  // without this check the previous project's session is trusted as-is.
+  expectedProjectRef?: string | null;
+};
+
+export const projectRefFromSupabaseUrl = (supabaseUrl: string): string | null => {
+  if (!supabaseUrl) return null;
+  try {
+    return new URL(supabaseUrl).hostname.split(".")[0] || null;
+  } catch {
+    return null;
+  }
+};
+
+export const accessTokenProjectRef = (token: string): string | null => {
+  const part = token?.split(".")[1];
+  if (!part) return null;
+  try {
+    const normalized = part.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), "=");
+    const payload = JSON.parse(atob(padded));
+    return typeof payload?.ref === "string" ? payload.ref : null;
+  } catch {
+    return null;
+  }
+};
+
+export const isSessionFromProject = (
+  session: StoredAuthSession,
+  expectedProjectRef?: string | null,
+): boolean => {
+  if (!expectedProjectRef) return true;
+  const ref = accessTokenProjectRef(session.access_token);
+  // Tokens without a ref claim cannot be proven foreign; Supabase always
+  // issues one, so only an explicit mismatch is rejected.
+  return ref === null || ref === expectedProjectRef;
 };
 
 const parseStoredSession = (raw: string | null): StoredAuthSession | null => {
@@ -50,13 +88,14 @@ export const readAuthSession = ({
   currentKey,
   legacyKey,
   storage,
+  expectedProjectRef,
 }: ReadAuthSessionOptions): StoredAuthSession | null => {
   const current = parseStoredSession(storage.getItem(currentKey));
-  if (current) return current;
+  if (current && isSessionFromProject(current, expectedProjectRef)) return current;
 
   if (!legacyKey || legacyKey === currentKey) return null;
   const legacy = parseStoredSession(storage.getItem(legacyKey));
-  if (!legacy) return null;
+  if (!legacy || !isSessionFromProject(legacy, expectedProjectRef)) return null;
   // A guest identity left behind by the old deployment must never come back
   // to life on its own; real sessions are safe to migrate once.
   return isAnonymousStoredSession(legacy) ? null : legacy;
@@ -73,11 +112,6 @@ export const shouldIgnoreStoredSession = (
 };
 
 export const legacyAuthStorageKeyForUrl = (supabaseUrl: string): string | null => {
-  if (!supabaseUrl) return null;
-  try {
-    const projectRef = new URL(supabaseUrl).hostname.split(".")[0];
-    return projectRef ? `sb-${projectRef}-auth-token` : null;
-  } catch {
-    return null;
-  }
+  const projectRef = projectRefFromSupabaseUrl(supabaseUrl);
+  return projectRef ? `sb-${projectRef}-auth-token` : null;
 };

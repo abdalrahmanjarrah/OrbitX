@@ -9,6 +9,9 @@ import {
   readAuthSession,
   shouldIgnoreStoredSession,
   legacyAuthStorageKeyForUrl,
+  projectRefFromSupabaseUrl,
+  accessTokenProjectRef,
+  isSessionFromProject,
   type StoredAuthSession,
 } from "./lib/authStorage";
 
@@ -61,6 +64,7 @@ export const isTrustedAuthOrigin = (origin: string): boolean => {
 const AUTH_STORAGE_KEY =
   (authClient as unknown as { storageKey?: string }).storageKey || "supabase.auth.token";
 const LEGACY_AUTH_STORAGE_KEY = legacyAuthStorageKeyForUrl(supabaseUrl);
+const PROJECT_REF = projectRefFromSupabaseUrl(supabaseUrl);
 
 const readStoredAuthSession = (): StoredAuthSession | null => {
   if (typeof window === "undefined") return null;
@@ -69,11 +73,32 @@ const readStoredAuthSession = (): StoredAuthSession | null => {
       currentKey: AUTH_STORAGE_KEY,
       legacyKey: LEGACY_AUTH_STORAGE_KEY,
       storage: window.localStorage,
+      expectedProjectRef: PROJECT_REF,
     });
   } catch {
     return null;
   }
 };
+
+// The shared `supabase.auth.token` key survives a Supabase project migration.
+// A session issued by the previous project must be dropped at load, before
+// any code trusts it: its tokens fail every call on the new project (401s)
+// and the app would sit on the loading screen forever.
+const purgeStoredSessionFromOtherProject = (): void => {
+  if (typeof window === "undefined" || !PROJECT_REF) return;
+  try {
+    for (const key of [AUTH_STORAGE_KEY, LEGACY_AUTH_STORAGE_KEY]) {
+      if (!key) continue;
+      const raw = window.localStorage.getItem(key);
+      if (!raw) continue;
+      const ref = accessTokenProjectRef(JSON.parse(raw)?.access_token || "");
+      if (ref && ref !== PROJECT_REF) window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Storage unavailable: the read paths above still filter by project ref.
+  }
+};
+purgeStoredSessionFromOtherProject();
 
 // Adopt a session that was written to the shared storage by another window
 // (the OAuth popup or a second tab). `getSession()` already reads storage, but
@@ -196,13 +221,29 @@ export const mapSupabaseUser = (sbUser: User | null) => {
   return mapped;
 };
 
+const sessionBelongsToThisProject = (session: Session | null): boolean =>
+  !session ||
+  isSessionFromProject(
+    { access_token: session.access_token, refresh_token: session.refresh_token },
+    PROJECT_REF,
+  );
+
 // Eagerly populate cachedUser from the current session.
 if (typeof window !== "undefined") {
   authClient.getSession().then(({ data: { session } }) => {
+    if (!sessionBelongsToThisProject(session)) {
+      authClient.signOut().catch(() => {});
+      return;
+    }
     if (session?.user) mapSupabaseUser(session.user);
   }).catch(() => {});
 
   authClient.onAuthStateChange((_event, session) => {
+    if (!sessionBelongsToThisProject(session)) {
+      authClient.signOut().catch(() => {});
+      cachedUser = null;
+      return;
+    }
     if (session?.user) mapSupabaseUser(session.user);
     else cachedUser = null;
   });
@@ -376,6 +417,11 @@ export const onAuthStateChanged = (authInstance: any, callback: (user: any) => v
 
   // Trigger initial auth check
   authClient.getSession().then(({ data: { session } }) => {
+    if (!sessionBelongsToThisProject(session)) {
+      authClient.signOut().catch(() => {});
+      emit(mapSupabaseUser(null));
+      return;
+    }
     emit(mapSupabaseUser(session?.user ?? null));
   }).catch(() => {
     if (!resolvedSync) emit(mapSupabaseUser(null));
@@ -383,6 +429,11 @@ export const onAuthStateChanged = (authInstance: any, callback: (user: any) => v
 
   // Wire up state listener
   const { data: { subscription } } = authClient.onAuthStateChange((_event, session) => {
+    if (!sessionBelongsToThisProject(session)) {
+      authClient.signOut().catch(() => {});
+      emit(mapSupabaseUser(null));
+      return;
+    }
     emit(mapSupabaseUser(session?.user ?? null));
   });
 
