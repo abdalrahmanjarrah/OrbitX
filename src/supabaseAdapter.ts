@@ -219,6 +219,11 @@ const rowToCached = (scope: string, row: any): FallbackDoc => {
   };
 };
 
+// Only the mapped columns plus the delta stamp are needed; select("*") pulled
+// large JSONB fields on every refresh and burned the free Egress quota.
+const relSelect = (map: { columns: Record<string, string> }): string =>
+  Object.keys(map.columns).concat("updated_at").join(",");
+
 // One relational doc read; null on a genuine miss, throws on a server error.
 const readRelDoc = async (collectionName: string, id: string): Promise<any | null> => {
   const map = RELATIONAL_MAP[collectionName];
@@ -357,7 +362,7 @@ const ensureScopeLoaded = (colRef: MockColRef): Promise<boolean> => {
       // Relational collections (users / profiles): load the whole table once.
       if (RELATIONAL_MAP[scope] && !scope.includes("/")) {
         const map = RELATIONAL_MAP[scope];
-        const data = await fetchAllPages(() => supabase.from(map.table).select("*"));
+        const data = await fetchAllPages(() => supabase.from(map.table).select(relSelect(map)));
         (data || []).forEach((row: any) => {
           if (row?.[map.keyField] == null) return;
           setCached(rowToCached(scope, row));
@@ -488,8 +493,40 @@ const getServerDocData = async (path: string): Promise<any> => {
 };
 
 // Background sync watermark — only docs updated after this are re-fetched.
-let lastSyncTime = 0;
+// Persisted so a reload never restarts the sweep from 1970 and re-downloads
+// every table (that was the free-plan Egress overage).
+const SYNC_WATERMARK_KEY = "orbitx:sync-watermark";
+const MAX_SYNC_LOOKBACK_MS = 5 * 60 * 1000;
+
+export const readSyncWatermark = (): number => {
+  try {
+    const value = Number(localStorage.getItem(SYNC_WATERMARK_KEY));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+};
+
+export const writeSyncWatermark = (ts: number): void => {
+  try {
+    localStorage.setItem(SYNC_WATERMARK_KEY, String(ts));
+  } catch {
+    // storage blocked — the in-memory watermark still covers this session
+  }
+};
+
+// First run: trust the full initial scope load, look back only five minutes
+// for changes made while the site was closed.
+export const initialSyncWatermark = (nowTs: number): number =>
+  readSyncWatermark() || nowTs - MAX_SYNC_LOOKBACK_MS;
+
+let lastSyncTime = initialSyncWatermark(Date.now());
 let lastDeleteSweep = 0;
+
+const commitSyncWatermark = (ts: number) => {
+  lastSyncTime = ts;
+  writeSyncWatermark(ts);
+};
 
 const refreshFromServer = async () => {
   try {
@@ -538,7 +575,7 @@ const refreshFromServer = async () => {
         bridge?.parentIdColumn && scope.includes("/") ? scope.split("/")[1] : null;
       let sweepQuery = supabase
         .from(table)
-        .select("*")
+        .select(relMap ? relSelect(relMap) : "*")
         .gt(syncCol, sweepValue)
         .order(syncCol, { ascending: true })
         .limit(5000);
@@ -584,7 +621,7 @@ const refreshFromServer = async () => {
 
     if (legacyCollections.length === 0) {
       // 1b) No documents-backed scopes are loaded: skip the legacy sweep.
-      lastSyncTime = nextSyncTime;
+      commitSyncWatermark(nextSyncTime);
       rebuildIndex();
       notifyListeners(relChanged.length > 30 ? undefined : relChanged);
       return;
@@ -723,7 +760,7 @@ const refreshFromServer = async () => {
       });
     }
 
-    lastSyncTime = nextSyncTime;
+    commitSyncWatermark(nextSyncTime);
     rebuildIndex();
     // Only re-render listeners whose data actually changed
     const allChanged = changed.concat(relChanged).concat(relDeleted);
@@ -1613,9 +1650,10 @@ export const onSnapshot = (
   };
 };
 
-// Global refresh: one gentle request every 15s (only while the window is focused
+// Global refresh: one gentle request per minute (only while the window is focused
 // and at least one listener is active) catches remote changes for all listeners
-// at once instead of polling per listener.
+// at once instead of polling per listener. Minute spacing keeps idle study tabs
+// from spending the whole free Egress quota on empty delta sweeps.
 if (isRealSupabase) {
   setInterval(() => {
     if (listeners.size === 0) {
@@ -1625,7 +1663,7 @@ if (isRealSupabase) {
       return;
     }
     refreshFromServer();
-  }, 15000);
+  }, 60000);
 }
 
 // Transactions Support (Simple Lock-free execution wrapper)
