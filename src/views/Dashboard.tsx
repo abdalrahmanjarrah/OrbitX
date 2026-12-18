@@ -79,7 +79,7 @@ import {
   CheckSquare,
   Bell,
   BarChart3,
-  Search, Globe2, UserCircle, UserPlus,
+  Globe2, UserCircle, UserPlus,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import StarBackground from "../components/StarBackground";
@@ -173,7 +173,6 @@ const BlackHolesView = React.lazy(() => import('./BlackHolesView'));
 const ChallengesHubView = React.lazy(() => import('./ChallengesHubView'));
 const FleetsView = React.lazy(() => import('./FleetsView'));
 const FriendsView = React.lazy(() => import('./FriendsView').then((m) => ({ default: m.FriendsView })));
-const UserSearchView = React.lazy(() => import('../components/UserSearchView').then((m) => ({ default: m.UserSearchView })));
 const Joyride = React.lazy(() =>
   import("react-joyride").then((m) => ({ default: m.Joyride })),
 );
@@ -210,7 +209,9 @@ export default function Dashboard({
     | "friends"
     | "challenges"
   >(() => {
-    const parsed = parseRoute(window.location.pathname).tab ?? "home";
+    const routeTab = parseRoute(window.location.pathname).tab ?? "home";
+    // Search now lives inside Friends; keep old /search links working.
+    const parsed = routeTab === "search" ? "friends" : routeTab;
     // Deep-link entry guard: never even mount restricted tabs from the URL
     // (guests, non-admins on /admin).
     if (isGuest && !(guestAllowedTabs as readonly string[]).includes(parsed as string))
@@ -469,7 +470,7 @@ export default function Dashboard({
     : ["home", "schedule", "challenges", "blackholes"];
   const communityTabs = isGuest
     ? ["discussions", "leaderboard"]
-    : ["search", "discussions", "fleets", "friends", "leaderboard"];
+    : ["discussions", "fleets", "friends", "leaderboard"];
   const profileTabs = isGuest ? [] : ["profile", "admin", "support"];
 
   let currentCategory = "focus";
@@ -478,7 +479,7 @@ export default function Dashboard({
 
   const setCategory = (cat: string) => {
     if (cat === "focus") handleTabChange("home");
-    if (cat === "community") handleTabChange(isGuest ? "leaderboard" : "search");
+    if (cat === "community") handleTabChange(isGuest ? "leaderboard" : "friends");
     if (cat === "profile") handleTabChange(isGuest ? "home" : "profile");
   };
 
@@ -499,6 +500,8 @@ export default function Dashboard({
   const handleTabChange = (tab: typeof activeTab) => {
     // User-initiated navigation: any pending pop correction is stale.
     pendingPopCorrectionRef.current = false;
+    // The standalone search view was merged into Friends; /search is legacy.
+    if (tab === "search") tab = "friends";
     // Site-settings feature toggles: a disabled feature's tab cannot open.
     const featureKey =
       tab === "challenges"
@@ -538,7 +541,7 @@ export default function Dashboard({
     if (tab === "blackholes") activity = "يتفادى الثقوب السوداء 🌌";
     if (tab === "fleets") activity = "يدير الأسطول المجري 🌌";
     if (tab === "support") activity = "يرفع اقتراحات للدعم الفني 📡";
-    if (tab === "search") activity = "يستكشف رواد الفضاء الجدد 📡";
+    if (tab === "friends") activity = "يستكشف رواد الفضاء الجدد 📡";
 
     if (activityTimeoutRef.current) {
       clearTimeout(activityTimeoutRef.current);
@@ -838,7 +841,6 @@ export default function Dashboard({
               )}
               {currentCategory === "community" && (
                 <>
-                  {!isGuest && <NavPill icon={<Search size={14} />} label={t("nav.search", "بحث")} active={activeTab === "search"} onClick={() => handleTabChange("search")} />}
                   {siteSettings.features.discussions && <NavPill icon={<MessageCircle size={14} />} label={t("nav.discussions", "النقاشات")} active={activeTab === "discussions"} onClick={() => handleTabChange("discussions")} className="tour-step-discussions" />}
                   {!isGuest && siteSettings.features.fleets && <NavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} className="tour-step-fleets" />}
                   {!isGuest && <NavPill icon={<UserPlus size={14} />} label={t("nav.friends", "الأصدقاء")} active={activeTab === "friends"} onClick={() => handleTabChange("friends")} className="tour-step-friends" />}
@@ -1017,11 +1019,6 @@ export default function Dashboard({
                   <HomeView user={user} onEnterStation={(id) => { pendingPopCorrectionRef.current = false; setActiveStation(id); }} onSelectUser={setSelectedUserId} onOpenTab={(t) => handleTabChange(t as typeof activeTab)} />
                 </FeatureBoundary>
               )}
-              {activeTab === "search" && (
-                <FeatureBoundary name="search">
-                  <UserSearchView user={user} onSelectUser={setSelectedUserId} />
-                </FeatureBoundary>
-              )}
               {activeTab === "profile" && (
                 <FeatureBoundary name="profile">
                   <ProfileView user={user} onOpenFriends={() => handleTabChange("friends")} />
@@ -1121,7 +1118,6 @@ export default function Dashboard({
             {/* ... Mobile Sub-nav for others ... */}
             {currentCategory === "community" && (
                 <>
-                  {!isGuest && <MobileNavPill icon={<Search size={14} />} label={t("nav.search", "بحث")} active={activeTab === "search"} onClick={() => handleTabChange("search")} />}
                   {siteSettings.features.discussions && <MobileNavPill icon={<MessageCircle size={14} />} label={t("nav.discussions", "مجلس الحكماء")} active={activeTab === "discussions"} onClick={() => handleTabChange("discussions")} className="tour-step-discussions" />}
                   {!isGuest && siteSettings.features.fleets && <MobileNavPill icon={<Users size={14} />} label={t("nav.fleets", "الأساطيل")} active={activeTab === "fleets"} onClick={() => handleTabChange("fleets")} className="tour-step-fleets" />}
                   {!isGuest && <MobileNavPill icon={<UserPlus size={14} />} label={t("nav.friends", "الأصدقاء")} active={activeTab === "friends"} onClick={() => handleTabChange("friends")} className="tour-step-friends" />}

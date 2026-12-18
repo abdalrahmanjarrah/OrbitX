@@ -362,23 +362,6 @@ export const FriendsView: React.FC<FriendsViewProps> = ({ user, onSelectUser }) 
         </div>
       </div>
 
-      {/* Search / discover */}
-      <div>
-        <label htmlFor="friends-search" className="sr-only">
-          {isAr ? "ابحث عن رائد فضاء بالاسم" : "Search astronauts by name"}
-        </label>
-        <div className="relative">
-          <Search size={18} className="absolute top-1/2 -translate-y-1/2 start-4 text-gray-400" />
-          <input
-            id="friends-search"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            placeholder={isAr ? "ابحث عن رائد فضاء بالاسم…" : "Search astronauts by name…"}
-            className="w-full min-h-12 rounded-2xl bg-space-dark/60 border border-white/10 ps-11 pe-4 text-white placeholder:text-gray-500 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
-          />
-        </div>
-      </div>
-
       {/* Incoming requests */}
       {incoming.length > 0 && (
         <section>
@@ -429,6 +412,23 @@ export const FriendsView: React.FC<FriendsViewProps> = ({ user, onSelectUser }) 
           </div>
         </section>
       )}
+
+      {/* Search / discover — the only search now that the standalone tab is gone */}
+      <div>
+        <label htmlFor="friends-search" className="sr-only">
+          {isAr ? "ابحث عن رائد فضاء بالاسم" : "Search astronauts by name"}
+        </label>
+        <div className="relative">
+          <Search size={18} className="absolute top-1/2 -translate-y-1/2 start-4 text-gray-400" />
+          <input
+            id="friends-search"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder={isAr ? "ابحث عن رائد فضاء بالاسم…" : "Search astronauts by name…"}
+            className="w-full min-h-12 rounded-2xl bg-space-dark/60 border border-white/10 ps-11 pe-4 text-white placeholder:text-gray-500 outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+          />
+        </div>
+      </div>
 
       {/* My friends */}
       <section>
