@@ -311,6 +311,7 @@ function StudyRoomContent({
     handleSendMessage,
     saveNotes,
     isHost,
+    canControlRound,
     hasJoinedStation,
   } = useSessionEngine(stationId, user, isSpectator, onExit);
 
@@ -768,7 +769,7 @@ function StudyRoomContent({
           </div>
 
           {/* Timer Controls */}
-          {isHost && (
+          {canControlRound && (
             <div className="mt-12 flex flex-col items-center gap-6">
               {room.timerStatus === "idle" && (
                 <div className="flex gap-4 mb-4">

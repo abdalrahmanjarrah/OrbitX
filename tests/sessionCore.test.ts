@@ -6,6 +6,8 @@ import {
   isFocusRound,
   isTimerRunning,
   classifyStationMessage,
+  canControlStationRound,
+  shouldResetAbandonedRound,
 } from "../src/lib/sessionCore";
 
 describe("resolveStartTimeMs", () => {
@@ -138,5 +140,78 @@ describe("classifyStationMessage", () => {
     expect(classifyStationMessage({ isExitPenalty: true, userId: "system" })).toBe(
       "distraction",
     );
+  });
+});
+
+describe("canControlStationRound", () => {
+  const room = (overrides: Record<string, unknown> = {}) => ({
+    hostId: "host-1",
+    creatorId: "host-1",
+    participants: ["host-1", "member-1", "member-2"],
+    ...overrides,
+  });
+
+  it("always lets the host control the round", () => {
+    expect(canControlStationRound(room(), "host-1", false, false)).toBe(true);
+    expect(canControlStationRound(room(), "host-1", false, true)).toBe(true);
+  });
+
+  it("lets an admin control the round", () => {
+    expect(canControlStationRound(room(), "admin-1", true, false)).toBe(true);
+  });
+
+  it("does NOT let a member control while the host is still in the room", () => {
+    expect(canControlStationRound(room(), "member-1", false, false)).toBe(false);
+  });
+
+  it("lets a member control once the host has left the participants", () => {
+    const abandoned = room({ participants: ["member-1", "member-2"] });
+    expect(canControlStationRound(abandoned, "member-1", false, false)).toBe(true);
+  });
+
+  it("never lets a spectator control, even after the host left", () => {
+    const abandoned = room({ participants: ["member-1"] });
+    expect(canControlStationRound(abandoned, "member-1", false, true)).toBe(false);
+  });
+
+  it("uses creatorId when hostId is missing", () => {
+    const legacy = room({ hostId: undefined, participants: ["member-1"] });
+    expect(canControlStationRound(legacy, "member-1", false, false)).toBe(true);
+    expect(canControlStationRound(room({ hostId: undefined }), "member-1", false, false)).toBe(false);
+  });
+
+  it("is safe on a missing room", () => {
+    expect(canControlStationRound(null, "member-1", false, false)).toBe(false);
+  });
+});
+
+describe("shouldResetAbandonedRound", () => {
+  const TEN_MIN = 10 * 60 * 1000;
+
+  it("never resets an idle station", () => {
+    expect(shouldResetAbandonedRound({ timerStatus: "idle", startTime: 1 }, Date.now())).toBe(false);
+  });
+
+  it("never resets a running round without a start time", () => {
+    expect(shouldResetAbandonedRound({ timerStatus: "focus" }, Date.now())).toBe(false);
+    expect(shouldResetAbandonedRound({ timerStatus: "focus", startTime: "bad" }, Date.now())).toBe(false);
+  });
+
+  it("does not reset a round that is still within a healthy window", () => {
+    const now = 1_800_000_000_000;
+    const round = { timerStatus: "focus", startTime: now - TEN_MIN, timerDuration: 25 };
+    expect(shouldResetAbandonedRound(round, now)).toBe(false);
+  });
+
+  it("resets a focus round that ran far past its duration", () => {
+    const now = 1_800_000_000_000;
+    const round = { timerStatus: "focus", startTime: now - 90 * 60 * 1000, timerDuration: 25 };
+    expect(shouldResetAbandonedRound(round, now)).toBe(true);
+  });
+
+  it("resets a break round that ran far past its duration", () => {
+    const now = 1_800_000_000_000;
+    const round = { timerStatus: "break", startTime: now - 60 * 60 * 1000, breakDuration: 5 };
+    expect(shouldResetAbandonedRound(round, now)).toBe(true);
   });
 });

@@ -26,6 +26,7 @@ import {
   computeRemainingSeconds,
   isFocusRound,
   isTimerRunning,
+  canControlStationRound,
 } from "./sessionCore";
 import {
   roomDoc,
@@ -263,6 +264,12 @@ export function useSessionEngine(
   }, [stationId, isSpectator]);
 
   const isHost = room ? ((room.hostId || room.creatorId) === user.uid || user.role === "admin") : false;
+  const canControlRound = canControlStationRound(
+    room,
+    user.uid,
+    user.role === "admin",
+    isSpectator,
+  );
 
   // Shared mirror for the XP loop: the challenge hook keeps this ref in sync.
   const challengeDataRef = useRef<Challenge | null>(null);
@@ -1157,6 +1164,7 @@ export function useSessionEngine(
     handleSendMessage,
     saveNotes,
     isHost,
+    canControlRound,
     hasJoinedStation,
     setHasJoinedStation,
   };

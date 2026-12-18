@@ -12,7 +12,7 @@ import {
   participantPresenceDoc,
   getParticipantPresenceDocs,
 } from "./stationRepo";
-import { resolveStartTimeMs, isTimerRunning, isFocusRound } from "./sessionCore";
+import { resolveStartTimeMs, shouldResetAbandonedRound } from "./sessionCore";
 
 // Shared context owned by the engine orchestrator but read/written by the
 // presence subsystem (same objects, same identity — behavior is preserved).
@@ -324,7 +324,6 @@ export function useSessionPresence(
           const currentHost = curRoom.hostId || curRoom.creatorId;
           const updates: any = {};
           let handoverMade = false;
-          let myTakeover = false;
           let kickedIdleHost: string | null = null;
 
           // Decide who should run the sweep's writes: the live host, or — when
@@ -368,25 +367,15 @@ export function useSessionPresence(
             if (shouldHandover && nextHost && nextHost !== currentHost) {
               updates.hostId = nextHost;
               handoverMade = true;
-              myTakeover = nextHost === user.uid;
             }
           }
 
-          // A timer left running by an abandoned host: whoever takes the host
-          // role resets it to idle so the station is usable again, and doesn't
-          // inherit doomed focus/break cycles from an ancient startTime.
-          if (myTakeover && isTimerRunning(curRoom.timerStatus) && curRoom.startTime) {
-            const start = resolveStartTimeMs(curRoom.startTime);
-            if (start !== null) {
-              const durMs =
-                (isFocusRound(curRoom.timerStatus) ? curRoom.timerDuration : curRoom.breakDuration) *
-                60 *
-                1000;
-              if (now - start > durMs * 3 + 5 * 60 * 1000) {
-                updates.timerStatus = "idle";
-                updates.startTime = deleteField();
-              }
-            }
+          // A timer left running by an abandoned host: any handover resets it
+          // to idle so the station is usable again — not only when THIS client
+          // happens to be the next host.
+          if (handoverMade && shouldResetAbandonedRound(curRoom, now)) {
+            updates.timerStatus = "idle";
+            updates.startTime = deleteField();
           }
 
           const removeUids = [...ghostUids];

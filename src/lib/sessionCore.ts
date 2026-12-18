@@ -112,3 +112,51 @@ export function classifyStationMessage(msg: {
   if (msg.userId === "system") return "presence";
   return null;
 }
+
+/**
+ * من يملك حق تشغيل/إيقاف عدّاد المحطة؟
+ * صاحب المحطة (والأدمن) دائماً يملك الحق. وإذا غاب صاحب المحطة عن قائمة
+ * المشاركين، أي مشارك غير متفرّج يقدر يتولّى العدّ — وإلا ضلّت الجولة
+ * طافية بعد خروج صاحبها وما حدا يقدر يوقفها.
+ */
+export function canControlStationRound(
+  room: {
+    hostId?: string | null;
+    creatorId?: string | null;
+    participants?: string[];
+  } | null,
+  uid: string,
+  isAdmin: boolean,
+  isSpectator: boolean,
+): boolean {
+  if (!room) return false;
+  if ((room.hostId || room.creatorId) === uid || isAdmin) return true;
+  if (isSpectator) return false;
+  const hostId = room.hostId || room.creatorId;
+  if (!hostId) return false;
+  return !(room.participants || []).includes(hostId);
+}
+
+/**
+ * هل تايمر شغّل وترك مفتوحاً من صاحب غايب لفترة تكفي اعتباره مهجوراً؟
+ * الحدّ = ثلاث أضعاف مدة الجولة + ٥ دقائق، حتى ما نقطع جولة نشطة بسبب
+ * تأخير بسيط أو اختلاف ساعة. يُستخدم عند نقل القيادة لتصفير العدّ القديم.
+ */
+export function shouldResetAbandonedRound(
+  room: {
+    timerStatus?: string;
+    startTime?: any;
+    timerDuration?: number;
+    breakDuration?: number;
+  },
+  nowMs: number,
+): boolean {
+  if (!isTimerRunning(room.timerStatus) || !room.startTime) return false;
+  const startMs = resolveStartTimeMs(room.startTime);
+  if (startMs === null) return false;
+  const durationMinutes = isFocusRound(room.timerStatus)
+    ? room.timerDuration || 25
+    : room.breakDuration || 5;
+  const durationMs = durationMinutes * 60 * 1000;
+  return nowMs - startMs > durationMs * 3 + 5 * 60 * 1000;
+}
