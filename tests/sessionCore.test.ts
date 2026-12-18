@@ -8,6 +8,7 @@ import {
   classifyStationMessage,
   canControlStationRound,
   shouldResetAbandonedRound,
+  isPushOptInNeeded,
 } from "../src/lib/sessionCore";
 
 describe("resolveStartTimeMs", () => {
@@ -213,5 +214,14 @@ describe("shouldResetAbandonedRound", () => {
     const now = 1_800_000_000_000;
     const round = { timerStatus: "break", startTime: now - 60 * 60 * 1000, breakDuration: 5 };
     expect(shouldResetAbandonedRound(round, now)).toBe(true);
+  });
+});
+
+describe("isPushOptInNeeded", () => {
+  it("offers opt-in only when push works and permission is still undecided", () => {
+    expect(isPushOptInNeeded(false, "default")).toBe(false);
+    expect(isPushOptInNeeded(true, "granted")).toBe(false);
+    expect(isPushOptInNeeded(true, "denied")).toBe(false);
+    expect(isPushOptInNeeded(true, "default")).toBe(true);
   });
 });

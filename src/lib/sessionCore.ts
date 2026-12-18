@@ -160,3 +160,12 @@ export function shouldResetAbandonedRound(
   const durationMs = durationMinutes * 60 * 1000;
   return nowMs - startMs > durationMs * 3 + 5 * 60 * 1000;
 }
+
+/**
+ * متى نعرض زر تفعيل إشعارات النزال؟
+ * لما المتصفح يدعم الإشعار والإذن لسه ما انطلب. إذا كان مرفوضاً (denied)
+ * ما ينفع نعيد الطلب من التطبيق — المستخدم لازم يفتحه من إعدادات المتصفح.
+ */
+export function isPushOptInNeeded(isSupported: boolean, permission: string): boolean {
+  return isSupported && permission === "default";
+}

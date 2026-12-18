@@ -4,7 +4,8 @@ import { Challenge, UserData } from "../../shared";
 import { db } from "../../firebase";
 import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, runTransaction } from "firebase/firestore";
 import { motion, AnimatePresence } from "motion/react";
-import { ensurePushSubscription, sendPushToUser } from "../../lib/pushManager";
+import { ensurePushSubscription, sendPushToUser, isPushSupported } from "../../lib/pushManager";
+import { isPushOptInNeeded } from "../../lib/sessionCore";
 
 interface ChallengeInvitesProps {
   incomingInvites: Challenge[];
@@ -39,6 +40,23 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
   const [duration, setDuration] = useState<number>(25);
   const [sendingInvite, setSendingInvite] = useState(false);
   const [busyChallengeIds, setBusyChallengeIds] = useState<string[]>([]);
+  const [pushStatus, setPushStatus] = useState<"idle" | "working" | "done" | "blocked">("idle");
+
+  const pushPermission =
+    typeof Notification === "undefined" ? "unsupported" : Notification.permission;
+
+  // If the browser already allows notifications, register the invited player
+  // silently — otherwise a duel alert has no subscription to travel through.
+  useEffect(() => {
+    if (!isPushSupported() || Notification.permission !== "granted") return;
+    void ensurePushSubscription(currentUser.uid);
+  }, [currentUser.uid]);
+
+  const handleEnablePush = async () => {
+    setPushStatus("working");
+    const enabled = await ensurePushSubscription(currentUser.uid);
+    setPushStatus(enabled ? "done" : "blocked");
+  };
 
   // Load user friends on mount/refresh
   useEffect(() => {
@@ -237,6 +255,23 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
           كل دقيقة تركيز تجمعها بأي محطة تتحول لنقطة، والأكثر تركيزاً عند انتهاء
           المدة يرفع راية الفوز ويحرز الجوائز!
         </p>
+
+        {(isPushOptInNeeded(isPushSupported(), pushPermission) || pushStatus !== "idle") && (
+          <button
+            type="button"
+            onClick={handleEnablePush}
+            disabled={pushStatus === "working" || pushStatus === "done"}
+            className="w-full mb-4 py-2 rounded-xl border border-amber-500/30 bg-amber-500/5 text-amber-300 text-[11px] font-bold hover:bg-amber-500/10 transition-colors disabled:opacity-70"
+          >
+            {pushStatus === "working"
+              ? "جاري تفعيل الإشعارات..."
+              : pushStatus === "done"
+                ? "تم تفعيل إشعارات النزال ✓"
+                : pushStatus === "blocked"
+                  ? "ما انفعّل — جرّب مرة ثانية"
+                  : "فعّل إشعارات النزال 🔔"}
+          </button>
+        )}
 
         {loadingFriends ? (
           <div className="flex justify-center py-6">
