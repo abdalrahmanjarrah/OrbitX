@@ -174,6 +174,10 @@ export default function ChallengeModal({
   const [loading, setLoading] = useState(true);
   const [selectedDuration, setSelectedDuration] = useState<number>(60);
   const [customDuration, setCustomDuration] = useState<string>("");
+  // Dueling no longer requires friendship: search any رائد by name.
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchResults, setSearchResults] = useState<UserData[]>([]);
+  const [searching, setSearching] = useState(false);
 
   const DURATION_OPTIONS = [
     { label: "ساعة واحدة", value: 60 },
@@ -212,6 +216,46 @@ export default function ChallengeModal({
     fetchFriends();
     return () => { isMounted = false; };
   }, [user.uid]);
+
+  // Search any user (friend or not) by display name.
+  useEffect(() => {
+    let isMounted = true;
+    const term = searchTerm.trim();
+    if (term.length < 2) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const snap = await getDocs(
+          query(
+            collection(db, "profiles"),
+            where("displayName", ">=", term),
+            where("displayName", "<=", term + "\uf8ff"),
+            limit(20),
+          ),
+        );
+        if (!isMounted) return;
+        const friendIds = new Set(friends.map((f) => f.uid));
+        setSearchResults(
+          snap.docs
+            .map((d) => d.data() as UserData)
+            .filter((u) => u.uid && u.uid !== user.uid && !friendIds.has(u.uid)),
+        );
+      } catch (e) {
+        console.error("Error searching users:", e);
+        if (isMounted) setSearchResults([]);
+      } finally {
+        if (isMounted) setSearching(false);
+      }
+    }, 500);
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [searchTerm, friends, user.uid]);
 
   const sendChallenge = async (friend: UserData) => {
     let duration = selectedDuration;
@@ -271,7 +315,7 @@ export default function ChallengeModal({
           <X size={24} />
         </button>
         <h2 className="text-2xl font-black mb-6 text-center text-indigo-400">
-          اختر صديق للتحدي 🎯
+          اختر خصمك للتحدي 🎯
         </h2>
 
         <div className="mb-6">
@@ -306,17 +350,34 @@ export default function ChallengeModal({
           )}
         </div>
 
+        <div className="mb-4 relative">
+          <Search size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500" />
+          <input
+            type="text"
+            placeholder="ابحث عن أي رائد بالاسم لإرسال نزال..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full bg-black/30 border border-white/10 rounded-xl pr-10 pl-4 py-2.5 text-white text-sm focus:outline-none focus:border-indigo-500"
+          />
+        </div>
+
         {loading ? (
           <div className="py-8 text-center text-gray-500">
             جاري تحميل الأصدقاء...
           </div>
-        ) : friends.length === 0 ? (
-          <div className="py-8 text-center text-gray-500">
-            لا يوجد أصدقاء. ابحث عن رواد لتضيفهم!
-          </div>
         ) : (
           <div className="space-y-3 max-h-[40vh] overflow-y-auto custom-scrollbar pr-2">
-            {friends.map((friend) => (
+            {[...friends, ...searchResults].length === 0 && (
+              <div className="py-6 text-center text-gray-500 text-sm">
+                {searchTerm.trim().length >= 2
+                  ? "ما في نتائج بهذا الاسم."
+                  : "لا يوجد أصدقاء. ابحث فوق عن أي رائد لتحديه!"}
+              </div>
+            )}
+            {searching && (
+              <div className="py-3 text-center text-gray-500 text-sm">جاري البحث...</div>
+            )}
+            {[...friends, ...searchResults].map((friend) => (
               <div
                 key={friend.uid}
                 className="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/5 flex-wrap gap-2"
