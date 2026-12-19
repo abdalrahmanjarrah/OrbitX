@@ -22,6 +22,7 @@ import {
   runTransaction,
   bridgedRowPath,
   patchCachedUserXp,
+  isRemoteRowNewer,
 } from "../src/supabaseAdapter";
 
 const DB_KEY = "orbitx_fallback_db";
@@ -352,5 +353,27 @@ describe("patchCachedUserXp (instant XP reflection)", () => {
 
   it("is a no-op for users not in cache", () => {
     expect(() => patchCachedUserXp("xp_patch_ghost", 10, 1)).not.toThrow();
+  });
+});
+
+describe("isRemoteRowNewer (stale sweep guard)", () => {
+  it("skips a server row older than the cached optimistic write", () => {
+    const optimisticIso = "2026-12-19T17:10:00.000Z";
+    const olderRow = Date.parse(optimisticIso) - 5000;
+    expect(isRemoteRowNewer(optimisticIso, olderRow)).toBe(false);
+  });
+
+  it("accepts a server row newer than the cached stamp", () => {
+    const cached = 1797700000000;
+    expect(isRemoteRowNewer(String(cached), cached + 1000)).toBe(true);
+  });
+
+  it("accepts when the cached stamp is missing or unparsable", () => {
+    expect(isRemoteRowNewer(undefined, 123)).toBe(true);
+    expect(isRemoteRowNewer("not-a-date", 123)).toBe(true);
+  });
+
+  it("accepts any row when the row stamp is unparsable", () => {
+    expect(isRemoteRowNewer(123, null)).toBe(true);
   });
 });

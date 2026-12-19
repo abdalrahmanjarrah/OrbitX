@@ -208,6 +208,19 @@ if (typeof window !== "undefined") {
 const isoOf = (v: any): string =>
   !v ? "" : typeof v === "string" ? v : new Date(v).toISOString();
 
+// Delta sweeps can land after a local optimistic write; never let an older
+// server row overwrite fresher cached data. Millisecond-stamped bridges may
+// cache an ISO string from the optimistic path, so both sides are normalised.
+export const isRemoteRowNewer = (
+  prevUpdatedAt: unknown,
+  rowStamp: unknown,
+): boolean => {
+  const rowMs = toMs(rowStamp);
+  if (rowMs === null) return true;
+  const prevMs = toMs(prevUpdatedAt);
+  return prevMs === null || rowMs > prevMs;
+};
+
 const rowToCached = (scope: string, row: any): FallbackDoc => {
   const map = RELATIONAL_MAP[scope];
   return {
@@ -597,7 +610,7 @@ const refreshFromServer = async () => {
         const changedRemote =
           !prev ||
           (bridge?.syncIsMs
-            ? Number(rowStamp || 0) !== Number((prev.updated_at as any) || 0)
+            ? isRemoteRowNewer(prev.updated_at, rowStamp)
             : isoOf(prev.updated_at) !== isoOf(rowStamp));
         if (changedRemote) {
           setCached(
