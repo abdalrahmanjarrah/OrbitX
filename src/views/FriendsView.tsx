@@ -28,6 +28,7 @@ import {
   declineFriendRequest,
   filterProfilesByName,
   getLocalBlockedIds,
+  isAcceptedFriendship,
   isOnlineNow,
   sendFriendRequest,
   unblockUser,
@@ -83,7 +84,9 @@ export const FriendsView: React.FC<FriendsViewProps> = ({ user, onSelectUser }) 
       myFriendsSnap.docs.forEach((d: any) => {
         const data = d.data() as any;
         const fid = data.id || d.id;
-        if (fid && data.status) statusById.set(fid, data.status);
+        // Legacy rows have no status and are accepted friendships.
+        const status = isAcceptedFriendship(data.status) ? "accepted" : data.status;
+        if (fid && status) statusById.set(fid, status);
       });
       setFriendStatusById(statusById);
 

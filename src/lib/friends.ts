@@ -23,6 +23,12 @@ export interface FriendActor {
 
 // ---------- pure helpers ----------
 
+// A friendship row is a friend only when accepted. Rows written before the
+// status field existed carry no status and are legacy accepted friendships;
+// an explicit "pending" is a request that still needs the other side's yes.
+export const isAcceptedFriendship = (status: unknown): boolean =>
+  status == null || status === "" || status === "accepted";
+
 export const computeMutualFriendIds = (mine: Set<string>, theirs: Set<string>): string[] =>
   [...mine].filter((id) => theirs.has(id));
 

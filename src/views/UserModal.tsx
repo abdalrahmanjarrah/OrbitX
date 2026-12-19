@@ -82,7 +82,7 @@ import StarBackground from "../components/StarBackground";
 
 import { cn } from "../lib/utils";
 import { showToast } from "../lib/cosmicUI";
-import { blockUser, getLocalBlockedIds, unblockUser } from "../lib/friends";
+import { blockUser, getLocalBlockedIds, isAcceptedFriendship, unblockUser } from "../lib/friends";
 import {
   auth,
   db,
@@ -225,7 +225,7 @@ export default function UserModal({
     getDoc(doc(db, "users", currentUserId, "friends", userId)).then(async (snap) => {
       if (!isMounted || !snap.exists()) return;
       const data = snap.data() as { status?: string };
-      if (data.status !== "pending") {
+      if (isAcceptedFriendship(data.status)) {
         setIsFriend(true);
         return;
       }

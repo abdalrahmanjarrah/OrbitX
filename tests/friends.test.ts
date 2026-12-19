@@ -3,11 +3,20 @@ import {
   addToBlockedList,
   computeMutualFriendIds,
   filterProfilesByName,
+  isAcceptedFriendship,
   isOnlineNow,
   removeFromBlockedList,
 } from "../src/lib/friends";
 
 describe("friend helpers", () => {
+  it("treats only accepted (or legacy no-status) rows as friends", () => {
+    expect(isAcceptedFriendship("accepted")).toBe(true);
+    expect(isAcceptedFriendship(undefined)).toBe(true);
+    expect(isAcceptedFriendship(null)).toBe(true);
+    expect(isAcceptedFriendship("")).toBe(true);
+    expect(isAcceptedFriendship("pending")).toBe(false);
+  });
+
   it("computes mutual friends as the intersection of both lists", () => {
     const mine = new Set(["a", "b", "c"]);
     const theirs = new Set(["b", "c", "d"]);

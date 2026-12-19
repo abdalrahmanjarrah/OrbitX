@@ -6,6 +6,7 @@ import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, runTra
 import { motion, AnimatePresence } from "motion/react";
 import { ensurePushSubscription, sendPushToUser, isPushSupported } from "../../lib/pushManager";
 import { isPushOptInNeeded } from "../../lib/sessionCore";
+import { isAcceptedFriendship } from "../../lib/friends";
 
 interface ChallengeInvitesProps {
   incomingInvites: Challenge[];
@@ -66,7 +67,10 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
       try {
         const friendsRef = collection(db, "users", currentUser.uid, "friends");
         const snap = await getDocs(friendsRef);
-        const friendIds = snap.docs.map(doc => doc.id);
+        // Pending requests are not friends yet.
+        const friendIds = snap.docs
+          .filter((d) => isAcceptedFriendship((d.data() as any)?.status))
+          .map((doc) => doc.id);
 
         if (friendIds.length === 0) {
           setFriends([]);

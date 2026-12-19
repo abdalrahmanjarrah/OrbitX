@@ -81,6 +81,7 @@ import StarBackground from "../components/StarBackground";
 
 import { cn } from "../lib/utils";
 import { showToast } from "../lib/cosmicUI";
+import { isAcceptedFriendship } from "../lib/friends";
 import {
   auth,
   db,
@@ -188,7 +189,10 @@ export default function ChallengeModal({
       try {
         const q = query(collection(db, "users", user.uid, "friends"), limit(20));
         const snapshot = await getDocs(q);
-        const friendIds = snapshot.docs.map((doc) => doc.id);
+        // A pending request is not a friend yet.
+        const friendIds = snapshot.docs
+          .filter((d) => isAcceptedFriendship((d.data() as any)?.status))
+          .map((doc) => doc.id);
         if (friendIds.length > 0 && isMounted) {
           const friendsQuery = query(
             collection(db, "profiles"),
