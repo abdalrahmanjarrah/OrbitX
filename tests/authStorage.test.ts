@@ -39,6 +39,12 @@ const jwtWithRef = (ref: string) =>
     JSON.stringify({ ref, sub: "real-user", role: "authenticated" }),
   )}.${base64Url("signature")}`;
 
+// Older GoTrue tokens have no ref claim, only an issuer URL.
+const jwtWithIss = (ref: string) =>
+  `${base64Url(JSON.stringify({ alg: "HS256" }))}.${base64Url(
+    JSON.stringify({ iss: `https://${ref}.supabase.co/auth/v1`, sub: "real-user", role: "authenticated" }),
+  )}.${base64Url("signature")}`;
+
 const storedSessionForProject = (id: string, ref: string) =>
   JSON.stringify({
     access_token: jwtWithRef(ref),
@@ -236,8 +242,27 @@ describe("project ref guard", () => {
     expect(session?.user?.id).toBe("real-user");
   });
 
+  it("rejects a session whose issuer names another project (no ref claim)", () => {
+    const storage = storageFrom({
+      [CURRENT_KEY]: JSON.stringify({
+        access_token: jwtWithIss(OLD_REF),
+        refresh_token: "refresh-token",
+        user: { id: "real-user", is_anonymous: false, app_metadata: { provider: "google" } },
+      }),
+    });
+
+    const session = readAuthSession({
+      currentKey: CURRENT_KEY,
+      storage,
+      expectedProjectRef: CURRENT_REF,
+    });
+
+    expect(session).toBeNull();
+  });
+
   it("decodes the ref claim and tolerates garbage tokens", () => {
     expect(accessTokenProjectRef(jwtWithRef(OLD_REF))).toBe(OLD_REF);
+    expect(accessTokenProjectRef(jwtWithIss(OLD_REF))).toBe(OLD_REF);
     expect(accessTokenProjectRef("header.payload.signature")).toBeNull();
     expect(accessTokenProjectRef("")).toBeNull();
     expect(accessTokenProjectRef("onlyonesegment")).toBeNull();

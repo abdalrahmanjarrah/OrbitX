@@ -49,7 +49,12 @@ export const accessTokenProjectRef = (token: string): string | null => {
     const normalized = part.replace(/-/g, "+").replace(/_/g, "/");
     const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), "=");
     const payload = JSON.parse(atob(padded));
-    return typeof payload?.ref === "string" ? payload.ref : null;
+    if (typeof payload?.ref === "string") return payload.ref;
+    // Older GoTrue tokens carry no ref claim; the issuer URL names the project.
+    if (typeof payload?.iss === "string") {
+      return new URL(payload.iss).hostname.split(".")[0] || null;
+    }
+    return null;
   } catch {
     return null;
   }
