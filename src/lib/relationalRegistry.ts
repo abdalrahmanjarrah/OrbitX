@@ -677,7 +677,10 @@ export const TABLE_COLLECTIONS: Record<string, TableCollectionMap> = {
   support_tickets: {
     table: "support_tickets",
     keyField: "id",
-    syncCol: "created_at",
+    // Replies append to `messages` without touching created_at, so the delta
+    // sweep must follow the mutable stamp or updates never reach other clients.
+    syncCol: "updatedat",
+    syncIsMs: true,
     rowToDoc: supportTicketsRowToDoc,
     docToRow: supportTicketsDocToRow,
   },
