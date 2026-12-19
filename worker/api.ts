@@ -11,6 +11,7 @@ import {
   type WorkerEnv,
 } from "./lib/supabase";
 import { isPushConfigured, sendPushNotification } from "./lib/push";
+import { sweepStalePresence } from "./lib/presenceSweep";
 
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
@@ -324,7 +325,12 @@ export default {
     return new Response(assetResponse.body, { status: assetResponse.status, headers });
   },
 
-  async scheduled(_controller: unknown, env: WorkerEnv, context: { waitUntil(promise: Promise<unknown>): void }) {
+  async scheduled(controller: { cron?: string }, env: WorkerEnv, context: { waitUntil(promise: Promise<unknown>): void }) {
+    // One handler, two schedules (see wrangler.jsonc crons).
+    if (controller?.cron === "*/5 * * * *") {
+      context.waitUntil(sweepStalePresence(env));
+      return;
+    }
     context.waitUntil(sendDailyReminder(env));
   },
 };

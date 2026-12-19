@@ -40,7 +40,7 @@ function adminHeaders(env: WorkerEnv): HeadersInit {
   };
 }
 
-async function supabaseFetch(
+export async function supabaseFetch(
   env: WorkerEnv,
   path: string,
   init: RequestInit = {}
