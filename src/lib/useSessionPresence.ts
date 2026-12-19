@@ -37,7 +37,10 @@ export interface SessionPresenceShared {
 }
 
 const PRESENCE_HEARTBEAT_MS = 20000; // write my own "I'm alive" marker every 20s while joined
-const PRESENCE_STALE_MS = 120000;    // no heartbeat for 2 min → user is a ghost (closed the site)
+// Hidden tabs throttle timers (often to 1/min) and can freeze entirely, so a
+// short window would kick members whose tab is still open. 5 min tolerates
+// throttling; a real close is still removed instantly by the unload beacon.
+const PRESENCE_STALE_MS = 300000;    // no heartbeat for 5 min → user is a ghost (closed the site)
 const SWEEP_INTERVAL_MS = 30000;     // how often a joined client re-checks the point room
 const IDLE_HOST_KICK_MS = 30 * 60 * 1000; // leader idle (round not running) for 30 min → kicked out of the round
 
@@ -248,7 +251,14 @@ export function useSessionPresence(
     };
     beat();
     heartbeatRef.current = setInterval(beat, PRESENCE_HEARTBEAT_MS);
+    // Returning to the tab beats immediately: a throttled/frozen hidden tab
+    // must not look like a ghost right when the user comes back.
+    const beatOnVisible = () => {
+      if (document.visibilityState === "visible") beat();
+    };
+    document.addEventListener("visibilitychange", beatOnVisible);
     return () => {
+      document.removeEventListener("visibilitychange", beatOnVisible);
       if (heartbeatRef.current) {
         clearInterval(heartbeatRef.current);
         heartbeatRef.current = null;

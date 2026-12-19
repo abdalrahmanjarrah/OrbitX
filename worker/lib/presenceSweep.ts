@@ -3,7 +3,7 @@
 // waiting for another joined client to run the client-side sweep.
 import { callRpc, deleteDocument, supabaseFetch, type WorkerEnv } from "./supabase";
 
-const STALE_MS = 120_000; // same window as the client: no heartbeat for 2 min
+const STALE_MS = 300_000; // 5 min: hidden tabs throttle timers, so don't kick open tabs
 
 export interface SweepRoomRow {
   id: string;

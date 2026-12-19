@@ -16,10 +16,10 @@ describe("staleParticipants", () => {
     expect(stale).toEqual([]);
   });
 
-  it("removes a participant whose heartbeat stopped for over 2 minutes", () => {
+  it("removes a participant whose heartbeat stopped for over 5 minutes", () => {
     const stale = staleParticipants(
       { participants: ["a"], updatedAt: NOW - 60_000 },
-      presence({ a: { lastSeenAt: NOW - 121_000 } }),
+      presence({ a: { lastSeenAt: NOW - 301_000 } }),
       NOW,
     );
     expect(stale).toEqual(["a"]);
@@ -28,7 +28,7 @@ describe("staleParticipants", () => {
   it("falls back to joinedAt when lastSeenAt is missing", () => {
     const stale = staleParticipants(
       { participants: ["a"], updatedAt: NOW },
-      presence({ a: { joinedAt: NOW - 180_000 } }),
+      presence({ a: { joinedAt: NOW - 360_000 } }),
       NOW,
     );
     expect(stale).toEqual(["a"]);
@@ -45,7 +45,7 @@ describe("staleParticipants", () => {
 
   it("removes a member with no presence doc once the room has been quiet past the window", () => {
     const stale = staleParticipants(
-      { participants: ["a"], updatedAt: NOW - 180_000 },
+      { participants: ["a"], updatedAt: NOW - 360_000 },
       presence({}),
       NOW,
     );
@@ -54,8 +54,8 @@ describe("staleParticipants", () => {
 
   it("only judges participants of that room", () => {
     const stale = staleParticipants(
-      { participants: ["a", "b"], updatedAt: NOW - 180_000 },
-      presence({ a: { lastSeenAt: NOW - 10_000 }, b: { lastSeenAt: NOW - 200_000 } }),
+      { participants: ["a", "b"], updatedAt: NOW - 360_000 },
+      presence({ a: { lastSeenAt: NOW - 10_000 }, b: { lastSeenAt: NOW - 400_000 } }),
       NOW,
     );
     expect(stale).toEqual(["b"]);
