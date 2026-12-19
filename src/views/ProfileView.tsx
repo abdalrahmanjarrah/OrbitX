@@ -44,6 +44,7 @@ import {
 import { UserData } from "../shared";
 import { cn } from "../lib/utils";
 import { showToast } from "../lib/cosmicUI";
+import { isAcceptedFriendship } from "../lib/friends";
 import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../context/ThemeContext";
 import { getLevelFromXp, getLevelProgress, getLevelColor, getXpForLevel, getRemainingXpToNextLevel, getLevelRankName, getLevelUpReward, MILESTONE_LEVELS } from "../lib/levelConfig";
@@ -108,7 +109,10 @@ export default function ProfileView({
           limit(20),
         );
         const snapshot = await getDocs(q);
-        const friendIds = snapshot.docs.map((doc) => doc.id);
+        // Only accepted friendships count; a sent request is not a friend yet.
+        const friendIds = snapshot.docs
+          .filter((d) => isAcceptedFriendship((d.data() as any)?.status))
+          .map((doc) => doc.id);
         if (friendIds.length > 0) {
           const friendsQuery = query(
             collection(db, "profiles"),
