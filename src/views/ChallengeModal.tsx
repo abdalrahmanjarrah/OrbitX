@@ -82,6 +82,8 @@ import StarBackground from "../components/StarBackground";
 import { cn } from "../lib/utils";
 import { showToast } from "../lib/cosmicUI";
 import { isAcceptedFriendship } from "../lib/friends";
+import { mergeDuelCandidates } from "../lib/duelOpponents";
+import { DuelSearchInput, useDuelOpponentSearch } from "../components/challenges/DuelOpponentSearch";
 import {
   auth,
   db,
@@ -175,9 +177,24 @@ export default function ChallengeModal({
   const [selectedDuration, setSelectedDuration] = useState<number>(60);
   const [customDuration, setCustomDuration] = useState<string>("");
   // Dueling no longer requires friendship: search any رائد by name.
-  const [searchTerm, setSearchTerm] = useState("");
-  const [searchResults, setSearchResults] = useState<UserData[]>([]);
-  const [searching, setSearching] = useState(false);
+  const {
+    term: opponentQuery,
+    setTerm: setOpponentQuery,
+    results: opponentResults,
+    searching,
+  } = useDuelOpponentSearch(user.uid);
+  const [sendingTo, setSendingTo] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const duelCandidates = mergeDuelCandidates(user.uid, friends, opponentResults);
+
+  // Native modal: the browser owns focus containment, Esc and focus return.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      if (dialog?.open) dialog.close();
+    };
+  }, []);
 
   const DURATION_OPTIONS = [
     { label: "ساعة واحدة", value: 60 },
@@ -217,47 +234,8 @@ export default function ChallengeModal({
     return () => { isMounted = false; };
   }, [user.uid]);
 
-  // Search any user (friend or not) by display name.
-  useEffect(() => {
-    let isMounted = true;
-    const term = searchTerm.trim();
-    if (term.length < 2) {
-      setSearchResults([]);
-      setSearching(false);
-      return;
-    }
-    setSearching(true);
-    const timer = setTimeout(async () => {
-      try {
-        const snap = await getDocs(
-          query(
-            collection(db, "profiles"),
-            where("displayName", ">=", term),
-            where("displayName", "<=", term + "\uf8ff"),
-            limit(20),
-          ),
-        );
-        if (!isMounted) return;
-        const friendIds = new Set(friends.map((f) => f.uid));
-        setSearchResults(
-          snap.docs
-            .map((d) => d.data() as UserData)
-            .filter((u) => u.uid && u.uid !== user.uid && !friendIds.has(u.uid)),
-        );
-      } catch (e) {
-        console.error("Error searching users:", e);
-        if (isMounted) setSearchResults([]);
-      } finally {
-        if (isMounted) setSearching(false);
-      }
-    }, 500);
-    return () => {
-      isMounted = false;
-      clearTimeout(timer);
-    };
-  }, [searchTerm, friends, user.uid]);
-
-  const sendChallenge = async (friend: UserData) => {
+  const sendChallenge = async (opponent: UserData) => {
+    if (sendingTo) return;
     let duration = selectedDuration;
     if (duration === -1) {
       duration = parseInt(customDuration, 10);
@@ -267,12 +245,13 @@ export default function ChallengeModal({
       }
     }
 
+    setSendingTo(opponent.uid);
     try {
       const docRef = await addDoc(collection(db, "challenges"), {
         challengerId: user.uid,
         challengerName: user.displayName,
-        challengedId: friend.uid,
-        challengedName: friend.displayName || "صديق",
+        challengedId: opponent.uid,
+        challengedName: opponent.displayName || "رائد",
         status: "pending",
         createdAt: Date.now(),
         durationMinutes: duration,
@@ -283,7 +262,7 @@ export default function ChallengeModal({
       
       ChallengeDebugger.logCreation(docRef.id, duration);
 
-      addDoc(collection(db, "users", friend.uid, "notifications"), {
+      addDoc(collection(db, "users", opponent.uid, "notifications"), {
         type: "challenge",
         content: `دعاك ${user.displayName} لتحدي دراسي لمدة ${duration} دقيقة!`,
         challengeId: docRef.id,
@@ -298,15 +277,26 @@ export default function ChallengeModal({
       onClose();
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, "challenges");
+    } finally {
+      setSendingTo(null);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-900/20 backdrop-blur-sm">
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
+      onClick={(e) => {
+        // Light dismiss on the backdrop (closedby is not supported everywhere).
+        if (e.target === dialogRef.current) dialogRef.current?.close();
+      }}
+      aria-labelledby="duel-title"
+      className="m-auto w-full max-w-md rounded-3xl border border-white/10 bg-space-dark p-0 text-white backdrop:bg-slate-900/60 backdrop:backdrop-blur-sm"
+    >
       <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        className="bg-space-dark rounded-3xl p-6 md:p-8 w-full max-w-md border border-white/10 shadow-2xl shadow-indigo-900/20 relative max-h-[90vh] overflow-y-auto custom-scrollbar"
+        className="bg-space-dark rounded-3xl p-6 md:p-8 w-full border border-white/10 shadow-2xl shadow-indigo-900/20 relative max-h-[90vh] overflow-y-auto custom-scrollbar"
       >
         <button
           onClick={onClose}
@@ -314,7 +304,7 @@ export default function ChallengeModal({
         >
           <X size={24} />
         </button>
-        <h2 className="text-2xl font-black mb-6 text-center text-indigo-400">
+        <h2 id="duel-title" className="text-2xl font-black mb-6 text-center text-indigo-400">
           اختر خصمك للتحدي 🎯
         </h2>
 
@@ -350,14 +340,13 @@ export default function ChallengeModal({
           )}
         </div>
 
-        <div className="mb-4 relative">
-          <Search size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500" />
-          <input
-            type="text"
+        <div className="mb-4">
+          <DuelSearchInput
+            value={opponentQuery}
+            onChange={setOpponentQuery}
+            searching={searching}
+            autoFocus
             placeholder="ابحث عن أي رائد بالاسم لإرسال نزال..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-black/30 border border-white/10 rounded-xl pr-10 pl-4 py-2.5 text-white text-sm focus:outline-none focus:border-indigo-500"
           />
         </div>
 
@@ -366,32 +355,29 @@ export default function ChallengeModal({
             جاري تحميل الأصدقاء...
           </div>
         ) : (
-          <div className="space-y-3 max-h-[40vh] overflow-y-auto custom-scrollbar pr-2">
-            {[...friends, ...searchResults].length === 0 && (
+          <div className="space-y-3 max-h-[40vh] overflow-y-auto custom-scrollbar pr-2" aria-live="polite">
+            {duelCandidates.length === 0 && (
               <div className="py-6 text-center text-gray-500 text-sm">
-                {searchTerm.trim().length >= 2
+                {opponentQuery.trim().length >= 2
                   ? "ما في نتائج بهذا الاسم."
                   : "لا يوجد أصدقاء. ابحث فوق عن أي رائد لتحديه!"}
               </div>
             )}
-            {searching && (
-              <div className="py-3 text-center text-gray-500 text-sm">جاري البحث...</div>
-            )}
-            {[...friends, ...searchResults].map((friend) => (
+            {duelCandidates.map((opponent) => (
               <div
-                key={friend.uid}
+                key={opponent.uid}
                 className="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/5 flex-wrap gap-2"
               >
                 <div className="flex items-center gap-3">
                   <div className="relative">
                     <img
-                      src={friend.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${friend.uid}`}
-                      alt={friend.displayName}
+                      src={opponent.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${opponent.uid}`}
+                      alt={opponent.displayName || "رائد"}
                       className="w-10 h-10 rounded-full object-cover border border-white/10"
                       referrerPolicy="no-referrer"
                     />
-                    {friend.lastActiveTime &&
-                      Date.now() - friend.lastActiveTime < 300000 && (
+                    {opponent.lastActiveTime &&
+                      Date.now() - opponent.lastActiveTime < 300000 && (
                         <div
                           className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-[#0a0b16]"
                           title="متصل الآن"
@@ -400,24 +386,26 @@ export default function ChallengeModal({
                   </div>
                   <div>
                     <div className="font-bold text-sm">
-                      {friend.displayName}
+                      {opponent.displayName}
                     </div>
                     <div className="text-[10px] text-gray-400">
-                      المستوى {friend.level}
+                      المستوى {opponent.level}
                     </div>
                   </div>
                 </div>
                 <button
-                  onClick={() => sendChallenge(friend)}
-                  className="px-4 py-2 bg-indigo-500 hover:bg-indigo-600 rounded-xl text-xs font-bold transition-all shadow-sm shadow-indigo-500/20 text-white"
+                  onClick={() => sendChallenge(opponent)}
+                  disabled={sendingTo !== null}
+                  aria-busy={sendingTo === opponent.uid}
+                  className="min-h-11 px-4 py-2 bg-indigo-500 hover:bg-indigo-600 rounded-xl text-xs font-bold transition-all shadow-sm shadow-indigo-500/20 text-white disabled:opacity-50 disabled:pointer-events-none focus-visible:ring-2 focus-visible:ring-indigo-300"
                 >
-                  إرسال تحدي
+                  {sendingTo === opponent.uid ? "جاري الإرسال..." : "إرسال تحدي"}
                 </button>
               </div>
             ))}
           </div>
         )}
       </motion.div>
-    </div>
+    </dialog>
   );
 }

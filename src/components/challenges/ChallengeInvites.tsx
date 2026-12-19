@@ -6,7 +6,10 @@ import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, runTra
 import { motion, AnimatePresence } from "motion/react";
 import { ensurePushSubscription, sendPushToUser, isPushSupported } from "../../lib/pushManager";
 import { isPushOptInNeeded } from "../../lib/sessionCore";
+import { showToast } from "../../lib/cosmicUI";
 import { isAcceptedFriendship } from "../../lib/friends";
+import { mergeDuelCandidates } from "../../lib/duelOpponents";
+import { DuelSearchInput, useDuelOpponentSearch } from "./DuelOpponentSearch";
 
 interface ChallengeInvitesProps {
   incomingInvites: Challenge[];
@@ -42,6 +45,14 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
   const [sendingInvite, setSendingInvite] = useState(false);
   const [busyChallengeIds, setBusyChallengeIds] = useState<string[]>([]);
   const [pushStatus, setPushStatus] = useState<"idle" | "working" | "done" | "blocked">("idle");
+  // Dueling no longer requires friendship: search any رائد by name.
+  const {
+    term: opponentQuery,
+    setTerm: setOpponentQuery,
+    results: opponentResults,
+    searching,
+  } = useDuelOpponentSearch(currentUser.uid);
+  const duelCandidates = mergeDuelCandidates(currentUser.uid, friends, opponentResults);
 
   const pushPermission =
     typeof Notification === "undefined" ? "unsupported" : Notification.permission;
@@ -213,8 +224,9 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
 
       const docRef = await addDoc(collection(db, "challenges"), challengeData);
 
-      // Create a push notification
-      await addDoc(collection(db, "users", selectedFriend.uid, "notifications"), {
+      // Create a push notification (best effort: the duel already exists,
+      // so a notification failure must not make the sender retry and duplicate it).
+      addDoc(collection(db, "users", selectedFriend.uid, "notifications"), {
         type: "challenge",
         content: `⚡ ${currentUser.displayName} رمى عليك صفخة: مين يجمع أكتر دقائق تركيز خلال ${formatDuration(duration)}؟`,
         challengeId: docRef.id,
@@ -223,7 +235,7 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
         senderPhoto: currentUser.photoURL,
         read: false,
         timestamp: serverTimestamp(),
-      });
+      }).catch(console.error);
 
       ensurePushSubscription(currentUser.uid);
       sendPushToUser(
@@ -237,6 +249,7 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
       onRefresh();
     } catch (err) {
       console.error("Error creating manual challenge:", err);
+      showToast("ما انطلق النزال — جرّب مرة ثانية.", "error");
     } finally {
       setSendingInvite(false);
     }
@@ -281,23 +294,31 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
           <div className="flex justify-center py-6">
             <Loader2 size={20} className="text-rose-400 animate-spin" />
           </div>
-        ) : friends.length === 0 ? (
-          <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 text-center text-xs text-gray-500">
-            لا توجد حسابات زملاء حالية. انتقل لقسم "البث والاستكشاف" لإضافة مرافقين في رحلتك!
-          </div>
         ) : (
           <div className="space-y-4">
             <div>
               <label className="text-xs text-gray-300 font-semibold block mb-2">اختر المقاتل</label>
-              <div className="grid grid-cols-2 gap-2 overflow-y-auto max-h-[170px] pr-1">
-                {friends.map((friend) => {
+              <DuelSearchInput
+                value={opponentQuery}
+                onChange={setOpponentQuery}
+                searching={searching}
+                placeholder="ابحث عن أي رائد بالاسم..."
+              />
+              <div className="grid grid-cols-2 gap-2 overflow-y-auto max-h-[170px] pr-1 mt-2">
+                {duelCandidates.length === 0 && (
+                  <div className="col-span-2 p-3 rounded-xl bg-white/[0.02] border border-white/5 text-center text-xs text-gray-500">
+                    ما في نتائج بعد — اكتب اسم رائد للبحث.
+                  </div>
+                )}
+                {duelCandidates.map((friend) => {
                   const isSelected = selectedFriend?.uid === friend.uid;
                   return (
                     <button
                       key={friend.uid}
                       type="button"
                       onClick={() => setSelectedFriend(friend)}
-                      className={`p-2.5 rounded-xl border text-right transition-all flex items-center gap-2.5 ${
+                      aria-pressed={isSelected}
+                      className={`min-h-11 p-2.5 rounded-xl border text-right transition-all flex items-center gap-2.5 focus-visible:ring-2 focus-visible:ring-rose-300 ${
                         isSelected
                           ? "bg-rose-500/10 border-rose-500/60 text-white shadow-[0_4px_16px_rgba(244,63,94,0.2)]"
                           : "bg-white/[0.01] border-white/5 text-gray-400 hover:border-rose-500/30 hover:text-white"
@@ -305,7 +326,7 @@ export const ChallengeInvites: React.FC<ChallengeInvitesProps> = ({
                     >
                       <div className="w-8 h-8 rounded-lg bg-rose-500/15 border border-rose-500/20 flex items-center justify-center shrink-0 overflow-hidden">
                         {friend.photoURL ? (
-                          <img src={friend.photoURL} alt={friend.displayName} className="w-full h-full object-cover" />
+                          <img src={friend.photoURL} alt={friend.displayName || "رائد"} className="w-full h-full object-cover" />
                         ) : (
                           <User size={14} className="text-rose-400" />
                         )}
