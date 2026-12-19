@@ -48,6 +48,18 @@ const TABLES = [
   "admins",
   "site_settings",
   "documents",
+  // Exposed by PostgREST but missed by the original 19-table list.
+  "admin_alerts",
+  "admin_config",
+  "advices",
+  "app_updates",
+  "errors",
+  "exhibitions",
+  "global_notifications",
+  "suggestions",
+  "support_tickets",
+  "system",
+  "xp_ledger",
 ];
 
 const PAGE = 1000;
