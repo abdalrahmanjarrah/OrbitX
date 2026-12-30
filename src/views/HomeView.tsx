@@ -574,7 +574,7 @@ export default function HomeView({
             </div>
           </div>
 
-          <div className="w-full md:w-auto flex flex-col sm:flex-row gap-4 shrink-0">
+          <div className="w-full md:w-auto flex flex-col gap-4 shrink-0">
              <div className="flex flex-col justify-center px-6 py-4 rounded-3xl bg-space-dark/60 backdrop-blur-md border border-white/5 relative overflow-hidden group">
                 <div className="absolute inset-0 bg-gradient-to-tr from-cyan-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
                 <span className="text-gray-400 text-xs font-bold uppercase tracking-widest mb-1 flex items-center gap-2">
