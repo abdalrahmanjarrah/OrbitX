@@ -927,6 +927,7 @@ export default function Dashboard({
           )}
 
           <div
+            id="orbitx-xp-bar"
             className="tour-step-stats flex items-center gap-1.5 sm:gap-2.5 bg-gradient-to-r from-indigo-500/10 to-transparent hover:bg-indigo-500/20 transition-all border border-indigo-500/20 rounded-full p-1 pl-1 sm:pl-3 cursor-pointer backdrop-blur-xl group"
             onClick={() => handleTabChange("profile")}
           >

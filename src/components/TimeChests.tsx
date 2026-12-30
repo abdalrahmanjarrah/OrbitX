@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
-import { Timer, Lock, CheckCircle, Gift } from "lucide-react";
+import { CheckCircle, Gift } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { getChestState, claimChest, CHEST_CONFIG } from "../lib/timeChests";
 import { useLanguage } from "../context/LanguageContext";
 import type { UserData } from "../shared";
 import { cn } from "../lib/utils";
+import { createPortal } from "react-dom";
 import { showToast } from "../lib/cosmicUI";
 import { TreasureChest3D } from "./TreasureChest3D";
 
@@ -21,45 +22,13 @@ interface TimeChestsProps {
   user: UserData;
 }
 
-// Visual flavour per chest: gradient, glow & frame colour.
-const CHEST_STYLE = [
-  {
-    readyBg: "from-emerald-500/30 to-teal-500/10",
-    border: "border-emerald-400/60",
-    glow: "rgba(16,185,129,0.45)",
-    label: "5 د",
-  },
-  {
-    readyBg: "from-sky-500/30 to-indigo-500/10",
-    border: "border-sky-400/60",
-    glow: "rgba(56,189,248,0.45)",
-    label: "15 د",
-  },
-  {
-    readyBg: "from-amber-500/30 to-yellow-500/10",
-    border: "border-amber-400/60",
-    glow: "rgba(245,158,11,0.5)",
-    label: "30 د",
-  },
-  {
-    readyBg: "from-orange-500/30 to-red-500/10",
-    border: "border-orange-400/60",
-    glow: "rgba(249,115,22,0.5)",
-    label: "60 د",
-  },
-  {
-    readyBg: "from-fuchsia-500/30 to-purple-500/10",
-    border: "border-fuchsia-400/60",
-    glow: "rgba(217,70,239,0.5)",
-    label: "2 س",
-  },
-];
-
 export function TimeChests({ user }: TimeChestsProps) {
   const { isAr } = useLanguage();
   const [state, setState] = useState(() => getChestState(user));
   const [claiming, setClaiming] = useState<number | null>(null);
-  const [showReward, setShowReward] = useState<{ xp: number; icon: string } | null>(null);
+  // Claimed XP flies from this card up to the XP bar in the header.
+  const [rewardFly, setRewardFly] = useState<{ xp: number; icon: string; fromX: number; fromY: number; toX: number; toY: number } | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   // If a claim fails transiently (e.g. offline) while the chest is still
   // ready, we schedule an automatic retry. Server refusals (already claimed /
   // not yet due) refresh the state instead of retrying.
@@ -82,9 +51,18 @@ export function TimeChests({ user }: TimeChestsProps) {
   const tryClaim = useCallback(async (i: number) => {
     const granted = await claimChest(i, user);
     if (granted > 0) {
-      setShowReward({ xp: CHEST_CONFIG[i].xp, icon: CHEST_CONFIG[i].icon });
+      const cardRect = cardRef.current?.getBoundingClientRect();
+      const barRect = document.getElementById("orbitx-xp-bar")?.getBoundingClientRect();
+      setRewardFly({
+        xp: CHEST_CONFIG[i].xp,
+        icon: CHEST_CONFIG[i].icon,
+        fromX: cardRect ? cardRect.left + cardRect.width / 2 : window.innerWidth / 2,
+        fromY: cardRect ? cardRect.top + cardRect.height / 2 : window.innerHeight / 2,
+        toX: barRect && barRect.width > 0 ? barRect.left + barRect.width / 2 : window.innerWidth - 70,
+        toY: barRect && barRect.height > 0 ? barRect.top + barRect.height / 2 : 36,
+      });
       setState(getChestState(user));
-      setTimeout(() => setShowReward(null), 2500);
+      setTimeout(() => setRewardFly(null), 1350);
       return true;
     }
     return false;
@@ -147,27 +125,13 @@ export function TimeChests({ user }: TimeChestsProps) {
     return () => clearTimeout(timeout);
   }, [retryQueue, retryIn, tryClaim]);
 
-  const nextLockedIdx = state.statuses.findIndex((s) => s === "locked");
   const activeReadyIdx = state.statuses.findIndex((s) => s === "ready");
   const retrying = retryQueue.length > 0;
 
   return (
-    <div className="relative rounded-3xl bg-gradient-to-br from-[#0e1025]/90 to-[#141833]/80 backdrop-blur-xl border border-white/5 p-5 overflow-hidden group hover:border-amber-500/30 transition-all">
+    <>
+    <div ref={cardRef} className="relative rounded-3xl bg-gradient-to-br from-[#0e1025]/90 to-[#141833]/80 backdrop-blur-xl border border-white/5 p-5 overflow-hidden group hover:border-amber-500/30 transition-all">
       <div className="absolute inset-0 bg-gradient-to-tr from-amber-500/10 via-transparent to-fuchsia-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-
-      <div className="relative flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30">
-            <Timer size={14} className="text-amber-400" />
-          </div>
-          <h3 className="text-sm font-black text-white">
-            {isAr ? "صناديق الوقت" : "Time Chests"}
-          </h3>
-        </div>
-        <span className="text-[10px] text-amber-400/70 font-mono tracking-wider">
-          {isAr ? `أرباح: +${CHEST_CONFIG.reduce((a, c) => a + c.xp, 0)} XP` : `Total: +${CHEST_CONFIG.reduce((a, c) => a + c.xp, 0)} XP`}
-        </span>
-      </div>
 
       {/* 3D chest — shakes while a chest is ready; opening it starts the
           next chest's countdown (existing cycle logic in lib/timeChests). */}
@@ -191,28 +155,7 @@ export function TimeChests({ user }: TimeChestsProps) {
         )}
       </div>
 
-      {/* All chest states at a glance. */}
-      <div className="relative flex flex-wrap justify-center gap-1.5 mb-4">
-        {CHEST_CONFIG.map((chest, i) => {
-          const status = state.statuses[i];
-          const st = CHEST_STYLE[i];
-          return (
-            <span key={i} className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-mono",
-              status === "claimed"
-                ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-400/80"
-                : status === "ready"
-                  ? cn("bg-gradient-to-b text-white animate-pulse", st.readyBg, st.border)
-                  : "bg-white/[0.03] border-white/5 text-gray-500",
-            )}>
-              {status === "claimed" ? <CheckCircle size={10} /> : status === "ready" ? <Gift size={10} /> : <Lock size={10} />}
-              +{chest.xp} · {st.label}
-            </span>
-          );
-        })}
-      </div>
-
-      <div className="relative flex items-center justify-between text-[11px]">
+      <div className="relative text-center">
         {retrying ? (
           <span className="font-bold text-amber-400/90 flex items-center gap-1.5">
             <Gift size={13} className="animate-pulse" />
@@ -225,36 +168,35 @@ export function TimeChests({ user }: TimeChestsProps) {
             <CheckCircle size={13} />
             {isAr ? "أكملت الدورة! تتجدد بعد 24 ساعة" : "Cycle complete! Resets in 24h"}
           </span>
-        ) : nextLockedIdx >= 0 ? (
-          <span className="font-bold text-gray-500 flex items-center gap-1.5">
-            <Timer size={13} className="text-amber-400/70" />
-            {isAr ? "الصندوق الجاي يفتح بعد" : "Next chest in"}{" "}
-            <span className="text-amber-400 font-black font-mono">{formatTime(state.timeUntilNext)}</span>
-          </span>
         ) : (
-          <span className="font-bold text-amber-400/80 flex items-center gap-1.5">
-            <Gift size={13} />
-            {isAr ? "صندوق جاهز! اضغط لفتحه" : "Chest ready! Tap to open"}
+          <span className="font-black font-mono text-xl text-amber-400 tracking-wider">
+            {formatTime(activeReadyIdx >= 0 ? 0 : state.timeUntilNext)}
           </span>
         )}
-        <span className="text-gray-600">{isAr ? "كل صندوق زيادة بوقته" : "Higher chests need more time"}</span>
       </div>
 
-      <AnimatePresence>
-        {showReward && (
-          <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.8 }}
-            animate={{ opacity: 1, y: -10, scale: 1 }}
-            exit={{ opacity: 0, y: -30, scale: 0.8 }}
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-10"
-          >
-            <div className="bg-amber-500/20 border border-amber-500/40 rounded-2xl px-5 py-3 backdrop-blur-xl shadow-[0_0_40px_rgba(245,158,11,0.3)]">
-              <div className="text-2xl mb-1">{showReward.icon}</div>
-              <div className="text-sm font-black text-amber-300">+{showReward.xp} XP</div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
+
+    {createPortal(
+    <AnimatePresence>
+      {rewardFly && (
+        <motion.div
+          key="xp-fly-to-bar"
+          initial={{ x: rewardFly.fromX - 36, y: rewardFly.fromY - 20, opacity: 1, scale: 1 }}
+          animate={{ x: rewardFly.toX - 36, y: rewardFly.toY - 20, opacity: [1, 1, 0.85], scale: [1, 1.12, 0.45] }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 1.25, ease: "easeInOut" }}
+          className="fixed left-0 top-0 z-[120] pointer-events-none"
+        >
+          <div className="flex items-center gap-1.5 bg-amber-500/25 border border-amber-500/50 rounded-full px-3 py-1.5 backdrop-blur-xl shadow-[0_0_30px_rgba(245,158,11,0.35)]">
+            <span className="text-sm leading-none">{rewardFly.icon}</span>
+            <span className="text-sm font-black text-amber-300 whitespace-nowrap">+{rewardFly.xp} XP</span>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body,
+    )}
+    </>
   );
 }
