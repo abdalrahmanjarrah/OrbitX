@@ -82,9 +82,6 @@ export function DailyHabitCard({ user, bare = false }: { user: UserData; bare?: 
           {streak === 1 ? "يوم" : "أيام متتالية"}
         </span>
       </div>
-      <p className="text-sm text-gray-400 leading-relaxed mt-1.5">
-        كل يوم تركّز = +1 في السلسلة. فاتك يوم؟ ترجع من الأول.
-      </p>
       {rewardDue ? (
         <button
           onClick={handleClaim}
