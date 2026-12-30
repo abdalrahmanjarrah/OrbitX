@@ -1,6 +1,6 @@
 // Real-time Observability, Diagnostics and Fault-Tolerance Engineering Engine
 // Provides high-fidelity trace analysis, database latent monitoring, clock skews, and listener stethoscopes.
-// Press Alt+Shift+D or click the small debug beacon at the bottom right to toggle the panel in dev mode.
+// Press Alt+Shift+D to toggle the panel in dev mode.
 
 import React, { useRef, useEffect } from "react";
 
@@ -47,11 +47,7 @@ export function authorizeDebugger(isAuthorized: boolean) {
   }
 
   if (typeof document !== "undefined") {
-    const beacon = document.querySelector(".diag-toggle-beacon") as HTMLElement | null;
     const panel = document.querySelector(".diag-hud-overlay") as HTMLElement | null;
-    if (beacon) {
-      beacon.style.display = isAuthorized ? "flex" : "none";
-    }
     if (panel) {
       if (!isAuthorized) {
         panel.classList.remove("is-open");
@@ -859,56 +855,9 @@ function createVisualDiagnosticsPanel() {
       .diag-trace-row-error { background: rgba(239, 68, 68, 0.06); color: #fca5a5; }
       .diag-trace-row-critical { background: rgba(220, 38, 38, 0.15); color: #f87171; border-left: 2px solid #ef4444; }
       
-      .diag-toggle-beacon {
-        position: fixed;
-        bottom: 12px;
-        right: 12px;
-        width: 16px;
-        height: 16px;
-        background: rgba(99, 102, 241, 0.15);
-        border: 1px solid rgba(99, 102, 241, 0.4);
-        border-radius: 50%;
-        cursor: pointer;
-        z-index: 99999;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: all 0.25s ease;
-      }
-      .diag-toggle-beacon:hover {
-        background: rgba(99, 102, 241, 0.5);
-        transform: scale(1.15);
-      }
-      .diag-toggle-beacon-pulse {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: #818cf8;
-      }
-      .diag-toggle-beacon.has-issue {
-        background: rgba(239, 68, 68, 0.15);
-        border: 1px solid rgba(239, 68, 68, 0.6);
-      }
-      .diag-toggle-beacon.has-issue .diag-toggle-beacon-pulse {
-        background: #f87171;
-        animation: diag-pulse 0.8s infinite alternate;
-      }
-      @keyframes diag-pulse {
-        from { transform: scale(0.75); opacity: 0.5; }
-        to { transform: scale(1.3); opacity: 1; }
-      }
     `;
     document.head.appendChild(style);
   }
-
-  // Create Beacon Button
-  const beacon = document.createElement("div");
-  beacon.className = "diag-toggle-beacon";
-  beacon.title = "Astro DEV Diagnostics Console (Alt+Shift+D)";
-  const pulse = document.createElement("div");
-  pulse.className = "diag-toggle-beacon-pulse";
-  beacon.appendChild(pulse);
-  document.body.appendChild(beacon);
 
   // Create Main Panel
   const panel = document.createElement("div");
@@ -1063,7 +1012,6 @@ function createVisualDiagnosticsPanel() {
     renderDiagnostics();
   };
 
-  beacon.addEventListener("click", togglePanel);
   document.getElementById("diag-close-btn")?.addEventListener("click", togglePanel);
   document.getElementById("diag-clear-logs")?.addEventListener("click", () => {
     traceBuffer.length = 0;
@@ -1082,11 +1030,6 @@ function createVisualDiagnosticsPanel() {
   (window as any).__onDiagnosticUpdate = () => {
     if (panel.classList.contains("is-open") || multiTabConflictDetected) {
       renderDiagnostics();
-    }
-    if (multiTabConflictDetected || latencySpikesCount > 0) {
-      beacon.classList.add("has-issue");
-    } else {
-      beacon.classList.remove("has-issue");
     }
   };
 
