@@ -161,7 +161,6 @@ import StationCard from './StationCard';
 import { getGreetingForTime } from '../lib/dashboardGreetings';
 import { DailyHabitCard } from '../components/DailyHabitCard';
 import { TimeChests } from '../components/TimeChests';
-import { ReferralCard } from '../components/ReferralCard';
 import ExhibitionGallery from './ExhibitionGallery';
 import SuggestionsSection from './SuggestionsSection';
 import QuranPlayer from './QuranPlayer';
@@ -920,10 +919,9 @@ export default function HomeView({
         )}
       </AnimatePresence>
 
-      {/* Time Chests + Referral — at the bottom */}
-      <div className="flex flex-col sm:flex-row gap-4 mt-6">
+      {/* Time Chests — at the bottom */}
+      <div className="mt-6">
         <TimeChests user={user} />
-        {!user.isGuest && <ReferralCard user={user} />}
       </div>
     </div>
   );

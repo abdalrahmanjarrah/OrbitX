@@ -13,7 +13,6 @@ import {
   VolumeX,
   X,
   Users,
-  Flame,
   BookOpen,
   CheckCircle2,
   ShieldAlert,
@@ -21,7 +20,6 @@ import {
   Calendar,
   MessageSquare,
   Timer,
-  ChevronDown,
   Trophy,
   HelpCircle,
   Eye,
@@ -384,7 +382,7 @@ export default function LandingPage({
         : "Surprise presence checks confirm you're really at the screen and keep the leaderboard honest.",
     },
     {
-      title: isAr ? "طرد الأشباح وتسليم القيادة" : "Ghost cleanup & host handover",
+      title: isAr ? "طرد إذا سكّرت الموقع" : "Kicked out if you close the site",
       desc: isAr
         ? "لو اختفى القائد فعلاً، ينظّف النظام المحطة ويسلّم القيادة تلقائياً حتى لا تتوقف الجولة."
         : "If the host truly disappears, the system cleans the room and hands over leadership automatically so the round never stalls.",
@@ -739,10 +737,6 @@ export default function LandingPage({
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-lx-bg via-lx-bg/55 to-transparent" />
         <section className="absolute inset-x-0 bottom-0 z-10 px-6 pb-12 md:pb-16 [@media(max-height:600px)]:pb-6">
           <div className="max-w-5xl mx-auto flex flex-col items-center text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-lx-border bg-black/40 backdrop-blur-md px-4 py-1.5 text-[11px] font-mono uppercase tracking-[0.18em] text-lx-muted mb-6 [@media(max-height:600px)]:mb-3">
-              <span className="w-1.5 h-1.5 rounded-full bg-lx-green animate-pulse" />
-              {isAr ? "نظام تشغيل التركيز العميق" : "The deep-focus operating system"}
-            </div>
             <h1 className="text-[clamp(34px,5.4vw,64px)] font-black leading-[1.15] tracking-tight mb-5 [@media(max-height:600px)]:mb-2">
               <span className="block text-lx-text mb-2">
                 {isAr ? "ليست مجرّد منصة دراسة..." : "Not Just Another Focus App..."}
@@ -766,13 +760,6 @@ export default function LandingPage({
                   <Rocket className="w-5 h-5 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
                   {isAr ? "أطلق المركبة وابدأ الآن" : "Ignite Engine & Focus Now"}
                 </span>
-              </button>
-              <button
-                onClick={() => document.getElementById("features")?.scrollIntoView({ behavior: "smooth" })}
-                className="w-full sm:w-auto bg-white/[0.04] backdrop-blur-xl border border-lx-border hover:border-lx-border-strong rounded-2xl px-10 py-4 text-sm font-bold text-lx-muted hover:text-lx-text transition-all flex items-center justify-center gap-2"
-              >
-                <ChevronDown className="w-4 h-4 text-lx-cyan" />
-                <span>{isAr ? "استكشف الميزات" : "Explore features"}</span>
               </button>
             </div>
             {onGuest && (
@@ -824,11 +811,6 @@ export default function LandingPage({
               </div>
             ))}
           </div>
-          <p className="mt-5 text-center text-xs font-mono text-lx-muted/80" dir={isAr ? "rtl" : "ltr"}>
-            {isAr
-              ? "أرقام حقيقية من داخل المنصة — بدون أرقام تسويقية."
-              : "Real numbers from inside the platform — no marketing figures."}
-          </p>
         </div>
       </section>
 
@@ -1014,10 +996,10 @@ export default function LandingPage({
                 {isAr ? "درع الحماية من التشتت" : "Anti-Distraction Shield"}
               </div>
               <h2 className="text-[clamp(28px,4vw,44px)] font-black leading-tight mb-6 text-lx-text">
-                {isAr ? "إنفاذ حقيقي لوجودك" : "Real enforcement of your presence"}
+                {isAr ? "نظام يتأكد إنك مركّز فعلًا" : "A system that makes sure you're really focusing"}
                 <br />
                 <span className="text-transparent bg-clip-text bg-gradient-to-l from-lx-rose to-lx-gold">
-                  {isAr ? "لا تايمر زائف ولا تحايل." : "No fake timers, no cheating."}
+                  {isAr ? "مو بس فاتح التايمر." : "— not just a timer you leave running."}
                 </span>
               </h2>
               <p className="text-lx-muted text-sm leading-relaxed mb-8">
@@ -1091,11 +1073,6 @@ export default function LandingPage({
         </div>
 
         <div className="relative z-10 max-w-3xl mx-auto text-center py-10 px-4">
-          <div className="inline-flex items-center gap-2 bg-lx-rose/10 border border-lx-rose/30 rounded-full px-4 py-1.5 text-[11px] text-lx-rose font-bold tracking-widest mb-8">
-            <Flame className="w-3.5 h-3.5 text-lx-rose animate-bounce" />
-            {isAr ? "بروتوكول التركيز الجماعي الأسبوعي" : "Weekly Collective Focus Protocol"}
-          </div>
-
           <h2 className="text-[clamp(32px,5vw,60px)] font-black leading-tight mb-8 text-lx-text">
             {isAr ? "تحدي الثقب الأسود" : "The Black Hole Challenge"}
             <br />
@@ -1109,13 +1086,6 @@ export default function LandingPage({
               ? "يتعاون كل الرواد لجمع ساعات تركيز خارقة واختراق هدف الأسبوع قبل نهايته. إنجزتم المهمة؟ تُفتح جائزة سرية فريدة يستحقها الجميع."
               : "All astronauts collaborate to pool super focus hours and crack the weekly target before it ends. Completed the mission? A unique secret bounty unlocks for everyone."}
           </p>
-
-          <button
-            onClick={() => onLogin()}
-            className="group relative overflow-hidden bg-lx-rose/10 hover:bg-lx-rose/15 border border-lx-rose/50 rounded-2xl px-12 py-4.5 text-xs font-black text-lx-rose shadow-[0_0_35px_rgba(251,113,133,0.18)] hover:shadow-[0_0_55px_rgba(251,113,133,0.32)] transition-all active:scale-[.98]"
-          >
-            <span className="relative z-10">{isAr ? "أطلق المركبة وابدأ الآن" : "Ignite Engine & Focus Now"}</span>
-          </button>
         </div>
       </section>
 
@@ -1213,11 +1183,6 @@ export default function LandingPage({
                 ? "«OrbitX ليس مجرد مؤقت. إنه نظام تشغيل للتركيز.»"
                 : "\"OrbitX isn't a timer. It's an operating system for focus.\""}
             </p>
-            <p className="text-xs text-lx-muted/80">
-              {isAr
-                ? "نظام تشغيل حشد التركيز وإدارة الأداء البشري دون تشتيت. صُمم للطلاب والباحثين وصنّاع المعرفة."
-                : "A focus mobilization and human performance management system without distractions. Built for students, researchers, and knowledge builders."}
-            </p>
           </div>
 
           <div className="md:col-span-3">
@@ -1251,8 +1216,8 @@ export default function LandingPage({
         <div className="max-w-7xl mx-auto pt-8 border-t border-lx-border flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-lx-muted font-mono" dir={isAr ? "rtl" : "ltr"}>
           <div>
             {isAr
-              ? "بروتوكول الفضاء أوربت إكس © 2026. تصميم وتطوير"
-              : "ORBITX SPACE PROTOCOL © 2026. Developed and Crafted by"}{" "}
+              ? "أوربت إكس © 2026. تصميم وتطوير"
+              : "ORBITX © 2026. Developed and Crafted by"}{" "}
             <span className="text-lx-brand font-bold font-sans">abdalrahman nabeel Al jarrah</span>.
           </div>
           <div className="flex items-center gap-1.5" dir="ltr">

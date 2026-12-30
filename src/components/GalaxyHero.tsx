@@ -99,7 +99,15 @@ export default function GalaxyHero({
     const onLoad = () => {
       const win = iframe.contentWindow;
       if (!win) return;
-      const target = win.document.body || win.document.documentElement;
+      // A failed/blocked frame load exposes a cross-origin error page;
+      // touching its document throws, so bail out instead of crashing.
+      let target: Element | null = null;
+      try {
+        target = win.document.body || win.document.documentElement;
+      } catch {
+        return;
+      }
+      if (!target) return;
       const onWheel = (e: WheelEvent) => {
         e.preventDefault();
         window.scrollBy({ top: e.deltaY || e.deltaMode, behavior: "auto" });

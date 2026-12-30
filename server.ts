@@ -287,8 +287,11 @@ async function startServer() {
 
   // ── Security headers ──────────────────────────────────────────────
   app.use((req, res, next) => {
+    // The galaxy hero is our own same-origin iframe; framing it must stay
+    // allowed while every other page keeps full clickjacking protection.
+    const isGalaxyScene = req.path.startsWith("/galaxy/");
     res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("X-Frame-Options", isGalaxyScene ? "SAMEORIGIN" : "DENY");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader(
       "Permissions-Policy",
@@ -309,7 +312,7 @@ async function startServer() {
           "worker-src 'self' blob:",
           "base-uri 'self'",
           "form-action 'self'",
-          "frame-ancestors 'none'",
+          isGalaxyScene ? "frame-ancestors 'self'" : "frame-ancestors 'none'",
         ].join("; ")
       );
     }
