@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { Timer, Lock, CheckCircle, Gift } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { getChestState, claimChest, CHEST_CONFIG } from "../lib/timeChests";
@@ -6,6 +6,7 @@ import { useLanguage } from "../context/LanguageContext";
 import type { UserData } from "../shared";
 import { cn } from "../lib/utils";
 import { showToast } from "../lib/cosmicUI";
+import { TreasureChest3D } from "./TreasureChest3D";
 
 function formatTime(ms: number): string {
   const totalSec = Math.ceil(ms / 1000);
@@ -64,6 +65,14 @@ export function TimeChests({ user }: TimeChestsProps) {
   // not yet due) refresh the state instead of retrying.
   const [retryQueue, setRetryQueue] = useState<number[]>([]);
   const [retryIn, setRetryIn] = useState(0);
+  // Lid-open animation plays first; the actual claim (and with it the next
+  // chest's countdown) starts when the animation lands.
+  const [opening, setOpening] = useState(false);
+  const openingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (openingTimeoutRef.current) clearTimeout(openingTimeoutRef.current);
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => setState(getChestState(user)), 1000);
@@ -107,6 +116,15 @@ export function TimeChests({ user }: TimeChestsProps) {
     setClaiming(null);
   }, [claiming, tryClaim, isAr]);
 
+  const handleOpenChest = useCallback((i: number) => {
+    if (claiming !== null || opening) return;
+    setOpening(true);
+    openingTimeoutRef.current = setTimeout(async () => {
+      await handleClaim(i);
+      setOpening(false);
+    }, 900);
+  }, [claiming, opening, handleClaim]);
+
   // Auto-retry countdown for throttled chests.
   useEffect(() => {
     if (retryQueue.length === 0) return;
@@ -130,6 +148,7 @@ export function TimeChests({ user }: TimeChestsProps) {
   }, [retryQueue, retryIn, tryClaim]);
 
   const nextLockedIdx = state.statuses.findIndex((s) => s === "locked");
+  const activeReadyIdx = state.statuses.findIndex((s) => s === "ready");
   const retrying = retryQueue.length > 0;
 
   return (
@@ -150,40 +169,45 @@ export function TimeChests({ user }: TimeChestsProps) {
         </span>
       </div>
 
-      {/* Chests row — each is a mini vault that unlocks over time. */}
-      <div className="relative grid grid-cols-5 gap-2 mb-4">
+      {/* 3D chest — shakes while a chest is ready; opening it starts the
+          next chest's countdown (existing cycle logic in lib/timeChests). */}
+      <div className={cn("relative h-[190px] mb-3", state.allClaimed && "opacity-60")}>
+        <Suspense
+          fallback={
+            <div className="h-full flex items-center justify-center">
+              <Gift size={28} className="text-amber-400 animate-pulse" />
+            </div>
+          }
+        >
+          <TreasureChest3D ready={activeReadyIdx >= 0} opening={opening} />
+        </Suspense>
+        {activeReadyIdx >= 0 && !opening && (
+          <button
+            type="button"
+            aria-label={isAr ? "افتح الصندوق الجاهز" : "Open the ready chest"}
+            onClick={() => handleOpenChest(activeReadyIdx)}
+            className="absolute inset-0 cursor-pointer"
+          />
+        )}
+      </div>
+
+      {/* All chest states at a glance. */}
+      <div className="relative flex flex-wrap justify-center gap-1.5 mb-4">
         {CHEST_CONFIG.map((chest, i) => {
           const status = state.statuses[i];
           const st = CHEST_STYLE[i];
-          const isReady = status === "ready";
-          const isClaimed = status === "claimed";
           return (
-            <motion.button
-              key={i}
-              disabled={!isReady || claiming !== null}
-              onClick={() => handleClaim(i)}
-              whileHover={isReady ? { scale: 1.08, y: -3 } : undefined}
-              whileTap={isReady ? { scale: 0.94 } : undefined}
-              className={cn(
-                "relative flex flex-col items-center justify-center gap-1 rounded-2xl border py-3 min-h-[68px] transition-all cursor-pointer",
-                isClaimed
-                  ? "bg-emerald-500/10 border-emerald-500/25 opacity-50"
-                  : isReady
-                    ? cn("bg-gradient-to-b", st.readyBg, st.border, "animate-pulse")
-                    : "bg-white/[0.03] border-white/5"
-              )}
-              style={isReady ? { boxShadow: `0 0 18px ${st.glow}` } : undefined}
-            >
-              <span className={cn("text-xl leading-none", isClaimed ? "grayscale" : "")}>
-                {isClaimed ? <CheckCircle size={18} className="text-emerald-400" /> : isReady ? <Gift size={18} className="text-amber-300" /> : <Lock size={13} className="text-gray-600" />}
-              </span>
-              <span className={cn("text-[11px] font-black", isReady ? "text-white" : "text-gray-500")}>
-                +{chest.xp}
-              </span>
-              <span className={cn("text-[10px] font-mono", isReady ? "text-white/70" : "text-gray-600")}>
-                {st.label}
-              </span>
-            </motion.button>
+            <span key={i} className={cn(
+              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-mono",
+              status === "claimed"
+                ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-400/80"
+                : status === "ready"
+                  ? cn("bg-gradient-to-b text-white animate-pulse", st.readyBg, st.border)
+                  : "bg-white/[0.03] border-white/5 text-gray-500",
+            )}>
+              {status === "claimed" ? <CheckCircle size={10} /> : status === "ready" ? <Gift size={10} /> : <Lock size={10} />}
+              +{chest.xp} · {st.label}
+            </span>
           );
         })}
       </div>

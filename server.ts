@@ -308,7 +308,7 @@ async function startServer() {
           "font-src 'self' https://fonts.gstatic.com data:",
           "img-src 'self' data: blob: https://api.dicebear.com https://images.unsplash.com https://www.transparenttextures.com https://grainy-gradients.vercel.app https://raw.githubusercontent.com https://unpkg.com https://*.googleusercontent.com",
           "media-src 'self' blob: https://*.mp3quran.net https://archive.org https://assets.mixkit.co",
-          "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+          "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co",
           "worker-src 'self' blob:",
           "base-uri 'self'",
           "form-action 'self'",
