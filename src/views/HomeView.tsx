@@ -920,7 +920,7 @@ export default function HomeView({
       </AnimatePresence>
 
       {/* Time Chests — at the bottom */}
-      <div className="mt-6">
+      <div className="flex flex-col sm:flex-row gap-4 mt-6">
         <TimeChests user={user} />
       </div>
     </div>
