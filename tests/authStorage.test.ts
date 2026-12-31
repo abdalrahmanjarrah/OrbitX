@@ -199,8 +199,8 @@ describe("legacyAuthStorageKeyForUrl", () => {
 });
 
 describe("project ref guard", () => {
-  const CURRENT_REF = "uqlamxmivxkrbduajghp";
-  const OLD_REF = "oqkwqsivajswzjvwnnvn";
+  const CURRENT_REF = "hwfxmiehvkwsunmoaewa";
+  const OLD_REF = "uqlamxmivxkrbduajghp";
 
   it("rejects a current-key session issued by another project", () => {
     const storage = storageFrom({
