@@ -13,6 +13,24 @@ import {
 import { isPushConfigured, sendPushNotification } from "./lib/push";
 import { sweepStalePresence } from "./lib/presenceSweep";
 
+const CORS_ALLOWED_ORIGINS = new Set([
+  "https://orbitx.study",
+  "https://www.orbitx.study",
+  "tauri://localhost",
+  "http://tauri.localhost",
+]);
+
+function corsHeaders(origin: string | null): Record<string, string> | null {
+  if (!origin || !CORS_ALLOWED_ORIGINS.has(origin)) return null;
+  return {
+    "Access-Control-Allow-Origin": origin,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function isAllowed(key: string, max: number, windowMs: number): boolean {
@@ -312,11 +330,21 @@ export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) {
+      const cors = corsHeaders(request.headers.get("Origin"));
+      const withCors = (response: Response): Response => {
+        if (!cors) return response;
+        const headers = new Headers(response.headers);
+        for (const [key, value] of Object.entries(cors)) headers.set(key, value);
+        return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+      };
+      if (request.method.toUpperCase() === "OPTIONS" && cors) {
+        return new Response(null, { status: 204, headers: cors });
+      }
       try {
-        return await handleApiRoute(request, env);
+        return withCors(await handleApiRoute(request, env));
       } catch (error: any) {
         console.error("[OrbitX API]", error);
-        return jsonResponse({ error: error?.message || "Internal server error" }, 500);
+        return withCors(jsonResponse({ error: error?.message || "Internal server error" }, 500));
       }
     }
     const assetResponse = await env.ASSETS.fetch(request);
