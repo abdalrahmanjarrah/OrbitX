@@ -1,5 +1,6 @@
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY;
 import { authClient } from "../supabaseAuth";
+import { apiUrl } from "./apiBase";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -24,7 +25,7 @@ async function post(path: string, body: unknown): Promise<boolean> {
     const token = await getAccessToken();
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (token) headers["Authorization"] = `Bearer ${token}`;
-    const res = await fetch(path, {
+    const res = await fetch(apiUrl(path), {
       method: "POST",
       headers,
       body: JSON.stringify(body),

@@ -13,6 +13,7 @@ import {
   getParticipantPresenceDocs,
 } from "./stationRepo";
 import { resolveStartTimeMs, shouldResetAbandonedRound } from "./sessionCore";
+import { apiUrl } from "./apiBase";
 
 // Shared context owned by the engine orchestrator but read/written by the
 // presence subsystem (same objects, same identity — behavior is preserved).
@@ -131,7 +132,7 @@ export function useSessionPresence(
 
         // Use keepalive fetch which is fully supported by modern browsers for unload telemetry
         try {
-          fetch("/api/leave-room", {
+          fetch(apiUrl("/api/leave-room"), {
             method: "POST",
             headers: {
               "Content-Type": "application/json"
@@ -142,7 +143,7 @@ export function useSessionPresence(
         } catch (e) {
           try {
             const blob = new Blob([payload], { type: "application/json" });
-            navigator.sendBeacon("/api/leave-room", blob);
+            navigator.sendBeacon(apiUrl("/api/leave-room"), blob);
           } catch (e2) {}
         }
       }

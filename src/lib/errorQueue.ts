@@ -1,4 +1,5 @@
 import { getRecentSession } from "./sessionRecorder";
+import { apiUrl } from "./apiBase";
 
 // errorQueue.ts — فلتر الأخطاء المركزي (نظام التجميع والفرز)
 //
@@ -305,7 +306,7 @@ export async function flushToServer(): Promise<void> {
     loadFlushedIds();
     const pending = getSortedErrors().filter((e) => e && !e.dismissed && !flushedIds.has(e.id));
     if (pending.length === 0) return;
-    const res = await fetch(`${location.origin}/api/errors/ingest`, {
+    const res = await fetch(apiUrl("/api/errors/ingest"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ errors: pending }),
@@ -344,7 +345,7 @@ if (typeof window !== "undefined") {
       const pending = getSortedErrors().filter((e) => e && !e.dismissed);
       if (pending.length === 0) return;
       navigator.sendBeacon(
-        `${location.origin}/api/errors/ingest`,
+        apiUrl("/api/errors/ingest"),
         new Blob([JSON.stringify({ errors: pending })], { type: "application/json" }),
       );
     } catch {

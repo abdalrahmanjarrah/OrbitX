@@ -38,6 +38,7 @@ import { useSessionChat } from "./useSessionChat";
 import { useSessionChallenge } from "./useSessionChallenge";
 import { useSessionExit } from "./useSessionExit";
 import { useSessionPresence } from "./useSessionPresence";
+import { apiUrl } from "./apiBase";
 import { safeOnSnapshot } from "./safeSnapshot";
 
 // Global active hook instance tracking to secure mounts against unmount/remount race conditions (e.g. StrictMode, route transitions)
@@ -124,7 +125,7 @@ export function useSessionEngine(
     const fetchServerTime = async () => {
       try {
         const startCall = Date.now();
-        const res = await fetch("/", { method: "HEAD" }).catch(() => fetch("/"));
+        const res = await fetch(apiUrl("/"), { method: "HEAD" }).catch(() => fetch(apiUrl("/")));
         if (!res) return;
         const dateHeader = res.headers.get("Date");
         if (dateHeader) {
