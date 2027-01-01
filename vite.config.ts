@@ -11,7 +11,7 @@ export default defineConfig(({mode}) => {
     plugins: [
       react(),
       tailwindcss(),
-      VitePWA({
+      ...(env.VITE_DISABLE_PWA === 'true' ? [] : [VitePWA({
         base: env.VITE_BASE_PATH || '/',
         strategies: 'injectManifest',
         srcDir: 'src',
@@ -37,7 +37,7 @@ export default defineConfig(({mode}) => {
           globPatterns: ['**/*.{js,css,html,png,ico,svg,woff2}'],
           globIgnores: ['galaxy/**'],
         },
-      })
+      })]),
     ],
     build: {
       // NOTE: manualChunks removed on purpose. The previous grouping forced

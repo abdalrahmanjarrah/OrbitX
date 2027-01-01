@@ -6,7 +6,9 @@ coverage/
 *.log
 .env*
 !.env.example
+!.env.desktop
 secrets.env
+dist-desktop/
 backups/
 
 __pycache__/

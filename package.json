@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:desktop:frontend": "node copy-icons.js && vite build --mode desktop --outDir dist-desktop",
+    "build:desktop": "npm run build:desktop:frontend && tauri build"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.8",
