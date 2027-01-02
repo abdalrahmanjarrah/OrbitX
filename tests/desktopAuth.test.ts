@@ -103,6 +103,12 @@ describe("tauri capabilities", () => {
   });
 });
 
+describe("auth client flow type", () => {
+  it("uses PKCE so OAuth returns ?code= (not implicit fragment tokens)", () => {
+    expect((authClient as any).flowType).toBe("pkce");
+  });
+});
+
 describe("desktop push guard", () => {
   it("disables web push inside Tauri (spec D3b)", () => {
     (window as any).__TAURI_INTERNALS__ = {};

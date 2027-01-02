@@ -14,7 +14,7 @@ import {
   isSessionFromProject,
   type StoredAuthSession,
 } from "./lib/authStorage";
-import { DESKTOP_REDIRECT_URL, isTauri, logOAuthDebug, runDesktopOAuthFlow } from "./lib/desktopAuth";
+import { DESKTOP_REDIRECT_URL, isTauri, runDesktopOAuthFlow } from "./lib/desktopAuth";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "https://your-project-id.supabase.co";
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "your-anon-key";
@@ -25,6 +25,7 @@ export const authClient = new GoTrueClient({
   autoRefreshToken: true,
   persistSession: true,
   detectSessionInUrl: true,
+  flowType: "pkce",
 });
 
 if (import.meta.env.DEV && typeof window !== "undefined") {
@@ -262,34 +263,30 @@ const getRedirectUrl = () => {
 
 // Google sign in via OAuth popup or redirection
 export const signInWithPopup = async (authInstance: any, providerInstance: any) => {
+  // Drop the throwaway guest session FIRST, for both paths:
+  // signOut({scope:"local"}) erases the PKCE code-verifier, so it must run
+  // before signInWithOAuth writes a fresh one — the popup exchanges in
+  // another window reading the same storage, and the desktop loopback
+  // exchange happens minutes later in this same client.
+  const {
+    data: { session: existingSession },
+  } = await authClient.getSession();
+  if (existingSession?.user?.is_anonymous) {
+    await authClient.signOut({ scope: "local" }).catch(() => {});
+  }
+
   if (isTauri()) {
-    // Drop the throwaway guest session FIRST: signOut({scope:"local"})
-    // erases the PKCE code-verifier, so it must run before signInWithOAuth
-    // writes a fresh one. (The popup path can sign out after opening the
-    // popup because the exchange runs in the popup window immediately;
-    // the loopback exchange here happens minutes later, same client.)
-    const {
-      data: { session: existingSession },
-    } = await authClient.getSession();
-    if (existingSession?.user?.is_anonymous) {
-      await authClient.signOut({ scope: "local" }).catch(() => {});
-    }
     const { data, error } = await authClient.signInWithOAuth({
       provider: "google",
       options: { redirectTo: DESKTOP_REDIRECT_URL, skipBrowserRedirect: true },
     });
     if (error) throw error;
     if (!data?.url) throw new Error("تعذّر تجهيز رابط تسجيل الدخول — أعد المحاولة");
-    try {
-      const ref = new URL(supabaseUrl).hostname.split(".")[0];
-      logOAuthDebug("branch:verifier", localStorage.getItem(`sb-${ref}-auth-token-code-verifier`) ? "present" : "MISSING");
-    } catch { /* diagnostics only */ }
     await runDesktopOAuthFlow(data.url, async (code) => {
       const { error: exchangeError } = await authClient.exchangeCodeForSession(code);
       if (exchangeError) throw exchangeError;
     });
     const mapped = await syncSessionFromStorage().catch(() => null);
-    logOAuthDebug("branch:mapped", mapped ? `uid=${mapped.uid}` : "null");
     if (mapped) window.dispatchEvent(new Event("storage"));
     return { user: null };
   }
@@ -320,15 +317,6 @@ export const signInWithPopup = async (authInstance: any, providerInstance: any) 
       throw new Error("تعذّر فتح نافذة تسجيل الدخول — اسمح بالنوافذ المنبثقة للموقع ثم أعد المحاولة");
     }
     popup.focus();
-
-    // The popup is open: now it is safe to drop a throwaway guest session
-    // locally so a stale bot identity cannot race the callback.
-    const {
-      data: { session: existingSession },
-    } = await authClient.getSession();
-    if (existingSession?.user?.is_anonymous) {
-      await authClient.signOut({ scope: "local" }).catch(() => {});
-    }
 
     // Poll to detect when the popup is closed (by user or automatic closing) and force a state check
     const pollTimer = setInterval(async () => {

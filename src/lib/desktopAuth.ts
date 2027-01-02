@@ -8,18 +8,6 @@ export function isTauri(): boolean {
 
 export const DESKTOP_REDIRECT_URL = "http://127.0.0.1:17890/callback";
 
-// Temporary diagnostics for the desktop OAuth flow: milestone lines shown
-// on the entry screen (localStorage `orbitx-oauth-debug`). Remove after
-// the login bug is fixed.
-export function logOAuthDebug(step: string, detail = ""): void {
-  try {
-    const key = "orbitx-oauth-debug";
-    const lines: string[] = JSON.parse(localStorage.getItem(key) || "[]");
-    lines.push(`${new Date().toISOString().slice(11, 19)} ${step} ${detail}`);
-    localStorage.setItem(key, JSON.stringify(lines.slice(-20)));
-  } catch { /* diagnostics only */ }
-}
-
 const DESKTOP_OAUTH_PORT = 17890;
 const OAUTH_TIMEOUT_MS = 120_000;
 
@@ -32,9 +20,7 @@ export async function runDesktopOAuthFlow(
     import("@tauri-apps/plugin-opener"),
   ]);
 
-  logOAuthDebug("flow:start");
   const port = await start({ ports: [DESKTOP_OAUTH_PORT] });
-  logOAuthDebug("flow:server-started", `port=${port}`);
 
   let resolveCode: (code: string) => void = () => {};
   let rejectCode: (error: Error) => void = () => {};
@@ -50,7 +36,6 @@ export async function runDesktopOAuthFlow(
   let unlisten: (() => void) | undefined;
   try {
     unlisten = await onUrl((url) => {
-      logOAuthDebug("flow:callback", String(url).slice(0, 90));
       try {
         const params = new URL(url).searchParams;
         const error = params.get("error");
@@ -61,16 +46,9 @@ export async function runDesktopOAuthFlow(
         rejectCode(err instanceof Error ? err : new Error(String(err)));
       }
     });
-    logOAuthDebug("flow:listener-ready");
     await openUrl(authorizeUrl);
-    logOAuthDebug("flow:browser-opened");
     const code = await codePromise;
-    logOAuthDebug("flow:code-received", `len=${code.length}`);
     await exchange(code);
-    logOAuthDebug("flow:exchange-ok");
-  } catch (err) {
-    logOAuthDebug("flow:error", err instanceof Error ? err.message : String(err));
-    throw err;
   } finally {
     clearTimeout(timeout);
     unlisten?.();
