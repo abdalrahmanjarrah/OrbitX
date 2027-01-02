@@ -9,6 +9,8 @@
     "opener:allow-open-url",
     "updater:default",
     "process:allow-restart",
-    "dialog:default"
+    "dialog:default",
+    "oauth:allow-start",
+    "oauth:allow-cancel"
   ]
 }

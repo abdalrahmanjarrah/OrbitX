@@ -5,6 +5,7 @@ const opener = vi.hoisted(() => ({ openUrl: vi.fn() }));
 vi.mock("@fabianlars/tauri-plugin-oauth", () => oauth);
 vi.mock("@tauri-apps/plugin-opener", () => opener);
 
+import { readFileSync } from "fs";
 import { isTauri, runDesktopOAuthFlow } from "../src/lib/desktopAuth";
 import { isPushSupported } from "../src/lib/pushManager";
 import { authClient, signInWithPopup } from "../src/supabaseAuth";
@@ -87,6 +88,16 @@ describe("desktop signInWithPopup ordering", () => {
     expect(signOutSpy).toHaveBeenCalled();
     expect(oauthSpy).toHaveBeenCalled();
     delete (window as any).__TAURI_INTERNALS__;
+  });
+});
+
+describe("tauri capabilities", () => {
+  it("allows the oauth commands the desktop login flow invokes", () => {
+    const cap = JSON.parse(readFileSync("src-tauri/capabilities/default.json", "utf8"));
+    expect(cap.permissions).toContain("oauth:allow-start");
+    expect(cap.permissions).toContain("oauth:allow-cancel");
+    expect(cap.permissions).toContain("process:allow-restart");
+    expect(cap.permissions).toContain("opener:allow-open-url");
   });
 });
 
