@@ -125,7 +125,7 @@ export function useSessionEngine(
     const fetchServerTime = async () => {
       try {
         const startCall = Date.now();
-        const res = await fetch(apiUrl("/"), { method: "HEAD" }).catch(() => fetch(apiUrl("/")));
+        const res = await fetch(apiUrl("/api/time"), { method: "HEAD" }).catch(() => fetch(apiUrl("/api/time")));
         if (!res) return;
         const dateHeader = res.headers.get("Date");
         if (dateHeader) {

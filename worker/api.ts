@@ -266,6 +266,13 @@ async function handleApiRoute(request: Request, env: WorkerEnv): Promise<Respons
   const path = url.pathname;
   const method = request.method.toUpperCase();
 
+  if ((method === "GET" || method === "HEAD") && path === "/api/time") {
+    const response = jsonResponse({ ok: true });
+    // Platforms add Date automatically; set it explicitly so the clock probe
+    // can read it everywhere (incl. the Node test runtime).
+    response.headers.set("Date", new Date().toUTCString());
+    return response;
+  }
   if (method === "POST" && path === "/api/leave-room") {
     return leaveRoom(env, request, await readBody(request));
   }
