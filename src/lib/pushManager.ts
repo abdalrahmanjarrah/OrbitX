@@ -1,6 +1,7 @@
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY;
 import { authClient } from "../supabaseAuth";
 import { apiUrl } from "./apiBase";
+import { isTauri } from "./desktopAuth";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -37,6 +38,7 @@ async function post(path: string, body: unknown): Promise<boolean> {
 }
 
 export function isPushSupported(): boolean {
+  if (isTauri()) return false;
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !!VAPID_PUBLIC_KEY;
 }
 
