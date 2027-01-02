@@ -14,7 +14,7 @@ import {
   isSessionFromProject,
   type StoredAuthSession,
 } from "./lib/authStorage";
-import { DESKTOP_REDIRECT_URL, isTauri, runDesktopOAuthFlow } from "./lib/desktopAuth";
+import { DESKTOP_REDIRECT_URL, isTauri, logOAuthDebug, runDesktopOAuthFlow } from "./lib/desktopAuth";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "https://your-project-id.supabase.co";
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "your-anon-key";
@@ -280,11 +280,16 @@ export const signInWithPopup = async (authInstance: any, providerInstance: any) 
     });
     if (error) throw error;
     if (!data?.url) throw new Error("تعذّر تجهيز رابط تسجيل الدخول — أعد المحاولة");
+    try {
+      const ref = new URL(supabaseUrl).hostname.split(".")[0];
+      logOAuthDebug("branch:verifier", localStorage.getItem(`sb-${ref}-auth-token-code-verifier`) ? "present" : "MISSING");
+    } catch { /* diagnostics only */ }
     await runDesktopOAuthFlow(data.url, async (code) => {
       const { error: exchangeError } = await authClient.exchangeCodeForSession(code);
       if (exchangeError) throw exchangeError;
     });
     const mapped = await syncSessionFromStorage().catch(() => null);
+    logOAuthDebug("branch:mapped", mapped ? `uid=${mapped.uid}` : "null");
     if (mapped) window.dispatchEvent(new Event("storage"));
     return { user: null };
   }

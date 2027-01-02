@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Rocket, UserRound, X } from "lucide-react";
 import GalaxyHero from "./GalaxyHero";
 import { useLanguage } from "../context/LanguageContext";
@@ -21,6 +21,17 @@ export default function DesktopEntry({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Temporary OAuth diagnostics overlay (remove after the login bug fix).
+  const [debugLines, setDebugLines] = useState<string[]>([]);
+  useEffect(() => {
+    try { localStorage.removeItem("orbitx-oauth-debug"); } catch { /* noop */ }
+    const read = () => {
+      try { setDebugLines(JSON.parse(localStorage.getItem("orbitx-oauth-debug") || "[]")); } catch { /* noop */ }
+    };
+    read();
+    const t = setInterval(read, 800);
+    return () => clearInterval(t);
+  }, []);
 
   const submitEmail = async (mode: "signin" | "register") => {
     setError(null);
@@ -67,6 +78,13 @@ export default function DesktopEntry({
           {isAr ? "ابدأ رحلتك بين النجوم" : "Begin your journey among the stars"}
         </p>
       </div>
+
+      {/* Temporary OAuth diagnostics (remove after login bug fix) */}
+      {debugLines.length > 0 && (
+        <pre className="fixed bottom-2 left-2 z-50 max-w-[440px] whitespace-pre-wrap rounded-lg bg-black/75 p-2 font-mono text-[10px] leading-relaxed text-lime-300">
+          {debugLines.join("\n")}
+        </pre>
+      )}
 
       {/* Sign-in panel */}
       {panelOpen && (
