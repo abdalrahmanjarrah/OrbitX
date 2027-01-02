@@ -7,6 +7,7 @@ vi.mock("@tauri-apps/plugin-opener", () => opener);
 
 import { isTauri, runDesktopOAuthFlow } from "../src/lib/desktopAuth";
 import { isPushSupported } from "../src/lib/pushManager";
+import { authClient, signInWithPopup } from "../src/supabaseAuth";
 
 describe("isTauri", () => {
   it("is false in a plain browser and true under Tauri", () => {
@@ -49,6 +50,43 @@ describe("runDesktopOAuthFlow", () => {
     cb!("http://127.0.0.1:17890/callback?error=access_denied");
     await expect(flow).rejects.toThrow("access_denied");
     expect(oauth.cancel).toHaveBeenCalledWith(17890);
+  });
+});
+
+describe("desktop signInWithPopup ordering", () => {
+  it("drops the guest session BEFORE starting OAuth so signOut cannot erase the PKCE verifier", async () => {
+    (window as any).__TAURI_INTERNALS__ = {};
+    const order: string[] = [];
+    vi.spyOn(authClient, "getSession").mockImplementation(async () => {
+      order.push("getSession");
+      return { data: { session: { user: { is_anonymous: true } } } } as any;
+    });
+    const signOutSpy = vi.spyOn(authClient, "signOut").mockImplementation(async () => {
+      order.push("signOut");
+      return { error: null } as any;
+    });
+    const oauthSpy = vi.spyOn(authClient, "signInWithOAuth").mockImplementation(async () => {
+      order.push("signInWithOAuth");
+      return { data: { url: "https://supabase.auth/authorize" }, error: null } as any;
+    });
+    vi.spyOn(authClient, "exchangeCodeForSession").mockResolvedValue({ data: {}, error: null } as any);
+
+    oauth.start.mockResolvedValue(17890);
+    let cb: ((url: string) => void) | undefined;
+    oauth.onUrl.mockImplementation((fn: any) => { cb = fn; return Promise.resolve(() => {}); });
+    oauth.cancel.mockResolvedValue(undefined);
+    opener.openUrl.mockResolvedValue(undefined);
+
+    const flow = signInWithPopup(null, null);
+    await vi.waitFor(() => expect(cb).toBeDefined());
+    cb!("http://127.0.0.1:17890/callback?code=THECODE");
+    await flow;
+
+    expect(order.indexOf("signOut")).toBeGreaterThan(-1);
+    expect(order.indexOf("signOut")).toBeLessThan(order.indexOf("signInWithOAuth"));
+    expect(signOutSpy).toHaveBeenCalled();
+    expect(oauthSpy).toHaveBeenCalled();
+    delete (window as any).__TAURI_INTERNALS__;
   });
 });
 

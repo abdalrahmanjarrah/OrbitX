@@ -263,18 +263,23 @@ const getRedirectUrl = () => {
 // Google sign in via OAuth popup or redirection
 export const signInWithPopup = async (authInstance: any, providerInstance: any) => {
   if (isTauri()) {
-    const { data, error } = await authClient.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: DESKTOP_REDIRECT_URL, skipBrowserRedirect: true },
-    });
-    if (error) throw error;
-    if (!data?.url) throw new Error("تعذّر تجهيز رابط تسجيل الدخول — أعد المحاولة");
+    // Drop the throwaway guest session FIRST: signOut({scope:"local"})
+    // erases the PKCE code-verifier, so it must run before signInWithOAuth
+    // writes a fresh one. (The popup path can sign out after opening the
+    // popup because the exchange runs in the popup window immediately;
+    // the loopback exchange here happens minutes later, same client.)
     const {
       data: { session: existingSession },
     } = await authClient.getSession();
     if (existingSession?.user?.is_anonymous) {
       await authClient.signOut({ scope: "local" }).catch(() => {});
     }
+    const { data, error } = await authClient.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: DESKTOP_REDIRECT_URL, skipBrowserRedirect: true },
+    });
+    if (error) throw error;
+    if (!data?.url) throw new Error("تعذّر تجهيز رابط تسجيل الدخول — أعد المحاولة");
     await runDesktopOAuthFlow(data.url, async (code) => {
       const { error: exchangeError } = await authClient.exchangeCodeForSession(code);
       if (exchangeError) throw exchangeError;
