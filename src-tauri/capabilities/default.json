@@ -6,7 +6,7 @@
     "core:default",
     "core:window:allow-set-fullscreen",
     "core:window:allow-is-fullscreen",
-    "opener:allow-open-url",
+    "opener:default",
     "updater:default",
     "process:allow-restart",
     "dialog:default",

@@ -97,7 +97,9 @@ describe("tauri capabilities", () => {
     expect(cap.permissions).toContain("oauth:allow-start");
     expect(cap.permissions).toContain("oauth:allow-cancel");
     expect(cap.permissions).toContain("process:allow-restart");
-    expect(cap.permissions).toContain("opener:allow-open-url");
+    // allow-open-url alone has an empty URL scope and rejects every URL;
+    // opener:default bundles allow-default-urls (https://*).
+    expect(cap.permissions).toContain("opener:default");
   });
 });
 
