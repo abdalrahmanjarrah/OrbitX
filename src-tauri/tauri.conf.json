@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "OrbitX",
+  "version": "0.1.0",
+  "identifier": "study.orbitx.app",
+  "build": { "frontendDist": "../dist-desktop" },
+  "app": {
+    "windows": [{ "title": "OrbitX", "width": 1280, "height": 800, "minWidth": 1024, "minHeight": 700, "maximized": true }],
+    "security": { "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://api.dicebear.com https://images.unsplash.com https://www.transparenttextures.com https://grainy-gradients.vercel.app https://raw.githubusercontent.com https://unpkg.com https://*.googleusercontent.com; media-src 'self' blob: https://*.mp3quran.net https://archive.org https://assets.mixkit.co; connect-src 'self' https://orbitx.study https://*.supabase.co wss://*.supabase.co; worker-src 'self' blob:; base-uri 'self'; form-action 'self'" }
+  },
+  "bundle": { "active": true, "targets": ["appimage"], "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"] },
+  "plugins": {
+    "updater": {
+      "endpoints": ["http://127.0.0.1:8899/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJGRjVCQjdBMzUyQzgyM0MKUldROGdpdzFlcnYxdnhpSWlvN21FVFpjTVVvNmUzTWo1YjFuUE5mMlFzOUpWSk0vWHo1akUxY3EK",
+      "dangerousInsecureTransportProtocol": true
+    }
+  }
+}
