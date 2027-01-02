@@ -18,6 +18,8 @@ import { useTheme } from "./context/ThemeContext";
 
 import React, { useState, useEffect, useRef, Component, Suspense, lazy } from "react";
 import LandingPage from "./components/LandingPage";
+import DesktopEntry from "./components/DesktopEntry";
+import { isTauri } from "./lib/desktopAuth";
 import { isAdminUser } from "./supabaseAdapter";
 import {
   Leaf,
@@ -881,15 +883,19 @@ function App() {
   if (view === "landing" && !user) {
     return (
       <>
-        <LandingPage
-          onLogin={handleLogin}
-          onGuest={handleGuestLogin}
-          inviterName={
-            inviteInfo && inviteInfo.inviterId !== userData?.uid
-              ? inviteInfo.inviterName
-              : undefined
-          }
-        />
+        {isTauri() ? (
+          <DesktopEntry onLogin={handleLogin} onGuest={handleGuestLogin} />
+        ) : (
+          <LandingPage
+            onLogin={handleLogin}
+            onGuest={handleGuestLogin}
+            inviterName={
+              inviteInfo && inviteInfo.inviterId !== userData?.uid
+                ? inviteInfo.inviterName
+                : undefined
+            }
+          />
+        )}
         {loginError && (
           <div
             className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-[fade-in_0.2s_ease]"
