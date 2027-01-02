@@ -1,0 +1,14 @@
+{
+  "identifier": "default",
+  "description": "OrbitX desktop window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-is-fullscreen",
+    "opener:allow-open-url",
+    "updater:default",
+    "process:allow-relaunch",
+    "dialog:default"
+  ]
+}
